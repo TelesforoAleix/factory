@@ -864,7 +864,7 @@ class Runner:
         job["change_class"] = change_class
         self.save_job(job)
         run_records.class_record(self, job, change_class)
-        refusal = merged is None and self.breaks_refusal(item, job)
+        refusal = merged is None and job.get("break_files") and self.breaks_refusal(item, job)
         if refusal:
             self.attention(item, "escalation", refusal)
             return
