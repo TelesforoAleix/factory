@@ -6,6 +6,7 @@ import subprocess
 import tempfile
 from pathlib import Path
 
+from . import breaks
 from .canonical import ContractError, dumps, load, parse
 
 OASDIFF_VERSION = '1.37.0'
@@ -70,9 +71,9 @@ def _breaking(oasdiff, first, second, folder):
     return changes
 
 
-def compare(base, revision, oasdiff):
-    """(passed, report lines) for two OpenAPI documents."""
-    lines, passed = [], True
+def _changes(base, revision, oasdiff):
+    """{direction: [oasdiff finding dicts]} for both directions."""
+    found = {}
     with tempfile.TemporaryDirectory(prefix='factory-contracts-') as folder:
         files = {}
         for name, value in (('base', base), ('revision', revision)):
@@ -80,15 +81,55 @@ def compare(base, revision, oasdiff):
             files[name].write_text(dumps(value), encoding='utf-8')
         for first, second in (('base', 'revision'), ('revision', 'base')):
             changes = _breaking(oasdiff, files[first], files[second], folder)
-            direction = f'{first} -> {second}'
-            counted = [c for c in changes if isinstance(c, dict)]
-            allowed = TOLERATED[(first, second)]
-            tolerated = [c.get('level') == 3 and c.get('id') in allowed for c in counted]
-            failed = any(c.get('level') == 3 and not ok for c, ok in zip(counted, tolerated))
-            passed = passed and not failed
-            lines.append(f'{direction}: {"breaking" if failed else "compatible"}')
-            for change, ok in zip(counted, tolerated):
-                level = 'tolerated' if ok else LEVELS.get(change.get('level'), str(change.get('level')))
-                where = ' '.join(str(change.get(k)) for k in ('operation', 'path') if change.get(k))
-                lines.append(f'  {level} [{change.get("id")}] {where}: {change.get("text", "")}'.rstrip())
+            found[(first, second)] = [c for c in changes if isinstance(c, dict)]
+    return found
+
+
+def _tolerated(pair, change):
+    return change.get('level') == 3 and change.get('id') in TOLERATED[pair]
+
+
+def breaking_findings(base, revision, oasdiff):
+    """Every level 3 finding `compare` would fail on, as sorted (direction, id) pairs."""
+    return sorted({(f'{first} -> {second}', c.get('id'))
+                   for (first, second), changes in _changes(base, revision, oasdiff).items()
+                   for c in changes
+                   if c.get('level') == 3 and not _tolerated((first, second), c)})
+
+
+def compare(base, revision, oasdiff, entries=None):
+    """(passed, report lines) for two OpenAPI documents.
+
+    With `entries` (a valid breaks list), a level 3 finding listed by an entry for
+    exactly these two schemas passes as declared, and a listed finding that does
+    not occur fails.
+    """
+    lines, passed = [], True
+    declared = {}
+    for entry in breaks.matching(entries or [], base, revision):
+        for finding in entry['findings']:
+            declared.setdefault((finding['direction'], finding['id']), entry['slice'])
+    occurred = set()
+    for (first, second), counted in _changes(base, revision, oasdiff).items():
+        direction = f'{first} -> {second}'
+        tolerated = [_tolerated((first, second), c) for c in counted]
+        accepted = [c.get('level') == 3 and not ok and (direction, c.get('id')) in declared
+                    for c, ok in zip(counted, tolerated)]
+        occurred.update((direction, c.get('id')) for c in counted if c.get('level') == 3)
+        failed = any(c.get('level') == 3 and not ok and not yes
+                     for c, ok, yes in zip(counted, tolerated, accepted))
+        passed = passed and not failed
+        status = 'breaking' if failed else 'declared break' if any(accepted) else 'compatible'
+        lines.append(f'{direction}: {status}')
+        for change, ok, yes in zip(counted, tolerated, accepted):
+            level = ('tolerated' if ok else 'declared' if yes
+                     else LEVELS.get(change.get('level'), str(change.get('level'))))
+            where = ' '.join(str(change.get(k)) for k in ('operation', 'path') if change.get(k))
+            note = f' (slice {declared[(direction, change.get("id"))]})' if yes else ''
+            lines.append(f'  {level} [{change.get("id")}] {where}: {change.get("text", "")}'.rstrip() + note)
+    for (direction, rule), slice_id in declared.items():
+        if (direction, rule) not in occurred:
+            passed = False
+            lines.append(f'  stale [{rule}] {direction}: declared by slice {slice_id} '
+                         'but oasdiff does not report it')
     return passed, lines

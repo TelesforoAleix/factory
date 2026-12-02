@@ -43,6 +43,13 @@ three separate changes, each fully compatible on its own:
 
 Never merge two of these steps into one change.
 
+When the expand or contract step itself fails `compat` (for example, making a
+required request field optional), declare the break in that step's PR:
+`factory-contracts declare-break --base git:origin/main:<schema> --revision <schema>
+--breaks contracts/<name>/breaks.json --slice <slice id> --reason "<one line>"`, and
+run `compat` with `--breaks`. Factory merges a new entry only for an expand step
+that names the contract in `contract_changes`, or a drained contract step.
+
 ## Readers and senders
 
 - Readers are tolerant: accept unknown fields and record them (log or count them)

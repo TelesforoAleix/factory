@@ -268,8 +268,8 @@
         {
           "path": "cplane/runner.py",
           "lines": [
-            1200,
-            1202
+            1272,
+            1274
           ]
         }
       ]
@@ -286,29 +286,29 @@
         {
           "path": "cplane/runner.py",
           "lines": [
-            1251,
-            1267
+            1323,
+            1339
           ]
         },
         {
           "path": "cplane/runner.py",
           "lines": [
-            1390,
-            1397
+            1462,
+            1469
           ]
         },
         {
           "path": "cplane/runner.py",
           "lines": [
-            1410,
-            1416
+            1482,
+            1488
           ]
         },
         {
           "path": "cplane/runner.py",
           "lines": [
-            1423,
-            1430
+            1495,
+            1502
           ]
         }
       ]
@@ -325,29 +325,29 @@
         {
           "path": "cplane/runner.py",
           "lines": [
-            1254,
-            1255
+            1326,
+            1327
           ]
         },
         {
           "path": "cplane/runner.py",
           "lines": [
-            1255,
-            1266
+            1327,
+            1338
           ]
         },
         {
           "path": "cplane/runner.py",
           "lines": [
-            1390,
-            1410
+            1462,
+            1482
           ]
         },
         {
           "path": "cplane/runner.py",
           "lines": [
-            1423,
-            1428
+            1495,
+            1500
           ]
         }
       ]
@@ -364,22 +364,22 @@
         {
           "path": "cplane/runner.py",
           "lines": [
-            2186,
-            2191
+            2258,
+            2263
           ]
         },
         {
           "path": "cplane/runner.py",
           "lines": [
-            1251,
-            1253
+            1323,
+            1325
           ]
         },
         {
           "path": "cplane/runner.py",
           "lines": [
-            1390,
-            1392
+            1462,
+            1464
           ]
         }
       ]
@@ -396,15 +396,15 @@
         {
           "path": "cplane/runner.py",
           "lines": [
-            2068,
-            2104
+            2140,
+            2176
           ]
         },
         {
           "path": "cplane/runner.py",
           "lines": [
-            2165,
-            2173
+            2237,
+            2245
           ]
         }
       ]
@@ -582,22 +582,22 @@
         {
           "path": "cplane/runner.py",
           "lines": [
-            847,
-            864
+            863,
+            884
           ]
         },
         {
           "path": "cplane/runner.py",
           "lines": [
-            679,
-            699
+            695,
+            715
           ]
         },
         {
           "path": "cplane/runner.py",
           "lines": [
-            942,
-            963
+            1014,
+            1035
           ]
         }
       ]
@@ -1028,15 +1028,15 @@
         {
           "path": "cplane/runner.py",
           "lines": [
-            230,
-            232
+            232,
+            234
           ]
         },
         {
           "path": "cplane/runner.py",
           "lines": [
-            250,
-            250
+            252,
+            252
           ]
         }
       ]
@@ -1142,22 +1142,22 @@
         {
           "path": "cplane/runner.py",
           "lines": [
-            2106,
-            2134
+            2178,
+            2206
           ]
         },
         {
           "path": "cplane/runner.py",
           "lines": [
-            2182,
-            2187
+            2254,
+            2259
           ]
         },
         {
           "path": "cplane/runner.py",
           "lines": [
-            2222,
-            2235
+            2294,
+            2307
           ]
         }
       ]
@@ -1174,8 +1174,8 @@
         {
           "path": "cplane/runner.py",
           "lines": [
-            1095,
-            1098
+            1167,
+            1170
           ]
         }
       ]
@@ -1192,8 +1192,8 @@
         {
           "path": "cplane/runner.py",
           "lines": [
-            1000,
-            1003
+            1072,
+            1075
           ]
         }
       ]
@@ -1210,8 +1210,8 @@
         {
           "path": "cplane/runner.py",
           "lines": [
-            847,
-            864
+            863,
+            884
           ]
         }
       ]
@@ -1228,8 +1228,8 @@
         {
           "path": "cplane/runner.py",
           "lines": [
-            735,
-            744
+            751,
+            760
           ]
         }
       ]
@@ -1246,8 +1246,8 @@
         {
           "path": "cplane/runner.py",
           "lines": [
-            882,
-            887
+            902,
+            907
           ]
         }
       ]
@@ -1264,8 +1264,8 @@
         {
           "path": "cplane/runner.py",
           "lines": [
-            1190,
-            1205
+            1262,
+            1277
           ]
         }
       ]
@@ -1282,15 +1282,15 @@
         {
           "path": "cplane/runner.py",
           "lines": [
-            847,
-            864
+            863,
+            884
           ]
         },
         {
           "path": "cplane/runner.py",
           "lines": [
-            884,
-            885
+            904,
+            905
           ]
         }
       ]
@@ -1360,8 +1360,8 @@
         {
           "path": "cplane/runner.py",
           "lines": [
-            1692,
-            1711
+            1764,
+            1783
           ]
         }
       ]
@@ -1499,8 +1499,8 @@
         {
           "path": "cplane/runner.py",
           "lines": [
-            1451,
-            1454
+            1523,
+            1526
           ]
         }
       ]
@@ -1649,8 +1649,8 @@
         {
           "path": "cplane/runner.py",
           "lines": [
-            1698,
-            1707
+            1770,
+            1779
           ]
         }
       ]
@@ -1667,15 +1667,15 @@
         {
           "path": "cplane/runner.py",
           "lines": [
-            1192,
-            1195
+            1264,
+            1267
           ]
         },
         {
           "path": "cplane/runner.py",
           "lines": [
-            1410,
-            1410
+            1482,
+            1482
           ]
         },
         {
@@ -1809,8 +1809,8 @@
         {
           "path": "cplane/runner.py",
           "lines": [
-            1233,
-            1237
+            1305,
+            1309
           ]
         }
       ]
@@ -2135,15 +2135,15 @@
         {
           "path": "cplane/runner.py",
           "lines": [
-            1656,
-            1673
+            1728,
+            1745
           ]
         },
         {
           "path": "cplane/runner.py",
           "lines": [
-            1677,
-            1690
+            1749,
+            1762
           ]
         }
       ]
@@ -2160,8 +2160,8 @@
         {
           "path": "cplane/runner.py",
           "lines": [
-            1698,
-            1698
+            1770,
+            1770
           ]
         }
       ]
@@ -2178,15 +2178,15 @@
         {
           "path": "cplane/runner.py",
           "lines": [
-            1330,
-            1336
+            1402,
+            1408
           ]
         },
         {
           "path": "cplane/runner.py",
           "lines": [
-            1343,
-            1352
+            1415,
+            1424
           ]
         }
       ]
@@ -2518,36 +2518,36 @@
         {
           "path": "cplane/runner.py",
           "lines": [
-            193,
-            198
+            195,
+            200
           ]
         },
         {
           "path": "cplane/runner.py",
           "lines": [
-            205,
-            214
+            207,
+            216
           ]
         },
         {
           "path": "cplane/runner.py",
           "lines": [
-            218,
-            218
+            220,
+            220
           ]
         },
         {
           "path": "cplane/runner.py",
           "lines": [
-            232,
-            237
+            234,
+            239
           ]
         },
         {
           "path": "cplane/runner.py",
           "lines": [
-            244,
-            249
+            246,
+            251
           ]
         }
       ]
@@ -2582,22 +2582,15 @@
         {
           "path": "cplane/runner.py",
           "lines": [
-            88,
-            88
+            90,
+            90
           ]
         },
         {
           "path": "cplane/runner.py",
           "lines": [
-            103,
-            105
-          ]
-        },
-        {
-          "path": "cplane/runner.py",
-          "lines": [
-            114,
-            114
+            105,
+            107
           ]
         },
         {
@@ -2610,22 +2603,29 @@
         {
           "path": "cplane/runner.py",
           "lines": [
-            124,
-            124
+            118,
+            118
           ]
         },
         {
           "path": "cplane/runner.py",
           "lines": [
-            136,
-            137
+            126,
+            126
           ]
         },
         {
           "path": "cplane/runner.py",
           "lines": [
-            2106,
-            2117
+            138,
+            139
+          ]
+        },
+        {
+          "path": "cplane/runner.py",
+          "lines": [
+            2178,
+            2189
           ]
         }
       ]
@@ -2642,8 +2642,8 @@
         {
           "path": "cplane/runner.py",
           "lines": [
-            117,
-            120
+            119,
+            122
           ]
         }
       ]
@@ -3121,15 +3121,15 @@
         {
           "path": "cplane/runner.py",
           "lines": [
-            1081,
-            1081
+            1153,
+            1153
           ]
         },
         {
           "path": "cplane/runner.py",
           "lines": [
-            1038,
-            1038
+            1110,
+            1110
           ]
         }
       ]
@@ -3146,8 +3146,15 @@
         {
           "path": "cplane/runner.py",
           "lines": [
-            867,
-            898
+            887,
+            909
+          ]
+        },
+        {
+          "path": "cplane/runner.py",
+          "lines": [
+            963,
+            970
           ]
         }
       ]
@@ -3532,29 +3539,29 @@
         {
           "path": "cplane/runner.py",
           "lines": [
-            806,
-            807
+            822,
+            823
           ]
         },
         {
           "path": "cplane/runner.py",
           "lines": [
-            1223,
-            1238
+            1295,
+            1310
           ]
         },
         {
           "path": "cplane/runner.py",
           "lines": [
-            1447,
-            1453
+            1519,
+            1525
           ]
         },
         {
           "path": "cplane/runner.py",
           "lines": [
-            1410,
-            1421
+            1482,
+            1493
           ]
         }
       ]
@@ -3693,15 +3700,15 @@
         {
           "path": "cplane/runner.py",
           "lines": [
-            228,
-            234
+            230,
+            236
           ]
         },
         {
           "path": "cplane/runner.py",
           "lines": [
-            250,
-            250
+            252,
+            252
           ]
         }
       ]
@@ -3736,22 +3743,22 @@
         {
           "path": "cplane/runner.py",
           "lines": [
-            87,
-            90
+            89,
+            92
           ]
         },
         {
           "path": "cplane/runner.py",
           "lines": [
-            108,
-            140
+            110,
+            142
           ]
         },
         {
           "path": "cplane/runner.py",
           "lines": [
-            2106,
-            2117
+            2178,
+            2189
           ]
         }
       ]
@@ -3768,36 +3775,36 @@
         {
           "path": "cplane/runner.py",
           "lines": [
-            238,
-            241
+            240,
+            243
           ]
         },
         {
           "path": "cplane/runner.py",
           "lines": [
-            149,
-            149
-          ]
-        },
-        {
-          "path": "cplane/runner.py",
-          "lines": [
-            171,
-            171
+            151,
+            151
           ]
         },
         {
           "path": "cplane/runner.py",
           "lines": [
             173,
-            175
+            173
           ]
         },
         {
           "path": "cplane/runner.py",
           "lines": [
-            185,
-            187
+            175,
+            177
+          ]
+        },
+        {
+          "path": "cplane/runner.py",
+          "lines": [
+            187,
+            189
           ]
         }
       ]
@@ -3814,8 +3821,8 @@
         {
           "path": "cplane/runner.py",
           "lines": [
-            235,
-            247
+            237,
+            249
           ]
         }
       ]
@@ -3832,22 +3839,22 @@
         {
           "path": "cplane/runner.py",
           "lines": [
-            213,
-            213
+            215,
+            215
           ]
         },
         {
           "path": "cplane/runner.py",
           "lines": [
-            236,
-            237
+            238,
+            239
           ]
         },
         {
           "path": "cplane/runner.py",
           "lines": [
-            244,
-            247
+            246,
+            249
           ]
         }
       ]
@@ -3864,8 +3871,8 @@
         {
           "path": "cplane/runner.py",
           "lines": [
-            193,
-            198
+            195,
+            200
           ]
         },
         {
@@ -3896,15 +3903,15 @@
         {
           "path": "cplane/runner.py",
           "lines": [
-            205,
-            220
+            207,
+            222
           ]
         },
         {
           "path": "cplane/runner.py",
           "lines": [
-            232,
-            249
+            234,
+            251
           ]
         }
       ]
@@ -3921,8 +3928,8 @@
         {
           "path": "cplane/runner.py",
           "lines": [
-            2121,
-            2122
+            2193,
+            2194
           ]
         },
         {
@@ -4272,22 +4279,22 @@
         {
           "path": "cplane/runner.py",
           "lines": [
-            1719,
-            1722
+            1791,
+            1794
           ]
         },
         {
           "path": "cplane/runner.py",
           "lines": [
-            1727,
-            1727
+            1799,
+            1799
           ]
         },
         {
           "path": "cplane/runner.py",
           "lines": [
-            1709,
-            1711
+            1781,
+            1783
           ]
         }
       ]
@@ -4304,8 +4311,8 @@
         {
           "path": "cplane/runner.py",
           "lines": [
-            1193,
-            1212
+            1265,
+            1284
           ]
         }
       ]
@@ -4322,8 +4329,8 @@
         {
           "path": "cplane/runner.py",
           "lines": [
-            1095,
-            1098
+            1167,
+            1170
           ]
         }
       ]
@@ -4340,8 +4347,8 @@
         {
           "path": "cplane/runner.py",
           "lines": [
-            1000,
-            1003
+            1072,
+            1075
           ]
         }
       ]
@@ -4407,7 +4414,7 @@
         40,
         40
       ],
-      "text": "The `contracts` package is installed as the `factory-contracts` command, with canonical, generated, compat, pin and sender commands.",
+      "text": "The `contracts` package is installed as the `factory-contracts` command, with canonical, generated, compat, declare-break, pin and sender commands.",
       "sources": [
         {
           "path": "pyproject.toml",
@@ -4427,7 +4434,7 @@
           "path": "contracts/cli.py",
           "lines": [
             25,
-            55
+            66
           ]
         }
       ]
@@ -4444,8 +4451,8 @@
         {
           "path": "tests/test_contracts_tool.py",
           "lines": [
-            326,
-            338
+            519,
+            531
           ]
         }
       ]
@@ -4462,15 +4469,15 @@
         {
           "path": "contracts/cli.py",
           "lines": [
-            135,
-            141
+            162,
+            168
           ]
         },
         {
           "path": "contracts/cli.py",
           "lines": [
-            87,
-            87
+            98,
+            98
           ]
         }
       ]
@@ -4479,8 +4486,8 @@
       "id": "contract-tool-practices",
       "doc": "docs/contracts.md",
       "doc_lines": [
-        212,
-        213
+        215,
+        216
       ],
       "text": "Every check command is registered with the `expand-contract` skill, a test requires each named skill file to exist, and `practices` prints the registry.",
       "sources": [
@@ -4501,8 +4508,8 @@
         {
           "path": "contracts/cli.py",
           "lines": [
-            124,
-            128
+            151,
+            155
           ]
         }
       ]
@@ -4511,8 +4518,8 @@
       "id": "contract-tool-canonical",
       "doc": "docs/contracts.md",
       "doc_lines": [
-        215,
-        217
+        218,
+        220
       ],
       "text": "The tool writes and compares JSON as `json.dumps(value, indent=2, sort_keys=True, ensure_ascii=False)` plus a newline.",
       "sources": [
@@ -4529,16 +4536,16 @@
       "id": "contract-tool-generated",
       "doc": "docs/contracts.md",
       "doc_lines": [
-        218,
-        219
+        221,
+        222
       ],
       "text": "`generated` runs the generator command and prints a unified diff and exits 1 when the committed file differs from its canonical output.",
       "sources": [
         {
           "path": "contracts/cli.py",
           "lines": [
-            70,
-            87
+            81,
+            98
           ]
         }
       ]
@@ -4547,8 +4554,8 @@
       "id": "contract-tool-compat",
       "doc": "docs/contracts.md",
       "doc_lines": [
-        220,
-        227
+        223,
+        230
       ],
       "text": "`compat` runs `oasdiff breaking --fail-on ERR` from base to revision and from revision to base, fails when either direction reports a level 3 finding outside a fixed set of tolerated additions (a new operation, revision against base; a new response enum value, base against revision), and reports each direction with each rule id, listing tolerated findings as `tolerated`.",
       "sources": [
@@ -4569,8 +4576,15 @@
         {
           "path": "contracts/compat.py",
           "lines": [
-            73,
-            94
+            74,
+            89
+          ]
+        },
+        {
+          "path": "contracts/compat.py",
+          "lines": [
+            113,
+            129
           ]
         }
       ]
@@ -4579,16 +4593,16 @@
       "id": "contract-tool-git-base",
       "doc": "docs/contracts.md",
       "doc_lines": [
-        227,
-        228
+        230,
+        231
       ],
       "text": "A `git:REF:PATH` base is read with `git show`.",
       "sources": [
         {
           "path": "contracts/compat.py",
           "lines": [
-            33,
-            47
+            34,
+            48
           ]
         }
       ]
@@ -4597,37 +4611,37 @@
       "id": "contract-tool-oasdiff",
       "doc": "docs/contracts.md",
       "doc_lines": [
-        228,
-        231
+        231,
+        234
       ],
       "text": "The tool finds `oasdiff` from `--oasdiff`, `OASDIFF`, then `PATH`, names v1.37.0 when it is missing, and runs it with `--allow-external-refs=false` in a temporary folder without `OASDIFF_CONFIG`.",
       "sources": [
         {
           "path": "contracts/compat.py",
           "lines": [
-            11,
-            11
+            12,
+            12
           ]
         },
         {
           "path": "contracts/compat.py",
           "lines": [
-            23,
-            30
+            24,
+            31
           ]
         },
         {
           "path": "contracts/compat.py",
           "lines": [
-            51,
-            56
+            52,
+            57
           ]
         },
         {
           "path": "contracts/compat.py",
           "lines": [
-            75,
-            75
+            77,
+            77
           ]
         }
       ]
@@ -4636,8 +4650,8 @@
       "id": "contract-tool-pin",
       "doc": "docs/contracts.md",
       "doc_lines": [
-        232,
-        235
+        240,
+        243
       ],
       "text": "A pin folder holds canonical `schema.json` and `pin.json` with exactly `contract`, `provider`, `commit` and `sha256`; verify fails on a wrong key, form or hash.",
       "sources": [
@@ -4661,8 +4675,8 @@
       "id": "contract-tool-sender",
       "doc": "docs/contracts.md",
       "doc_lines": [
-        236,
-        240
+        244,
+        248
       ],
       "text": "The sender check reports fields the JSON request schema does not define, following local `$ref`s and composition, and validates types with `jsonschema`; `contracts.sender.check` returns the errors.",
       "sources": [
@@ -4722,8 +4736,8 @@
         {
           "path": "cplane/runner.py",
           "lines": [
-            2106,
-            2117
+            2178,
+            2189
           ]
         }
       ]
@@ -4732,8 +4746,8 @@
       "id": "catalog-command",
       "doc": "docs/contracts.md",
       "doc_lines": [
-        197,
-        202
+        200,
+        205
       ],
       "text": "The version 1 catalog is printed by `cplane contracts catalog` and saved as `contracts-catalog.json` beside the runner state anchor.",
       "sources": [
@@ -4757,8 +4771,8 @@
       "id": "catalog-projects",
       "doc": "docs/contracts.md",
       "doc_lines": [
-        245,
-        248
+        253,
+        256
       ],
       "text": "The job reads active project repositories from library_projects, qualifies short names with TelesforoAleix, and skips projects without a repository.",
       "sources": [
@@ -4782,8 +4796,8 @@
       "id": "catalog-pins",
       "doc": "docs/contracts.md",
       "doc_lines": [
-        245,
-        250
+        253,
+        258
       ],
       "text": "Catalog discovery reads pins at repository default tips and groups them by contract and provider.",
       "sources": [
@@ -4807,8 +4821,8 @@
       "id": "catalog-provider",
       "doc": "docs/contracts.md",
       "doc_lines": [
-        248,
-        250
+        256,
+        258
       ],
       "text": "Each named provider schema is read at its default tip and hashed after canonical serialization.",
       "sources": [
@@ -4832,8 +4846,8 @@
       "id": "catalog-fields",
       "doc": "docs/contracts.md",
       "doc_lines": [
-        252,
-        269
+        260,
+        277
       ],
       "text": "A catalog entry has contract, provider, provider_commit, sha256 and users; each user has repository, the pinned provider commit, pinned sha256 and current.",
       "sources": [
@@ -4850,8 +4864,8 @@
       "id": "catalog-equal-hashes",
       "doc": "docs/contracts.md",
       "doc_lines": [
-        271,
-        272
+        279,
+        280
       ],
       "text": "Current compares schema hashes; a provider commit with the pinned hash needs no PR.",
       "sources": [
@@ -4875,8 +4889,8 @@
       "id": "catalog-unreadable",
       "doc": "docs/contracts.md",
       "doc_lines": [
-        272,
-        274
+        280,
+        282
       ],
       "text": "Unreadable providers retain null provider_commit and sha256 and raise no update PR; unreadable user repositories contribute no discovered pins.",
       "sources": [
@@ -4907,8 +4921,8 @@
       "id": "catalog-live-saved",
       "doc": "docs/contracts.md",
       "doc_lines": [
-        274,
-        275
+        282,
+        283
       ],
       "text": "The CLI builds a live catalog and each full runner scan saves it beside the state anchor.",
       "sources": [
@@ -4932,16 +4946,16 @@
       "id": "pin-check-every-pass",
       "doc": "docs/contracts.md",
       "doc_lines": [
-        277,
-        277
+        285,
+        285
       ],
       "text": "Runner.run invokes the job after its scheduling pass; the job enumerates and checks open contracts/* PRs in each active repository.",
       "sources": [
         {
           "path": "cplane/runner.py",
           "lines": [
-            2106,
-            2117
+            2178,
+            2189
           ]
         },
         {
@@ -4957,8 +4971,8 @@
       "id": "pin-scan-schedule",
       "doc": "docs/contracts.md",
       "doc_lines": [
-        278,
-        282
+        286,
+        290
       ],
       "text": "A full scan runs once daily after 03:45 in FACTORY_TIME_ZONE and after newly observed runner merges change a provider schema, with dates and observed merges saved across restarts.",
       "sources": [
@@ -4972,8 +4986,8 @@
         {
           "path": "cplane/runner.py",
           "lines": [
-            1692,
-            1696
+            1764,
+            1768
           ]
         },
         {
@@ -4989,8 +5003,8 @@
       "id": "pin-scan-early",
       "doc": "docs/contracts.md",
       "doc_lines": [
-        281,
-        282
+        289,
+        290
       ],
       "text": "Schema-triggered scans before 03:45 do not consume the daily scan.",
       "sources": [
@@ -5007,16 +5021,16 @@
       "id": "pin-job-best-effort",
       "doc": "docs/contracts.md",
       "doc_lines": [
-        282,
-        283
+        290,
+        291
       ],
       "text": "A contract-update exception prints one content-free line and does not prevent the runner pass or bot export.",
       "sources": [
         {
           "path": "cplane/runner.py",
           "lines": [
-            2106,
-            2117
+            2178,
+            2189
           ]
         }
       ]
@@ -5025,8 +5039,8 @@
       "id": "pin-update-format",
       "doc": "docs/contracts.md",
       "doc_lines": [
-        289,
-        291
+        297,
+        299
       ],
       "text": "An outdated use gets one commit on its default tip, with exactly the two pin files produced by pins.write and the full provider tip recorded.",
       "sources": [
@@ -5064,8 +5078,8 @@
       "id": "pin-update-git-data",
       "doc": "docs/contracts.md",
       "doc_lines": [
-        291,
-        293
+        299,
+        301
       ],
       "text": "The Git Data adapter writes blobs, a tree based on the default tip tree, a commit, and only contracts/<contract> refs; it keeps no checkout.",
       "sources": [
@@ -5089,8 +5103,8 @@
       "id": "pin-update-current-branch",
       "doc": "docs/contracts.md",
       "doc_lines": [
-        293,
-        294
+        301,
+        302
       ],
       "text": "An existing branch with the requested provider commit, hash and provider is left unchanged.",
       "sources": [
@@ -5107,8 +5121,8 @@
       "id": "pin-update-pr",
       "doc": "docs/contracts.md",
       "doc_lines": [
-        294,
-        297
+        302,
+        305
       ],
       "text": "Commit and PR titles use Update the <contract> pin to <provider-name>@<short commit>; the body names the provider commit and both hashes and opening/editing goes through Runner.open_pr and its public deny check.",
       "sources": [
@@ -5122,15 +5136,15 @@
         {
           "path": "cplane/runner.py",
           "lines": [
-            1095,
-            1098
+            1167,
+            1170
           ]
         },
         {
           "path": "cplane/runner.py",
           "lines": [
-            510,
-            552
+            526,
+            568
           ]
         }
       ]
@@ -5139,8 +5153,8 @@
       "id": "pin-merge-guards",
       "doc": "docs/contracts.md",
       "doc_lines": [
-        299,
-        302
+        307,
+        310
       ],
       "text": "Green CI merges without a review only after validating the contract branch, Factory App bot login as author, exact two changed paths and live branch head, and rechecking the evidence after CI; the merge matches the expected head.",
       "sources": [
@@ -5164,8 +5178,8 @@
       "id": "pin-guard-attention",
       "doc": "docs/contracts.md",
       "doc_lines": [
-        302,
-        304
+        310,
+        312
       ],
       "text": "Invalid pins, forks, renames, other files and changed guard evidence raise contract-change planner attention and leave the PR alone; pending CI waits.",
       "sources": [
@@ -5203,8 +5217,8 @@
       "id": "pin-red-slice",
       "doc": "docs/contracts.md",
       "doc_lines": [
-        306,
-        309
+        314,
+        317
       ],
       "text": "Red CI creates a planned slice in the user repository with the pin-based id, adaptation title, PR link and no brief.",
       "sources": [
@@ -5242,8 +5256,8 @@
       "id": "pin-red-attention",
       "doc": "docs/contracts.md",
       "doc_lines": [
-        309,
-        312
+        317,
+        320
       ],
       "text": "Red CI records planner-addressed contract-change attention naming the PR and failing checks; per-head log deduplication persists without replacing existing planner work, through the locked validated store path.",
       "sources": [
@@ -5281,16 +5295,16 @@
       "id": "pin-old-notice",
       "doc": "docs/contracts.md",
       "doc_lines": [
-        313,
-        314
+        321,
+        322
       ],
       "text": "The existing after_merge declared-contract notice stays alongside pin updates.",
       "sources": [
         {
           "path": "cplane/runner.py",
           "lines": [
-            1692,
-            1713
+            1764,
+            1785
           ]
         }
       ]
@@ -5299,8 +5313,8 @@
       "id": "pin-job-prerequisites",
       "doc": "docs/contracts.md",
       "doc_lines": [
-        285,
-        287
+        293,
+        295
       ],
       "text": "The contract update job silently returns without a GitHub call when no active project has a repository or either GitHub App id or installation id is missing; App configuration is checked before opening the store.",
       "sources": [
@@ -5353,8 +5367,8 @@
         {
           "path": "cplane/runner.py",
           "lines": [
-            2114,
-            2116
+            2186,
+            2188
           ]
         }
       ]
@@ -5363,8 +5377,8 @@
       "id": "drain-step-field",
       "doc": "docs/contracts.md",
       "doc_lines": [
-        318,
-        324
+        326,
+        332
       ],
       "text": "A contract step slice carries an optional `contract_step` object with contract, shape, expand and quiet_days (whole number from 1, default 7), set by `cplane add` or `cplane edit --contract-step`; the schema refuses other keys.",
       "sources": [
@@ -5416,8 +5430,8 @@
       "id": "drain-eligibility",
       "doc": "docs/contracts.md",
       "doc_lines": [
-        326,
-        327
+        334,
+        335
       ],
       "text": "Eligibility blocks a slice with `contract_step` with reason `drain` and a detail until the drain check passes.",
       "sources": [
@@ -5434,8 +5448,8 @@
       "id": "drain-expand-time",
       "doc": "docs/contracts.md",
       "doc_lines": [
-        329,
-        329
+        337,
+        337
       ],
       "text": "The expand time is the latest `merged:` log event of the expand slice; without one the check fails.",
       "sources": [
@@ -5459,8 +5473,8 @@
       "id": "drain-quiet",
       "doc": "docs/contracts.md",
       "doc_lines": [
-        330,
-        332
+        338,
+        340
       ],
       "text": "The usage answer must be for the same contract, cover the window from `since`, and have no positive count of the shape on a UTC day within the last quiet_days days.",
       "sources": [
@@ -5477,8 +5491,8 @@
       "id": "drain-open-slices",
       "doc": "docs/contracts.md",
       "doc_lines": [
-        333,
-        336
+        341,
+        344
       ],
       "text": "Open slices other than the step and expand slice, in catalog user or provider repositories, created before the expand time, block the step.",
       "sources": [
@@ -5509,8 +5523,8 @@
       "id": "drain-open-jobs",
       "doc": "docs/contracts.md",
       "doc_lines": [
-        337,
-        339
+        345,
+        347
       ],
       "text": "A run job started before the expand time that is running, or has a queued, running, waiting or question request, blocks the step.",
       "sources": [
@@ -5541,8 +5555,8 @@
       "id": "drain-fails-closed",
       "doc": "docs/contracts.md",
       "doc_lines": [
-        341,
-        343
+        349,
+        351
       ],
       "text": "An unconfigured platform, unreachable endpoint, non-200 answer, unreadable answer or unreadable catalog fails the check.",
       "sources": [
@@ -5573,8 +5587,8 @@
       "id": "drain-once-per-pass",
       "doc": "docs/contracts.md",
       "doc_lines": [
-        343,
-        345
+        351,
+        353
       ],
       "text": "The runner reads the usage endpoint at most once per pass, and an observed snapshot at most once, only when a contract step reaches the check.",
       "sources": [
@@ -5588,15 +5602,15 @@
         {
           "path": "cplane/runner.py",
           "lines": [
-            1125,
-            1127
+            1197,
+            1199
           ]
         },
         {
           "path": "cplane/runner.py",
           "lines": [
-            2126,
-            2126
+            2198,
+            2198
           ]
         },
         {
@@ -5619,8 +5633,8 @@
       "id": "drain-command",
       "doc": "docs/contracts.md",
       "doc_lines": [
-        345,
-        347
+        353,
+        355
       ],
       "text": "`cplane contracts drain <slice id>` prints passed, expand_merged_at, shape_last_seen, open_work and reason.",
       "sources": [
@@ -5644,16 +5658,16 @@
       "id": "drain-findings",
       "doc": "docs/contracts.md",
       "doc_lines": [
-        349,
-        356
+        357,
+        364
       ],
       "text": "After the pin update job, each pass raises one planner `contract-change` attention per new unknown field, recorded in `contracts-usage-state.json`; the first read only records rows, and errors log one line.",
       "sources": [
         {
           "path": "cplane/runner.py",
           "lines": [
-            2108,
-            2116
+            2180,
+            2188
           ]
         },
         {
@@ -5675,6 +5689,269 @@
           "lines": [
             233,
             280
+          ]
+        }
+      ]
+    },
+    {
+      "id": "arch-part-breaks-gate",
+      "doc": "ARCHITECTURE.md",
+      "doc_lines": [
+        33,
+        33
+      ],
+      "text": "`Runner.breaks_refusal` in `cplane/runner.py` holds the declared-break merge gate, which `Runner.merge` calls before merging.",
+      "sources": [
+        {
+          "path": "cplane/runner.py",
+          "lines": [
+            867,
+            870
+          ]
+        },
+        {
+          "path": "cplane/runner.py",
+          "lines": [
+            911,
+            961
+          ]
+        }
+      ]
+    },
+    {
+      "id": "arch-part-contracts-breaks",
+      "doc": "ARCHITECTURE.md",
+      "doc_lines": [
+        40,
+        40
+      ],
+      "text": "`contracts/breaks.py` loads, validates and appends declared breaks for the contract tool.",
+      "sources": [
+        {
+          "path": "contracts/breaks.py",
+          "lines": [
+            1,
+            6
+          ]
+        },
+        {
+          "path": "contracts/breaks.py",
+          "lines": [
+            77,
+            134
+          ]
+        }
+      ]
+    },
+    {
+      "id": "contract-tool-breaks-option",
+      "doc": "docs/contracts.md",
+      "doc_lines": [
+        235,
+        239
+      ],
+      "text": "`compat --breaks` loads the break file and passes its entries to `compare`; without the option `compare` receives no entries and behaves as before.",
+      "sources": [
+        {
+          "path": "contracts/cli.py",
+          "lines": [
+            37,
+            38
+          ]
+        },
+        {
+          "path": "contracts/cli.py",
+          "lines": [
+            101,
+            109
+          ]
+        },
+        {
+          "path": "contracts/compat.py",
+          "lines": [
+            100,
+            111
+          ]
+        }
+      ]
+    },
+    {
+      "id": "breaks-format",
+      "doc": "docs/contracts.md",
+      "doc_lines": [
+        368,
+        381
+      ],
+      "text": "A break file is a canonical JSON array whose entries have exactly base and revision (sha256 hex), findings (a non-empty list of direction and oasdiff id, without repeats), slice (a slice id) and reason (one line of at most 200 characters); no two entries share base and revision, and errors name positions and keys only.",
+      "sources": [
+        {
+          "path": "contracts/breaks.py",
+          "lines": [
+            16,
+            22
+          ]
+        },
+        {
+          "path": "contracts/breaks.py",
+          "lines": [
+            30,
+            86
+          ]
+        }
+      ]
+    },
+    {
+      "id": "breaks-hash",
+      "doc": "docs/contracts.md",
+      "doc_lines": [
+        373,
+        374
+      ],
+      "text": "An entry's base and revision are the sha256 of the schema's canonical form, the same hash `pins.write` records.",
+      "sources": [
+        {
+          "path": "contracts/breaks.py",
+          "lines": [
+            25,
+            27
+          ]
+        },
+        {
+          "path": "contracts/pins.py",
+          "lines": [
+            29,
+            31
+          ]
+        }
+      ]
+    },
+    {
+      "id": "breaks-compat",
+      "doc": "docs/contracts.md",
+      "doc_lines": [
+        383,
+        389
+      ],
+      "text": "`compat --breaks` exits 2 for a missing, invalid or non-canonical file, uses only entries matching both schema hashes, reports listed level 3 findings as `declared` with the slice, and fails on a listed finding that oasdiff does not report at level 3.",
+      "sources": [
+        {
+          "path": "contracts/breaks.py",
+          "lines": [
+            77,
+            104
+          ]
+        },
+        {
+          "path": "contracts/compat.py",
+          "lines": [
+            107,
+            135
+          ]
+        },
+        {
+          "path": "contracts/cli.py",
+          "lines": [
+            101,
+            109
+          ]
+        },
+        {
+          "path": "contracts/cli.py",
+          "lines": [
+            162,
+            168
+          ]
+        }
+      ]
+    },
+    {
+      "id": "breaks-declare",
+      "doc": "docs/contracts.md",
+      "doc_lines": [
+        391,
+        396
+      ],
+      "text": "`declare-break` appends one entry listing every untolerated level 3 finding in both directions, creates a missing file, writes canonically and atomically, prints the entry, and exits 2 when nothing would be declared, an entry for the same hashes exists, or the file is invalid.",
+      "sources": [
+        {
+          "path": "contracts/cli.py",
+          "lines": [
+            40,
+            47
+          ]
+        },
+        {
+          "path": "contracts/cli.py",
+          "lines": [
+            112,
+            122
+          ]
+        },
+        {
+          "path": "contracts/compat.py",
+          "lines": [
+            92,
+            97
+          ]
+        },
+        {
+          "path": "contracts/breaks.py",
+          "lines": [
+            89,
+            134
+          ]
+        },
+        {
+          "path": "contracts/cli.py",
+          "lines": [
+            162,
+            168
+          ]
+        }
+      ]
+    },
+    {
+      "id": "breaks-gate",
+      "doc": "docs/contracts.md",
+      "doc_lines": [
+        398,
+        410
+      ],
+      "text": "Before merging, the runner reads each changed `contracts/<name>/breaks.json` at the merge base and the expected head through the GitHub API, requires an append-only valid head whose new entries name the slice and are backed by `contract_changes` naming the contract or a drained `contract_step` for it, and otherwise, or on a failed read, raises one escalation without file content and does not merge.",
+      "sources": [
+        {
+          "path": "cplane/runner.py",
+          "lines": [
+            31,
+            31
+          ]
+        },
+        {
+          "path": "cplane/runner.py",
+          "lines": [
+            447,
+            447
+          ]
+        },
+        {
+          "path": "cplane/runner.py",
+          "lines": [
+            474,
+            485
+          ]
+        },
+        {
+          "path": "cplane/runner.py",
+          "lines": [
+            867,
+            870
+          ]
+        },
+        {
+          "path": "cplane/runner.py",
+          "lines": [
+            911,
+            961
           ]
         }
       ]
@@ -5701,8 +5978,8 @@
         {
           "path": "cplane/runner.py",
           "lines": [
-            2120,
-            2132
+            2192,
+            2204
           ]
         },
         {
@@ -5734,8 +6011,8 @@
         {
           "path": "cplane/runner.py",
           "lines": [
-            2393,
-            2398
+            2465,
+            2470
           ]
         },
         {
@@ -5932,8 +6209,8 @@
         {
           "path": "cplane/runner.py",
           "lines": [
-            1214,
-            1220
+            1286,
+            1292
           ]
         }
       ]
@@ -5998,8 +6275,8 @@
         {
           "path": "cplane/runner.py",
           "lines": [
-            1709,
-            1726
+            1781,
+            1798
           ]
         }
       ]
@@ -6075,29 +6352,29 @@
         {
           "path": "cplane/runner.py",
           "lines": [
-            1236,
-            1236
+            1308,
+            1308
           ]
         },
         {
           "path": "cplane/runner.py",
           "lines": [
-            1453,
-            1453
+            1525,
+            1525
           ]
         },
         {
           "path": "cplane/runner.py",
           "lines": [
-            1426,
-            1426
+            1498,
+            1498
           ]
         },
         {
           "path": "cplane/runner.py",
           "lines": [
-            2089,
-            2089
+            2161,
+            2161
           ]
         }
       ]
@@ -6251,15 +6528,15 @@
         {
           "path": "cplane/runner.py",
           "lines": [
-            87,
-            97
+            89,
+            99
           ]
         },
         {
           "path": "cplane/runner.py",
           "lines": [
-            121,
-            125
+            123,
+            127
           ]
         }
       ],
@@ -6323,8 +6600,8 @@
         {
           "path": "cplane/runner.py",
           "lines": [
-            1655,
-            1675
+            1727,
+            1747
           ]
         }
       ],
@@ -6355,8 +6632,8 @@
         {
           "path": "cplane/runner.py",
           "lines": [
-            1330,
-            1334
+            1402,
+            1406
           ]
         }
       ],
@@ -6449,6 +6726,60 @@
           "lines": [
             57,
             60
+          ]
+        }
+      ]
+    },
+    {
+      "id": "runner-contracts",
+      "from": "runner",
+      "to": "contracts",
+      "how": "call",
+      "contract": null,
+      "text": "The runner calls the contracts package: the merge gate parses break files with `contracts.breaks.parse_text`, and the pin update job writes pins with `contracts.pins.write`.",
+      "provider_sources": [
+        {
+          "path": "contracts/breaks.py",
+          "lines": [
+            77,
+            86
+          ]
+        },
+        {
+          "path": "contracts/pins.py",
+          "lines": [
+            28,
+            39
+          ]
+        }
+      ],
+      "user_sources": [
+        {
+          "path": "cplane/runner.py",
+          "lines": [
+            918,
+            918
+          ]
+        },
+        {
+          "path": "cplane/runner.py",
+          "lines": [
+            934,
+            934
+          ]
+        },
+        {
+          "path": "cplane/contract_updates.py",
+          "lines": [
+            11,
+            11
+          ]
+        },
+        {
+          "path": "cplane/contract_updates.py",
+          "lines": [
+            277,
+            277
           ]
         }
       ]
@@ -6709,7 +7040,7 @@
     },
     {
       "name": "contract-tool",
-      "version": "1",
+      "version": "2",
       "provider": "TelesforoAleix/factory",
       "users": [
         "TelesforoAleix/factory",
@@ -6718,7 +7049,7 @@
       "doc": "docs/contracts.md",
       "doc_lines": [
         186,
-        193
+        196
       ]
     },
     {
@@ -6730,8 +7061,8 @@
       ],
       "doc": "docs/contracts.md",
       "doc_lines": [
-        195,
-        202
+        198,
+        205
       ]
     }
   ]
