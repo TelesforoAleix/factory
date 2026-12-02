@@ -163,7 +163,7 @@ repository needs an adapting slice in the same feature.
 - Version 1 · provider `TelesforoAleix/factory` · users `TelesforoAleix/homelab-v2`.
 - After each pass, `slices.json` and `slices.json.outbox.jsonl` in `CPLANE_BOT_EXPORT`,
   mode 0640 with the folder's group; accepted and dropped slices keep only
-  `BOT_ACCEPTED_FIELDS`, and the outbox only `BOT_EVENTS`. Source: `export_bot` in `cplane/runner.py`.
+  `BOT_ACCEPTED_FIELDS`, and the outbox only `BOT_EVENTS`, which include `runner-failing` and `runner-recovered` (id `runner`, an addition that keeps version 1). Source: `export_bot` in `cplane/runner.py`.
 - Change safely: the outbox is append-only; a change that rewrites its history stops the export.
 
 ### `intake-socket`

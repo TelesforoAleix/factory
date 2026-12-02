@@ -68,9 +68,13 @@ and record it with `cplane installed SLICE SHA --note TEXT`.
 ## Health
 
 Each service has a Python healthcheck: `ui` fetches its root page, `intake`
-connects to its socket, and `sessions` and `runner` check PID 1 and run `SELECT 1`.
-These show process and database availability, not scheduling progress. To check
-an install:
+connects to its socket, `sessions` checks PID 1 and runs `SELECT 1`, and `runner`
+runs `python -c 'from cplane.health import main; raise SystemExit(main())'`
+(also `python -m cplane.health`), which checks the same two and that
+`/tmp/cplane-last-pass` is at most 15 minutes old. The loop writes that file at
+start and after each successful pass, so a runner whose passes keep failing turns
+`unhealthy`. The other services show process and database availability only.
+To check an install:
 
 ```sh
 sudo factory-cplane pending
@@ -105,7 +109,7 @@ platform runs are not started twice.
 ## Runner loop and exports
 
 The `runner` service runs `cplane --actor runner run --every 60`: a pass, then a
-60-second wait, until SIGTERM or SIGINT. A failed pass prints a content-free line
+60-second wait, until SIGTERM or SIGINT. A failed pass prints a line with only the exception's class name
 and the loop continues. Without `--every`, `run` makes one pass and runs no
 scheduled export.
 

@@ -41,6 +41,8 @@ BOT_EVENTS = frozenset(
         "chat-paused",
         "testing-review",
         "digest",
+        "runner-failing",
+        "runner-recovered",
     }
 )
 BOT_ACCEPTED_FIELDS = frozenset(
@@ -204,6 +206,21 @@ class _StopLoop(BaseException):
     pass
 
 
+HEARTBEAT = "/tmp/cplane-last-pass"
+ALERT_AFTER = 5
+
+
+def write_heartbeat(path=None, instant=None):
+    """Atomically record the current time for the healthcheck."""
+    target = Path(path or HEARTBEAT)
+    instant = instant or datetime.now().astimezone()
+    with tempfile.NamedTemporaryFile(
+        "w", dir=target.parent, prefix=target.name + ".", delete=False
+    ) as handle:
+        handle.write(instant.isoformat() + "\n")
+    os.replace(handle.name, target)
+
+
 def run_loop(
     path,
     every,
@@ -213,13 +230,22 @@ def run_loop(
     pass_once=None,
     daily=daily_export,
     hourly=hourly_export,
+    heartbeat=None,
+    notify=None,
+    export=None,
 ):
     """Run sequential passes and wall-clock jobs, restoring signal handlers on exit."""
     if not math.isfinite(every) or every <= 0:
         raise state.StateError("--every must be a positive finite number of seconds")
     clock = clock or (lambda: datetime.now().astimezone())
     pass_once = pass_once or (lambda: Runner(path).run())
+    heartbeat = heartbeat or write_heartbeat
+    notify = notify or (lambda notice: state.store(path).append_notices([notice]))
+    export = export or export_bot
     last_day = last_hour = None
+    failures = 0
+    first_failure = last_error = None
+    alerted = False
 
     def stop(signum, frame):
         # Unwind an active pass so locks/transactions close just as on timer stop.
@@ -229,11 +255,54 @@ def run_loop(
     try:
         for sig in (signal.SIGTERM, signal.SIGINT):
             previous[sig] = signal.signal(sig, stop)
+        heartbeat()
         while True:
             try:
                 pass_once()
-            except Exception:
-                print("cplane: run failed", file=sys.stderr)
+            except Exception as error:
+                last_error = type(error).__name__
+                print(f"cplane: run failed: {last_error}", file=sys.stderr)
+                failures += 1
+                if failures == 1:
+                    first_failure = clock().isoformat()
+                if failures == ALERT_AFTER:
+                    try:
+                        notify(
+                            {
+                                "at": clock().isoformat(),
+                                "id": "runner",
+                                "event": "runner-failing",
+                                "text": f"Runner passes are failing: {failures} in a row "
+                                f"since {first_failure}. Last error: {last_error}.",
+                            }
+                        )
+                        alerted = True
+                        export(path)
+                    except Exception as problem:
+                        print(
+                            f"cplane: runner alert failed: {type(problem).__name__}",
+                            file=sys.stderr,
+                        )
+            else:
+                if alerted:
+                    try:
+                        notify(
+                            {
+                                "at": clock().isoformat(),
+                                "id": "runner",
+                                "event": "runner-recovered",
+                                "text": f"Runner passes succeed again after {failures} failures.",
+                            }
+                        )
+                        alerted = False
+                    except Exception as problem:
+                        print(
+                            f"cplane: runner alert failed: {type(problem).__name__}",
+                            file=sys.stderr,
+                        )
+                if not alerted:
+                    failures = 0
+                heartbeat()
             instant = clock()
             day = instant.date()
             hour = (day, instant.hour)

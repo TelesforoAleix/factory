@@ -382,9 +382,7 @@ services:
       - CMD
       - python
       - -c
-      - import os; os.kill(1, 0); from cplane.state import database_url; import psycopg;
-        c = psycopg.connect(database_url(), connect_timeout=5); c.execute('SELECT
-        1'); c.close()
+      - from cplane.health import main; raise SystemExit(main())
       interval: 30s
       timeout: 10s
       retries: 3

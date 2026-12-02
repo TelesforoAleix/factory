@@ -73,6 +73,23 @@ Their private adapter stops at the PR boundary, runs sealed grading and deletes
 the attempt branch; it never opens a PR or changes scheduler slices. Chats retain
 the sessions service and launcher. The deny-list mount still protects PR metadata.
 
+## Failing passes and the heartbeat
+
+`run_loop` prints `cplane: run failed: <ExceptionClass>` for a failed pass, never the
+message or a traceback, because a message can carry private data. It counts
+consecutive failures. On the 5th it appends one `runner-failing` notice (id
+`runner`, the count, the first failure's time and the last class) and calls
+`export_bot` itself, because a failed pass never reaches its own export. No more
+notices follow while the failures continue. The first successful pass after an alert
+appends `runner-recovered`, which that pass's next export carries. When the alert
+cannot be written, the loop prints `cplane: runner alert failed: <ExceptionClass>` and
+goes on; the healthcheck covers that case. Both events are in `BOT_EVENTS`.
+
+The loop writes the time to `/tmp/cplane-last-pass` at start and after each
+successful pass, through a temporary file and a replace. `cplane.health`
+fails when it is missing or older than 15 minutes; see
+[operations.md](operations.md#health). The runner does not restart itself.
+
 ## Durable requests and messages
 
 Private jobs live under
