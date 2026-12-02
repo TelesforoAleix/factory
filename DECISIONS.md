@@ -240,3 +240,15 @@ the branch started are not taken as this PR's. Anything else, including a failed
 read, raises one escalation and does not merge. The `contract-tool` contract moves
 to version 2 for the new command, option and file format.
 
+## 2026-12-02 — The runner reports its own failed passes
+
+From 2026-11-24 to 2026-12-02 every runner pass failed, with one content-free log
+line a minute, nothing to the owner and a `healthy` container: the pids limit was
+exhausted and the healthcheck saw only PID 1 and Postgres. A failed pass never
+reaches `export_bot`. The loop now names the exception class in its log line, and on
+the 5th consecutive failure appends a `runner-failing` notice and exports the bot
+outbox itself; the first success after that appends `runner-recovered`. The phone
+bot is unchanged, and `bot-export` keeps version 1 with two added events. The loop
+also writes `/tmp/cplane-last-pass`, and the runner's healthcheck, now
+`python -c` calling `cplane.health.main` (the form every service uses), fails when it is more than 15 minutes old. Restarting by
+itself and watching other services are left to a later watchdog.

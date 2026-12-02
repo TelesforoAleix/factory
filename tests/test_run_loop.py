@@ -12,6 +12,11 @@ from cplane.cli import main
 from test_stores import pg_store
 
 
+@pytest.fixture(autouse=True)
+def heartbeat_file(tmp_path, monkeypatch):
+    monkeypatch.setattr(runner, 'HEARTBEAT', str(tmp_path / 'beat'))
+
+
 def stop(sig=signal.SIGTERM):
     signal.raise_signal(sig)
 
@@ -45,7 +50,7 @@ def test_raising_pass_does_not_end_loop(capsys):
     runner.run_loop(None, 1, pass_once=run, wait=wait,
                     clock=lambda: datetime(2026, 11, 12, 2), daily=Mock(), hourly=Mock())
     assert run.call_count == 2
-    assert capsys.readouterr().err == 'cplane: run failed\n'
+    assert capsys.readouterr().err == 'cplane: run failed: RuntimeError\n'
 
 
 @pytest.mark.parametrize('fail', [False, True])
@@ -207,3 +212,81 @@ def test_daily_export_cleans_first_temporary_file_when_second_fails(make_state, 
         runner.daily_export(path, datetime(2026, 11, 12).date())
     assert len(calls) == 2
     assert {p.name: p.read_bytes() for p in folder.iterdir()} == before
+
+
+def alert_loop(outcomes, *, notify=None, export=None, heartbeat=None):
+    """Run one pass per outcome (an exception class or None) and stop after the last."""
+    steps = iter(outcomes)
+    count = []
+    def run():
+        count.append(1)
+        outcome = next(steps)
+        if outcome:
+            raise outcome('private diagnostic')
+    def wait(seconds):
+        if len(count) == len(outcomes):
+            stop()
+    notices = []
+    runner.run_loop('p', 1, pass_once=run, wait=wait,
+                    clock=lambda: datetime(2026, 11, 12, 2), daily=Mock(), hourly=Mock(),
+                    notify=notify or notices.append, export=export or Mock(),
+                    heartbeat=heartbeat or Mock())
+    return notices
+
+
+def test_failure_line_names_class_only(capsys):
+    alert_loop([ValueError])
+    err = capsys.readouterr().err
+    assert err == 'cplane: run failed: ValueError\n'
+    assert 'private' not in err
+
+
+def test_four_failures_send_nothing():
+    export = Mock()
+    assert alert_loop([RuntimeError] * 4, export=export) == []
+    export.assert_not_called()
+
+
+def test_fifth_failure_alerts_once_and_exports():
+    export = Mock()
+    notices = alert_loop([RuntimeError] * 7, export=export)
+    assert notices == [{'at': datetime(2026, 11, 12, 2).isoformat(), 'id': 'runner',
+                        'event': 'runner-failing',
+                        'text': 'Runner passes are failing: 5 in a row since '
+                                '2026-11-12T02:00:00. Last error: RuntimeError.'}]
+    export.assert_called_once_with('p')
+
+
+def test_recovery_after_alert_only():
+    notices = alert_loop([RuntimeError] * 5 + [None, None])
+    assert [n['event'] for n in notices] == ['runner-failing', 'runner-recovered']
+    assert notices[1]['text'] == 'Runner passes succeed again after 5 failures.'
+    assert notices[1]['id'] == 'runner'
+    assert alert_loop([RuntimeError] * 4 + [None]) == []
+
+
+def test_alert_write_failure_prints_and_continues(capsys):
+    notify = Mock(side_effect=OSError('private'))
+    export = Mock()
+    alert_loop([RuntimeError] * 6 + [None], notify=notify, export=export)
+    err = capsys.readouterr().err
+    assert err.count('cplane: runner alert failed: OSError\n') == 1
+    assert 'private' not in err
+    assert notify.call_count == 1
+    export.assert_not_called()
+
+
+def test_heartbeat_at_start_and_after_success_only():
+    beat = Mock()
+    alert_loop([RuntimeError, RuntimeError], heartbeat=beat)
+    assert beat.call_count == 1
+    beat = Mock()
+    alert_loop([RuntimeError, None, RuntimeError], heartbeat=beat)
+    assert beat.call_count == 2
+
+
+def test_write_heartbeat_is_atomic_file(tmp_path):
+    target = tmp_path / 'beat'
+    runner.write_heartbeat(target, datetime(2026, 11, 12, 2))
+    assert target.read_text() == '2026-11-12T02:00:00\n'
+    assert list(tmp_path.iterdir()) == [target]
