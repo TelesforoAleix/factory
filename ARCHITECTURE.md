@@ -30,14 +30,14 @@ current design only; [DECISIONS.md](DECISIONS.md) records why it is so.
 | `ui` | `factory_ui/`, `ui/` | Workshop: the owner web console and its HTTP API |
 | `intake` | `cplane/intake.py` | the inbox socket protocol for arrivals |
 | `sessions` | `cplane/sessions.py`, `cplane/workshop.py` | chat turns and their scoped Workshop tools |
-| `runner` | `cplane/runner.py`, `cplane/contract_updates.py`, `cplane/contract_drain.py` and the modules they call | scheduling passes, run requests, PRs, CI, merges, installs, exports, pin updates, contract drain checks |
+| `runner` | `cplane/runner.py`, `cplane/contract_updates.py`, `cplane/contract_drain.py` and the modules they call | scheduling passes, run requests, PRs, CI, merges, installs, exports, pin updates, contract drain checks, the declared-break merge gate |
 | `cli` | `cplane/cli.py` | the `cplane` command for owners, planners and operators |
 | `store` | `cplane/state.py`, `cplane/stores.py`, `cplane/migrations/` | Postgres storage and the version 1 slice validator |
 | `schemas` | `schema/` | the JSON formats Factory validates |
 | `skills` | `skills/`, `cplane/prompts/` | instructions given to chats, cutters, reviewers and the judge |
 | `docs-verify` | `cplane/docs_verify.py` | the documentation claims check |
 | `node-tools` | `node/` | host wrappers and the retained fenced CLI image |
-| `contracts` | `contracts/` | the `factory-contracts` contract tool: canonical schemas, pins, compatibility and sender checks |
+| `contracts` | `contracts/` | the `factory-contracts` contract tool: canonical schemas, pins, compatibility and sender checks, declared breaks |
 
 `cplane/prompts.py` sets `ROOT` to its `prompts` directory.
 

@@ -220,3 +220,23 @@ the same answer raise one planner notice each, on the provider's repository; the
 first read only records them. The slice state format keeps version 1: the field is
 optional and Factory's own.
 
+## 2026-12-02 — Declared contract breaks and their merge gate
+
+A deliberate breaking change, such as retiring run-api's `contract: 1`, cannot
+pass `compat`. The provider now declares it in `contracts/<name>/breaks.json`, an
+append-only canonical array whose entries name both schemas by canonical sha256,
+the exact level 3 findings by direction and id, the slice and a one-line reason.
+`compat --breaks` accepts only listed findings for exactly those two hashes and
+fails when a listed finding does not occur, so an entry cannot outlive its change
+or hide another break; `declare-break` writes the entry from the comparison itself.
+Without `--breaks`, `compat` is unchanged, and `TOLERATED` stays fixed.
+
+The runner gates the merge of any change to a break file: only appended entries,
+each for the merging slice, and each backed by an expand step naming the contract
+in `contract_changes` or by that contract's step with the drain check passing at
+merge time. It reads both versions through the GitHub API, comparing the head with
+the merge base of the PR's base branch and head, so entries merged on main since
+the branch started are not taken as this PR's. Anything else, including a failed
+read, raises one escalation and does not merge. The `contract-tool` contract moves
+to version 2 for the new command, option and file format.
+

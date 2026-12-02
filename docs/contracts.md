@@ -185,12 +185,15 @@ repository needs an adapting slice in the same feature.
 
 ### `contract-tool`
 
-- Version 1 · provider `TelesforoAleix/factory` · users `TelesforoAleix/factory`, `TelesforoAleix/homelab-v2`.
+- Version 2 · provider `TelesforoAleix/factory` · users `TelesforoAleix/factory`, `TelesforoAleix/homelab-v2`.
 - The `factory-contracts` command, its exit codes (0 pass, 1 check failed, 2 usage
-  or input error) and the pin folder format, described in
-  [the contract tool](#the-contract-tool). Source: `contracts/cli.py`, `contracts/pins.py`.
-- Change safely: add options and commands; keep existing ones and the pin keys
-  while any repository's CI installs a Factory commit that uses them.
+  or input error), the pin folder format and the provider's `breaks.json` format,
+  described in [the contract tool](#the-contract-tool) and
+  [declared breaks](#declared-breaks-and-the-merge-gate). Version 2 added
+  `compat --breaks` and `declare-break`. Source: `contracts/cli.py`, `contracts/pins.py`,
+  `contracts/breaks.py`.
+- Change safely: add options and commands; keep existing ones, the pin and break
+  file keys while any repository's CI installs a Factory commit that uses them.
 
 ### `contracts-catalog`
 
@@ -229,6 +232,11 @@ runner. Each check names its practice skill, `skills/expand-contract.md`;
   `--oasdiff`, then `OASDIFF`, then `PATH`; it passes `--allow-external-refs=false`
   and runs in a temporary folder without `OASDIFF_CONFIG`, so neither remote
   references nor an `.oasdiff` configuration take part.
+- `compat --breaks <file>` also accepts the level 3 findings that the provider's
+  `breaks.json` declares for exactly the two compared schemas, and `declare-break`
+  appends such a declaration; see
+  [declared breaks](#declared-breaks-and-the-merge-gate). Without `--breaks`,
+  `compat` is unchanged.
 - A pin is a folder holding `schema.json` (the provider's file, canonical) and
   `pin.json` with exactly `contract`, `provider` (owner/name), `commit` (40 hex)
   and `sha256` (of `schema.json`'s bytes). There are no version numbers.
@@ -354,3 +362,49 @@ the catalog), naming the contract, application, operation and field, never a
 count or value. The first read of a contract only records its rows. Errors log one
 content-free line and never fail the pass; without platform settings it does
 nothing.
+
+## Declared breaks and the merge gate
+
+A deliberate breaking change, such as the expand or contract step of a field's
+retirement, fails `compat`. The provider declares it in
+`contracts/<name>/breaks.json`: a JSON array in canonical form, append-only, whose
+entries have exactly these keys:
+
+- `base` and `revision`: the sha256 of each schema's canonical form, as
+  `pin.json` records it;
+- `findings`: a non-empty list of `{"direction": "base -> revision" | "revision ->
+  base", "id": <oasdiff rule id>}`, without repeats;
+- `slice`: the Factory slice id of the step that makes the change;
+- `reason`: one line of at most 200 characters.
+
+No two entries share a `base` and `revision`. `contracts/breaks.py` validates the
+file; errors name positions and keys, never values.
+
+`factory-contracts compat --breaks <file>` fails with exit 2 when the file is
+missing, invalid or not canonical. It takes the entries whose `base` and `revision`
+equal the hashes of the compared schemas and ignores all others. A level 3 finding
+that is neither tolerated nor listed by such an entry fails as before; a listed one
+is reported as `declared [<id>] … (slice <id>)`. A listed finding that oasdiff
+does not report at level 3 in that direction is reported as `stale` and fails, so
+an old or over-broad entry cannot hide a different break.
+
+`factory-contracts declare-break --base <spec> --revision <file> --breaks <file>
+--slice <id> --reason <text>` runs the same comparison and appends one entry
+listing every level 3 finding that is not tolerated, in both directions. It
+creates the file when missing, writes it atomically in canonical form and prints
+the entry. It refuses (exit 2) when nothing would be declared, when an entry for
+the same two hashes exists, or when the file is invalid.
+
+Before `Runner.merge` merges a PR (`Runner.breaks_refusal`), it checks every
+changed path matching `contracts/<name>/breaks.json`, which `GitHub.changes`
+records on the job as `break_files`. It reads the file through the GitHub API at
+the merge base of the PR's base branch and head (`GitHub.merge_base`) and at the
+expected head; a file absent at the merge base counts as `[]`. The head must
+be valid and canonical and equal the base list with entries appended. Each new
+entry's `slice` must be the slice's id, and either the PR request's
+`contract_changes` names `<name>` (an expand step), or the slice's
+`contract_step.contract` is `<name>` and the drain check passes at that moment.
+Otherwise, and on any failed read, the runner raises one `escalation` attention
+naming the reason, without file content, and does not merge. The gate does not
+check that an entry matches the schemas; the provider's CI does that with
+`compat --breaks`.

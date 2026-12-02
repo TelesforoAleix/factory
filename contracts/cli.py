@@ -6,7 +6,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from . import compat, pins, sender
+from . import breaks, compat, pins, sender
 from .canonical import ContractError, canonical_file, dumps, load, parse
 from .practices import CHECKS
 
@@ -33,6 +33,17 @@ def parser():
     p = commands.add_parser('compat', help='fail unless the revision is compatible with the base in both directions')
     p.add_argument('--base', required=True, help='a file, or git:REF:PATH read with git show in the current repository')
     p.add_argument('--revision', required=True, help='the revised schema file')
+    p.add_argument('--oasdiff', help=f'oasdiff v{compat.OASDIFF_VERSION} binary (else $OASDIFF, else PATH)')
+    p.add_argument('--breaks', help="the provider's contracts/<name>/breaks.json: accept the level 3 findings "
+                   'it declares for exactly these two schemas, and fail on any it lists that do not occur')
+
+    p = commands.add_parser('declare-break', help='append an entry declaring every breaking finding '
+                            'between two schemas to a breaks.json file')
+    p.add_argument('--base', required=True, help='a file, or git:REF:PATH read with git show in the current repository')
+    p.add_argument('--revision', required=True, help='the revised schema file')
+    p.add_argument('--breaks', required=True, help='contracts/<name>/breaks.json; created as [] when missing')
+    p.add_argument('--slice', required=True, help='the Factory slice id of the expand or contract step')
+    p.add_argument('--reason', required=True, help=f'one line, at most {breaks.REASON_LIMIT} characters')
     p.add_argument('--oasdiff', help=f'oasdiff v{compat.OASDIFF_VERSION} binary (else $OASDIFF, else PATH)')
 
     pin = commands.add_parser('pin', help="write or verify a user's pinned copy of a contract")
@@ -88,11 +99,27 @@ def generated(args):
 
 
 def compatibility(args):
+    entries = breaks.load(args.breaks) if args.breaks else None
     oasdiff = compat.find_oasdiff(args.oasdiff)
-    passed, lines = compat.compare(compat.read_base(args.base), load(args.revision), oasdiff)
+    passed, lines = compat.compare(compat.read_base(args.base), load(args.revision), oasdiff, entries)
     print('\n'.join(lines))
-    print('compatible in both directions' if passed else 'not fully compatible')
+    declared = any(line.startswith('  declared [') for line in lines)
+    print(('passed with declared breaks' if declared else 'compatible in both directions')
+          if passed else 'not fully compatible')
     return 0 if passed else 1
+
+
+def declare_break(args):
+    entries = breaks.load(args.breaks, missing_ok=True)
+    oasdiff = compat.find_oasdiff(args.oasdiff)
+    base, revision = compat.read_base(args.base), load(args.revision)
+    findings = compat.breaking_findings(base, revision, oasdiff)
+    if not findings:
+        raise ContractError('no breaking finding to declare: compat passes without an entry')
+    entry = breaks.make_entry(base, revision, findings, args.slice, args.reason)
+    breaks.append(args.breaks, entries, entry)
+    sys.stdout.write(dumps(entry))
+    return 0
 
 
 def pin(args):
@@ -129,7 +156,7 @@ def practices(args):
 
 
 HANDLERS = {'canonical': canonical, 'generated': generated, 'compat': compatibility,
-            'pin': pin, 'sender': send, 'practices': practices}
+            'declare-break': declare_break, 'pin': pin, 'sender': send, 'practices': practices}
 
 
 def main(argv=None):

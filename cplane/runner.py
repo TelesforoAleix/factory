@@ -27,6 +27,8 @@ from .text_bounds import ATTENTION_LIMIT, LOG_LIMIT, cut, cut_line
 from .times import now
 
 POST_MERGE = ("contract-change", "docs-graph")
+# A provider's declared contract breaks; the merge gate checks every change to one.
+BREAKS_FILE = re.compile(r"contracts/([^/]+)/breaks\.json")
 BOT_EVENTS = frozenset(
     {
         "question",
@@ -442,6 +444,7 @@ class GitHub:
             if page > 30:
                 raise GitHubReadError("PR path listing exceeds GitHub limit")
         level, guards = classes.classify(paths, policy, deleted=deleted)
+        job["break_files"] = sorted({p for p in paths if BREAKS_FILE.fullmatch(p)})
         installed = os.environ.get("CPLANE_REVISION")
         if installed and repo == "TelesforoAleix/factory":
             compared = json.loads(
@@ -467,6 +470,19 @@ class GitHub:
             if guards:
                 level = 4
         return level, guards
+
+    def merge_base(self, repo, number, tip):
+        """The commit a PR's changes start from: its base branch and head's merge base."""
+        pull = json.loads(self.call(repo, "api", f"repos/{repo}/pulls/{number}"))
+        if pull["head"]["sha"] != tip:
+            raise GitHubReadError("PR head differs from the expected tip")
+        compared = json.loads(
+            self.call(repo, "api", f"repos/{repo}/compare/{pull['base']['sha']}...{tip}")
+        )
+        sha = compared["merge_base_commit"]["sha"]
+        if not isinstance(sha, str) or not re.fullmatch("[0-9a-f]{40}", sha):
+            raise GitHubReadError("PR merge base unavailable")
+        return sha
 
     successful_reads = 0
 
@@ -848,6 +864,10 @@ class Runner:
         job["change_class"] = change_class
         self.save_job(job)
         run_records.class_record(self, job, change_class)
+        refusal = merged is None and self.breaks_refusal(item, job)
+        if refusal:
+            self.attention(item, "escalation", refusal)
+            return
         approval = item["attention"]
         if (
             merged is None
@@ -887,6 +907,58 @@ class Runner:
             self.save_job(job)
         else:
             self.release_pending(item, job)
+
+    def breaks_refusal(self, item, job):
+        """Why the PR's contracts/<name>/breaks.json changes may not merge, or None.
+
+        Each change must only append entries for this slice, and each entry needs
+        an expand step that names the contract in contract_changes, or this
+        contract's step with the drain check passing now. Fails closed.
+        """
+        from contracts import breaks
+
+        paths = job.get("break_files") or []
+        if not paths:
+            return None
+        repo = self.github_repo(item)
+        lists = {}
+        try:
+            base = self.github.snapshot(repo, self.github.merge_base(repo, item["pr"], job["tip"]))
+            head = self.github.snapshot(repo, job["tip"])
+            for path in paths:
+                if path not in head.paths:
+                    return f"Contract break file {json.dumps(path)} removed or renamed; it is append-only"
+                read = [(s.read(path) if path in s.paths else "[]\n") for s in (base, head)]
+                if None in read:
+                    raise GitHubReadError("file unreadable")
+                lists[path] = [breaks.parse_text(text, path) for text in read]
+        except Exception as error:  # noqa: BLE001 - any failed read fails closed.
+            reason = str(error) if isinstance(error, breaks.ContractError) else type(error).__name__
+            return f"Contract break files unreadable, not merging: {json.dumps(reason)}"
+        names = {c["name"] for c in job["request"].get("contract_changes") or []}
+        step = item.get("contract_step") or {}
+        drained = None
+        for path, (old, new) in lists.items():
+            name = BREAKS_FILE.fullmatch(path).group(1)
+            shown = json.dumps(path)
+            if new[: len(old)] != old:
+                return f"Contract break file {shown} changes existing entries; it is append-only"
+            for entry in new[len(old):]:
+                if entry["slice"] != item["id"]:
+                    return f"Contract break file {shown} has a new entry for another slice"
+                if name in names:
+                    continue
+                if step.get("contract") != name:
+                    return (f"Contract break file {shown} changed, but this slice is neither an "
+                            f"expand step naming {json.dumps(name)} in contract_changes "
+                            "nor its contract step")
+                if drained is None:
+                    from .contract_drain import drain
+
+                    drained = drain(item, self.eligibility_data())
+                if not drained["passed"]:
+                    return f"Contract step for {json.dumps(name)} has not drained: {drained['reason']}"
+        return None
 
     def tickets_handover(self, item, job):
         final = {"request": job["request"], "review_verdict": job.get("review_verdict"),
