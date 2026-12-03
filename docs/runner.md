@@ -171,7 +171,7 @@ because that document contract has no level field. There is no model fallback in
 ## Wire contract
 
 The wire contract is maintained in the public platform repository:
-[request models](https://github.com/TelesforoAleix/homelab-v2/blob/main/src/homelab/api/run_contract.py),
+[request models](https://github.com/TelesforoAleix/homelab-v2/blob/main/src/homelab/contracts/run_api.py),
 [routes and records](https://github.com/TelesforoAleix/homelab-v2/blob/main/src/homelab/api/runs.py),
 [run storage and cancellation](https://github.com/TelesforoAleix/homelab-v2/blob/main/src/homelab/tasks/runs.py).
 Explicit per-run limits are omitted: the live API rejects a supplied `limits` field.

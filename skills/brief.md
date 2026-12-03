@@ -29,8 +29,7 @@ Include these sections:
 - Handover: changed files, behavior, local choices, validation results,
   compatibility/security notes, unresolved issues and repository state.
 
-Call `add_slice` with feature, title, brief, model and effort. It uses Codex,
-flow `cli` and the feature's project repository. Dependencies may name only slices
+Call `add_slice` with feature, title, brief, model and effort. Factory records the model and effort, but the platform chooses the executor by role and level. The slice uses flow `cli` and the feature's project repository. Dependencies may name only slices
 of that feature. Set `stop_before_merge` on for a security boundary or a step on
 the node that cannot be undone; otherwise it defaults off. The UTF-8 brief must
 fit in 64 KiB. Read the result and dependencies before adding subsequent work.
