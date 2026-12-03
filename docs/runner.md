@@ -119,7 +119,8 @@ goes on; the healthcheck covers that case. Both events are in `BOT_EVENTS`.
 An issued slice is stuck after two hours without a log entry, measured from the
 later of the last entry and the newest usage-limit record’s resume time, or after checks
 have remained pending for 30 minutes. A usage-limit wait or open question,
-escalation, node step, or unapproved merge suppresses the notice. A ready,
+escalation, node step, or unapproved merge suppresses the notice. A logged
+usage-limit wait also suppresses Home's stuck card until its resume time. A ready,
 unpaused slice is stuck one hour after its slot if it has not started, except
 while waiting for a usage window or a usage-limit run. Its notice includes the
 eligibility status and any reason and IDs. Home shows issued slices only.

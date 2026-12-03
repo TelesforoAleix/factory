@@ -174,6 +174,41 @@ def test_chat_usage_is_scoped_and_omits_private_fields():
     assert b'private' not in response.data
 
 
+def test_home_hides_pending_checks_during_usage_wait():
+    from datetime import UTC, datetime, timedelta
+
+    from cplane import planner
+
+    now = datetime.now(UTC)
+    pending = (now - timedelta(minutes=40)).isoformat()
+    resume = (now + timedelta(hours=1)).isoformat()
+    item = planner.new_slice('demo/one')
+    item.update(title='One', repo='owner/repo', state='issued')
+    item['log'] = [
+        {'at': pending, 'actor': 'runner', 'event': 'checks: pending'},
+        {'at': now.isoformat(), 'actor': 'runner', 'event': 'waiting: usage_limit until ' + resume},
+    ]
+    notice = {'event': 'stuck', 'id': item['id'], 'since': pending,
+              'reason': 'checks pending', 'at': pending}
+
+    class HomeStore:
+        def locked(self):
+            from contextlib import nullcontext
+            return nullcontext()
+        def load(self): return {'slices': [item]}
+        def feature_cards(self): return {'projects': [], 'features': []}
+        def notices(self): return [(1, notice)]
+        def chats(self, **kwargs): return []
+        def limit_show(self): return {'waiting_limit': 1, 'building_limit': 2}
+
+    client = create_app(HomeStore()).test_client()
+    waiting = item['log'].pop()
+    assert any(card['kind'] == 'stuck' for card in client.get('/api/home').get_json()['attention'])
+    item['log'].append(waiting)
+    result = client.get('/api/home').get_json()
+    assert not any(card['kind'] == 'stuck' for card in result['attention'])
+
+
 def test_home_projection_orders_attention_and_discards_stale_stuck(monkeypatch):
     from datetime import datetime, timedelta, timezone
     from cplane import planner

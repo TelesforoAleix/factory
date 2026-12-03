@@ -99,11 +99,14 @@ def stuck_since(item, instant, *, resume_at=None, eligibility_result=None, usage
         return None
     entries = item["log"]
     last = datetime.fromisoformat(entries[-1]["at"])
-    for entry in reversed(entries) if resume_at is None else ():
+    for entry in reversed(entries):
         if entry["event"].startswith("waiting: usage_limit until "):
             try:
                 logged_resume = datetime.fromisoformat(entry["event"].removeprefix("waiting: usage_limit until "))
-                resume_at = logged_resume
+                if logged_resume > instant:
+                    return None
+                if resume_at is None:
+                    resume_at = logged_resume
             except ValueError:
                 pass
             break

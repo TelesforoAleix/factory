@@ -415,6 +415,25 @@ def test_stuck_since_detects_idle_and_pending_checks():
     assert stuck_since(item, instant) is None
 
 
+def test_stuck_pending_checks_wait_for_usage_limit():
+    from datetime import timedelta
+
+    from cplane.runner import stuck_since
+
+    pending = NOW - timedelta(minutes=40)
+    resume = NOW + timedelta(hours=1)
+    item = {'state': 'issued', 'log': [
+        {'at': pending.isoformat(), 'actor': 'runner', 'event': 'checks: pending'},
+        {'at': NOW.isoformat(), 'actor': 'runner',
+         'event': 'waiting: usage_limit until ' + resume.isoformat()}]}
+    assert stuck_since(item, NOW) is None
+    assert stuck_since(item, NOW, resume_at=NOW - timedelta(hours=3)) is None
+    assert stuck_since(item, resume + timedelta(minutes=31)) == (pending, 'checks pending')
+    item['log'].append({'at': (NOW + timedelta(minutes=1)).isoformat(),
+                        'actor': 'runner', 'event': 'checks: green'})
+    assert stuck_since(item, resume + timedelta(minutes=31)) is None
+
+
 def test_stuck_notices_follow_ready_slice(tmp_path, make_state, slice_data, monkeypatch):
     from datetime import timedelta
 
@@ -509,8 +528,7 @@ def test_stuck_uses_newest_usage_limit_record(tmp_path, make_state, slice_data, 
     assert len(notices) == 1
     assert (notices[0]['since'], notices[0]['reason']) == (newer_resume.isoformat(), 'no new log activity')
     assert stuck_since(item, NOW) == (newer_resume, 'no new log activity')
-    assert stuck_since({**item, 'log': item['log'][:1]}, NOW, resume_at=newer_resume) == (
-        newer_resume, 'no new log activity')
+    assert stuck_since({**item, 'log': item['log'][:1]}, NOW, resume_at=newer_resume) is None
 
 
 def test_ready_stuck_excludes_usage_and_pause():
