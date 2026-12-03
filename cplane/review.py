@@ -77,4 +77,8 @@ def parse(body):
         answer = None
     if not isinstance(answer, dict):
         raise StateError('invalid review: expected leading fenced JSON')
+    if answer.get('verdict') == 'pass':
+        for key in ('tickets', 'test_files'):
+            if key in answer and (answer[key] is None or answer[key] == []):
+                del answer[key]
     return answer
