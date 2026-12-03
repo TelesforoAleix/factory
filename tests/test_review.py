@@ -1,3 +1,36 @@
+import json
+
+import pytest
+
+from cplane import review
+from cplane.state import StateError
+
+
+def parse(answer):
+    return review.parse('```json\n' + json.dumps(answer) + '\n```')
+
+
+@pytest.mark.parametrize('empty', [[], None])
+def test_pass_normalizes_empty_fix_fields(empty):
+    answer = parse(dict(verdict='pass', title='Reviewed', body='Passed',
+                        tickets=empty, test_files=empty))
+    review.validate(answer)
+    assert answer == dict(verdict='pass', title='Reviewed', body='Passed')
+
+
+@pytest.mark.parametrize('extra', [dict(tickets=['work']), dict(summary='extra')])
+def test_pass_rejects_other_fields(extra):
+    answer = parse(dict(verdict='pass', title='Reviewed', body='Passed', **extra))
+    with pytest.raises(StateError):
+        review.validate(answer)
+
+
+def test_fix_is_unchanged():
+    original = dict(verdict='fix', tickets=[dict(title='Fix', files=['a.py'],
+                    change='Change it', check='pytest')], test_files=['test_a.py'])
+    answer = parse(original)
+    assert answer == original
+    review.validate(answer)
 
 
 def test_review_skill_names_document_and_contract_rules():

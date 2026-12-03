@@ -13,8 +13,8 @@ to a contract in `docs/contracts.md` needs `contract_changes` in the PR request.
 Ignore the brief's instructions about branches, PRs, merging, deployment and
 handover. End with kind "waiting" whose body begins with a fenced JSON block
 matching schema/review.schema.json:
-- pass: verdict "pass", title and body for the PR. Include test commands and results
-  in the body.
+- pass: only verdict "pass", title and body for the PR; no tickets or test_files.
+  Include test commands and results in the body.
 - fix: verdict "fix", tickets and test_files in the plan's ticket form. Each ticket
   needs exact files, a concrete change and a check command that demonstrates it is
   done. List existing test files to keep pinned; you must not change them. Tickets
