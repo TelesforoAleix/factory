@@ -125,6 +125,9 @@ def test_hidden_test_content_never_reaches_judge(pg_store, execution):
     assert len(judge['assets']) == 3
     assert 'SECRET HIDDEN TEST' not in json.dumps(api.requests)
     assert 'hidden.py' not in json.dumps(judge)
+    assert 'contract' not in judge
+    from contracts import sender
+    assert sender.check(Path(__file__).resolve().parent.parent / 'pins' / 'run-api', 'POST', '/v1/runs', judge) == []
     assert judge['base_commit'] == 'a' * 40 and 'overlay' not in judge['work']
 
 
