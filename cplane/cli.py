@@ -57,6 +57,21 @@ def change_for(command, argument=None):
     return change
 
 
+def review_override(args, merge_review):
+    """`cplane review <id> pass` on a review escalation stands for the review's pass."""
+    def change(item, data, at):
+        from .runner import REVIEW_ESCALATIONS
+        attention = item["attention"]
+        if not (attention and attention["kind"] == "escalation"
+                and attention["body"].startswith(REVIEW_ESCALATIONS)):
+            return merge_review(item, data, at)
+        if args.verdict != "pass":
+            raise state.StateError(f"{item['id']} review escalation accepts only the verdict pass")
+        attention["review"] = {"verdict": "pass", "at": at, "actor": getattr(args, "actor", "owner")}
+        return f"Reviewed {item['id']}: pass", None
+    return change
+
+
 def pending(data):
     groups = {key: [] for key in ("needs attention", "scheduled", "ready", "running", "planned")}
     for item in data["slices"]:
@@ -323,7 +338,7 @@ def parser():
     attention.add_argument("--body")
     attention.add_argument("--clear", action="store_true")
     attention.add_argument("--for", dest="recipient", choices=("owner", "planner"))
-    review = commands.add_parser("review", parents=[common], help="record a planner review of merge attention")
+    review = commands.add_parser("review", parents=[common], help="record a planner review of merge attention, or pass a review escalation")
     review.add_argument("id")
     review.add_argument("verdict")
     helps = {"install": "request a node install", "slot": "schedule a ready slice", "unslot": "clear a slot", "start": "slot a ready slice now", "pause": "set paused", "resume": "clear paused", "approve": "approve merge attention", "answer": "answer a question, escalation or node step"}
@@ -962,6 +977,8 @@ def main(argv=None):
                     event += f" (forced: {args.reason})"
             from . import review
             change = review.planner_change(args) if args.command == 'review' else planner.change_for(args)
+            if args.command == 'review':
+                change = review_override(args, change)
             if args.command == 'state' and args.target == 'dropped':
                 base_change = change
                 def change(item, data, at):

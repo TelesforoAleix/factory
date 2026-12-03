@@ -42,11 +42,40 @@ round can finish through their existing path.
 Both flows receive the same PR review beside CI, in a separate read run with full
 history. Review goals request a handover carrying verdict JSON; the parser also
 accepts a waiting final and prose after its leading JSON block. The review records
-pass, fix or missing; its verdict never gates a merge. Factory waits for its end
-or time limit (`CPLANE_REVIEW_TIMEOUT_SECONDS`, default 1200); failures and timeouts record missing and let
-CI and approval decide the merge. Questions create attention and answers route to
+pass, fix or missing. Factory waits for its end
+or time limit (`CPLANE_REVIEW_TIMEOUT_SECONDS`, default 1200); failures and timeouts record missing.
+Questions create attention and answers route to
 the review run; an unanswered question also expires at the deadline. A waiting
 review can be cancelled after its verdict is recorded.
+
+In the whole-slice flow the verdict gates the merge: when a merge is due, Factory
+goes on only with `pass` for the current tip, then applies the contract break gate,
+class 4 or stop-before-merge approval and CI as before. The tickets flow keeps its
+own blocking review and repair and is not gated here.
+
+- **First `fix`:** Factory sends one message to the slice's own run: the review
+  asked for fixes on this branch, then each ticket's title, change and check, and
+  the test files. It logs `review: fix, repair 1 sent`. The run's new tip retires
+  the review and a new review runs on it. When the slice run is not resumable,
+  Factory raises escalation attention starting
+  `Review asks for fixes; the slice run is not resumable` instead.
+- **Any later `fix`:** no message. Escalation attention starts
+  `Review still asks for fixes after one repair` and carries the findings. An
+  answer goes to the slice's run as one more repair; its new tip gets a new review,
+  and a further `fix` escalates again.
+- **First `missing` on a tip:** Factory clears the verdict, launches a new review
+  on the same tip and logs `review: missing, retried`. A second `missing` on that
+  tip raises escalation attention starting `Review missing twice`.
+- **Override:** `cplane review <id> pass` on any of these three escalations records
+  the orchestrator's pass. The runner clears the attention, logs
+  `review: pass recorded by <actor>`, saves the pass for the current tip in the job
+  file as `review_override`, and merges after CI and any owner approval. A tip move
+  other than tests only drops the override.
+
+The job file counts repairs sent (`review_repairs`, per slice) and missing retries
+(`review_retries`, per tip) and keeps the fix's test files (`review_test_files`).
+The repair count is saved before the message is sent. A job file written without
+these counts them as zero. Escalations use the existing attention notices.
 
 The review's `review_tip` and request base record the commit reviewed. New slice
 commits supersede the prior review and start a new review on the new tip, with a

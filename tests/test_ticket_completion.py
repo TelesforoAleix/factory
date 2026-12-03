@@ -144,7 +144,7 @@ def test_behind_update_keeps_review_of_original_slice_tip(setup, review_done):
     r.run()
     review = r.jobs['voice/W1']['requests']['review-1']['run_id']
     if review_done:
-        api.finish(review, body=block(dict(verdict='fix', **PLAN)))
+        api.finish(review, body=block({'verdict': 'pass', 'title': 'Review', 'body': 'Passed'}))
     gh.merge_info.return_value = {'state': 'OPEN', 'headRefOid': TIP,
                                  'mergeStateStatus': 'BEHIND', 'mergeable': 'MERGEABLE'}
     gh.update_branch.return_value = 'd' * 40
@@ -165,7 +165,7 @@ def test_behind_update_keeps_review_of_original_slice_tip(setup, review_done):
     gh.merge.assert_called_once_with('example/repo', 12, expected='d' * 40)
 
 
-@pytest.mark.parametrize('flow', ['cli', 'tickets'])
+@pytest.mark.parametrize('flow', ['tickets'])
 @pytest.mark.parametrize('review_status', ['failed', 'cancelled', 'running', 'question', 'escalated'])
 def test_failed_or_expired_review_does_not_hold_merge(setup, flow, review_status):
     r, api, gh = setup

@@ -70,7 +70,9 @@ this handover stage; the separate PR review run happens before merge.
    The platform delivers the resulting branch; Factory opens the PR.
 3. **Review and merge.** A separate read-only review run checks the change beside
    CI. Factory records its findings and waits for completion or the review
-   deadline. The review verdict is advisory. CI must be green on the current PR
+   deadline. The review's `pass` on the current head is required to merge: a
+   `fix` goes back to the slice's run once, a missing review is retried once, and
+   anything further asks the orchestrator. CI must also be green on the current PR
    head, and any required approval must be present before Factory merges.
 4. **Install and accept.** Factory coordinates installation through the platform
    deployer for configured repositories, or raises the declared node step. The
@@ -128,8 +130,10 @@ questions attached to the slice so a missing answer does not freeze the queue.
 
 I separated orchestration from execution. Factory asks for work by role and
 level; the platform chooses and runs the executor. That keeps sandbox rules and
-usage waits in one place. I also separated model review from the merge gate:
-review findings are evidence, while CI and explicit approval control the merge.
+usage waits in one place. Model review is part of the merge gate: a review
+`pass` on the current head is required, alongside green CI and explicit approval
+where it applies, and only the orchestrator can stand in for a review that keeps
+failing.
 
 I kept merged results as records and made defects new correction slices. I built
 the eval path to compare execution choices against accepted work, with hidden

@@ -261,3 +261,18 @@ request, both message bodies and the eval judge's request no longer carry it, so
 provider counts them as `unversioned` and can remove the field once `base` has been
 zero for 7 days. Stored job files keep their old bodies and a retry re-sends them
 unchanged; nothing reads `contract` from a stored request or an answer.
+
+## 2026-12-03 — The review verdict gates the merge
+
+This replaces "Review findings are evidence, not the merge gate" (2026-11-16).
+In the whole-slice flow the runner merges only after the review's `pass` on the
+current tip. The first `fix` goes back to the slice's own run as one repair
+message, and its new tip is reviewed again. A missing review is retried once on
+the same tip. A second `fix`, a second `missing` or a slice run that cannot take
+the repair raises escalation attention. On those escalations `cplane review <id> pass`
+records the orchestrator's pass, which the next tip move other than tests only
+drops. CI, the contract break gate and the class 4 and stop-before-merge approvals
+still apply after the verdict. The legacy tickets flow keeps its own review and
+repair. The reason: an advisory review let a `fix` verdict or a failed review
+merge on green CI alone. The repair and retry counters live in the job file, so a
+restart does not send a second repair.
