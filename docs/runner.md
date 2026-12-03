@@ -114,6 +114,20 @@ appends `runner-recovered`, which that pass's next export carries. When the aler
 cannot be written, the loop prints `cplane: runner alert failed: <ExceptionClass>` and
 goes on; the healthcheck covers that case. Both events are in `BOT_EVENTS`.
 
+## Stuck slices
+
+An issued slice is stuck after two hours without a log entry, measured from the
+later of the last entry and the latest usage-limit resume time, or after checks
+have remained pending for 30 minutes. A usage-limit wait or open question,
+escalation, node step, or unapproved merge suppresses the notice. A ready,
+unpaused slice is stuck one hour after its slot if it has not started, except
+while waiting for a usage window or a usage-limit run. Its notice includes the
+eligibility status and any reason and IDs. Home shows issued slices only.
+
+The runner sends one `stuck` notice per interval and reason, marked `rule: 2`.
+When that interval ends it sends one `unstuck` notice, "Moving again". Older
+notices without the rule marker do not produce recovery notices.
+
 The loop writes the time to `/tmp/cplane-last-pass` at start and after each
 successful pass, through a temporary file and a replace. `cplane.health`
 fails when it is missing or older than 15 minutes; see

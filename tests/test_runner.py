@@ -389,14 +389,77 @@ def test_stuck_since_detects_idle_and_pending_checks():
     def entry(minutes, event):
         return {'at': (instant - timedelta(minutes=minutes)).isoformat(),
                 'actor': 'runner', 'event': event}
-    item = {'state': 'issued', 'log': [entry(20, 'started')]}
-    assert stuck_since(item, instant) == (instant - timedelta(minutes=20), 'no new log activity')
-    item['log'] = [entry(11, 'checks: pending'), entry(1, 'checks: pending')]
-    assert stuck_since(item, instant) == (instant - timedelta(minutes=11), 'checks pending')
+    item = {'state': 'issued', 'log': [entry(119, 'started')]}
+    assert stuck_since(item, instant) is None
+    item['log'] = [entry(120, 'started')]
+    assert stuck_since(item, instant) == (instant - timedelta(hours=2), 'no new log activity')
+    item['log'] = [entry(29, 'checks: pending'), entry(1, 'checks: pending')]
+    assert stuck_since(item, instant) is None
+    item['log'][0] = entry(30, 'checks: pending')
+    assert stuck_since(item, instant) == (instant - timedelta(minutes=30), 'checks pending')
     item['log'].insert(1, entry(5, 'checks: green'))
     assert stuck_since(item, instant) is None
+    item['log'] = [entry(80, 'started')]
+    resume = instant - timedelta(minutes=10)
+    assert stuck_since(item, instant, resume_at=resume) is None
+    assert stuck_since(item, resume + timedelta(hours=2), resume_at=resume) == (resume, 'no new log activity')
+    item['log'] = [entry(80, 'waiting: usage_limit until ' + resume.isoformat())]
+    assert stuck_since(item, instant) is None
+    assert stuck_since(item, resume + timedelta(hours=2)) == (resume, 'no new log activity')
+    item['log'] = [entry(180, 'started')]
+    for kind in ('question', 'escalation', 'node-step', 'merge'):
+        item['attention'] = {'kind': kind, 'answer': None, 'approved': False}
+        assert stuck_since(item, instant) is None
+    item['attention'] = None
     item['state'] = 'accepted'
     assert stuck_since(item, instant) is None
+
+
+def test_stuck_notices_follow_ready_slice(tmp_path, make_state, slice_data, monkeypatch):
+    from datetime import timedelta
+    from cplane import fence, runner
+
+    item = dict(slice_data, slot=(NOW - timedelta(minutes=61)).isoformat(), depends_on=['factory/FAC-F1'])
+    path = make_state([item])
+    r = Runner(path, git=Mock(), runs=tmp_path / 'runs', clock=lambda: NOW)
+    store = state.store(path)
+    old = [dict(event='stuck', id='old/' + str(i), since='old', reason='old') for i in range(3)]
+    store.append_notices(old)
+    r.run()
+    notices = [notice for _, notice in store.notices()]
+    assert notices[:3] == old
+    stuck = notices[3]
+    assert (stuck['event'], stuck['reason'], stuck['rule']) == (
+        'stuck', 'not started: blocked (factory/FAC-F1)', 2)
+    r.run()
+    assert len(store.notices()) == 4
+    data = state.load(path)
+    data['slices'][0]['state'] = 'issued'
+    state.save(path, data)
+    r.run()
+    notices = [notice for _, notice in store.notices()]
+    assert notices[-1] == dict(at=NOW.isoformat(), id=item['id'], event='unstuck',
+                               text='Moving again', since=item['slot'], rule=2)
+    r.run()
+    assert len(store.notices()) == 5
+    folder = tmp_path / 'bot'
+    folder.mkdir()
+    monkeypatch.setattr(fence, 'ROOT_UID', os.getuid())
+    monkeypatch.setenv('CPLANE_BOT_EXPORT', str(folder))
+    runner.export_bot(path)
+    assert 'unstuck' in runner.BOT_EVENTS
+    assert json.loads((folder / 'slices.json.outbox.jsonl').read_text().splitlines()[-1]) == notices[-1]
+
+
+def test_ready_stuck_excludes_usage_and_pause():
+    from datetime import timedelta
+    from cplane.runner import stuck_since
+
+    item = dict(state='ready', paused=False, slot=(NOW - timedelta(minutes=61)).isoformat())
+    assert stuck_since(item, NOW, eligibility_result={'status': 'resource busy', 'reason': 'provider away'}) is None
+    assert stuck_since(item, NOW, eligibility_result={'status': 'blocked'}, usage_wait=True) is None
+    item['paused'] = True
+    assert stuck_since(item, NOW, eligibility_result={'status': 'blocked'}) is None
 
 
 def test_github_update_branch_polls_for_new_head(monkeypatch):

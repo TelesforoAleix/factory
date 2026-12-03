@@ -178,7 +178,7 @@ def test_home_projection_orders_attention_and_discards_stale_stuck(monkeypatch):
     from datetime import datetime, timedelta, timezone
     from cplane import planner
     now = datetime.now(timezone.utc)
-    old = (now - timedelta(minutes=30)).isoformat()
+    old = (now - timedelta(hours=3)).isoformat()
     item = planner.new_slice('demo/one')
     item.update(title='One', repo='owner/repo', feature='Feature', feature_id='FAC-F1', state='issued', pr=7)
     item['log'] = [dict(at=old, actor='runner', event='issued')]
