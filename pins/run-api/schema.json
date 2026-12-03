@@ -1196,7 +1196,6 @@
                   }
                 },
                 "required": [
-                  "contract",
                   "request_id",
                   "repository",
                   "base_commit",
@@ -1414,7 +1413,6 @@
                   }
                 },
                 "required": [
-                  "contract",
                   "message_id",
                   "text"
                 ],
