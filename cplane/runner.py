@@ -27,6 +27,11 @@ from .text_bounds import ATTENTION_LIMIT, LOG_LIMIT, cut, cut_line
 from .times import now
 
 POST_MERGE = ("contract-change", "docs-graph")
+# Whole-slice review escalations; `cplane review <id> pass` overrides each of them.
+REVIEW_FIX_AGAIN = "Review still asks for fixes after one repair"
+REVIEW_MISSING_TWICE = "Review missing twice"
+REVIEW_NOT_RESUMABLE = "Review asks for fixes; the slice run is not resumable"
+REVIEW_ESCALATIONS = (REVIEW_FIX_AGAIN, REVIEW_MISSING_TWICE, REVIEW_NOT_RESUMABLE)
 # A provider's declared contract breaks; the merge gate checks every change to one.
 BREAKS_FILE = re.compile(r"contracts/([^/]+)/breaks\.json")
 BOT_EVENTS = frozenset(
@@ -927,6 +932,8 @@ class Runner:
     def merge(self, item, job, *, ready=False, merged=None):
         if merged is None and not self.cli_review(item, job):
             return
+        if merged is None and not self.review_gate(item, job):
+            return
         if not ready and not self.merge_ready(item, job):
             return
         change_class, guards = self.github.changes(job, item["pr"])
@@ -1080,8 +1087,22 @@ class Runner:
                 if job and job.get("sha") and not item["attention"]:
                     self.release_pending(item, job)
             return
+        if (
+            job
+            and attention
+            and attention["kind"] == "escalation"
+            and attention.get("review")
+            and attention["body"].startswith(REVIEW_ESCALATIONS)
+        ):
+            # The orchestrator's `cplane review <id> pass` stands for a pass on this tip.
+            job["review_override"] = {**attention["review"], "tip": job["tip"]}
+            self.save_job(job)
+            run_records.owner_wait(self, item, close=True)
+            item["attention"], item["state"] = None, "issued"
+            self.log(item, f"review: pass recorded by {attention['review']['actor']}")
+            return
         if attention and attention["kind"] == "merge":
-            if job and not self.cli_review(item, job):
+            if job and not (self.cli_review(item, job) and self.review_gate(item, job)):
                 return
             if not job or not item["pr"]:
                 self.defer(item, "deferred: PR metadata unavailable")
@@ -1952,6 +1973,8 @@ class Runner:
         self.save_job(job)
         self.send_request(job, entry)
 
+    REVIEW_KEYS = ("pr_review", "review_verdict", "review_findings", "review_test_files",
+                   "review_requested_at", "review_ended_at")
     TEST_FILE = re.compile(r"(test_.*\.py|.*_test\.py|.*\.test\.(js|jsx|ts|tsx))")
 
     def tests_only_move(self, item, reviewed, tip):
@@ -1991,9 +2014,10 @@ class Runner:
             entry["cancel_pending"] = True
             self.cancel_entry(job, entry)
             self.clear_review_attention(item, job)
-            for key in ("pr_review", "review_verdict", "review_findings",
-                        "review_requested_at", "review_ended_at"):
+            for key in self.REVIEW_KEYS:
                 job.pop(key, None)
+        if tip != job.get("tip"):
+            job.pop("review_override", None)
         job["tip"] = tip
 
     def clear_review_attention(self, item, job):
@@ -2086,10 +2110,74 @@ class Runner:
             review_findings=findings,
             review_ended_at=self.instant.timestamp(),
         )
+        if verdict == "fix":
+            job["review_test_files"] = answer["test_files"]
         self.save_job(job)
         self.log(item, "review: " + verdict)
         run_records.review_outcome(self, job, item=item)
         return True
+
+    def review_gate(self, item, job):
+        """Whole-slice merges go on only after a pass on the current tip.
+
+        A fix is sent once to the slice's own run; a missing review is retried once
+        per tip. Anything further escalates. Job counters survive a restart.
+        """
+        if item.get("flow", "cli") == "tickets":
+            return True
+        verdict = job.get("review_verdict")
+        if verdict == "pass" or job.get("review_override"):
+            return True
+        if verdict == "missing":
+            retries = job.get("review_retries") or {}
+            count = retries.get("count", 0) if retries.get("tip") == job["tip"] else 0
+            if count:
+                self.attention(
+                    item,
+                    "escalation",
+                    f"{REVIEW_MISSING_TWICE} on {job['tip']}: the review failed or timed out again. "
+                    f"`cplane review {item['id']} pass` merges after CI and any owner approval.",
+                )
+                return False
+            job["review_retries"] = {"tip": job["tip"], "count": count + 1}
+            for key in self.REVIEW_KEYS:
+                job.pop(key, None)
+            job["review_requested_at"] = self.instant.timestamp()
+            self.save_job(job)
+            self.log(item, "review: missing, retried")
+            self.launch_review(item, job, record_only=True)
+            return False
+        findings = self.review_fix_text(job)
+        repairs = job.get("review_repairs", 0)
+        if repairs:
+            self.attention(item, "escalation", f"{REVIEW_FIX_AGAIN}.\n{findings}")
+            return False
+        entry = job["requests"][job.get("attention_run", job["active"])]
+        if not (entry.get("record") or {}).get("resumable") and not entry.get("message"):
+            self.attention(item, "escalation", f"{REVIEW_NOT_RESUMABLE}.\n{findings}")
+            return False
+        job["review_repairs"] = repairs + 1
+        self.save_job(job)
+        self.log(item, f"review: fix, repair {repairs + 1} sent")
+        self.send_message(
+            item,
+            job,
+            "The PR review asked for fixes on this branch. Make them, commit, "
+            "and end with the same handover JSON as before.\n" + findings,
+            f"repair-{repairs + 1}",
+        )
+        return False
+
+    @staticmethod
+    def review_fix_text(job):
+        lines = []
+        for ticket in job.get("review_findings") or []:
+            lines.append(f"- {ticket['title']}: {ticket['change']}")
+            if ticket.get("check"):
+                lines.append(f"  Check: {ticket['check']}")
+        if job.get("review_test_files"):
+            lines.append("Test files: " + ", ".join(job["review_test_files"]))
+        return "\n".join(lines)
 
     def apply_review(self, item, job, body):
         answer = reviewer.parse(body)

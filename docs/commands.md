@@ -74,6 +74,14 @@ slice's state as recorded. Clearing attention adds no notice.
 that attention. It appends a notice, `Reviewed <id>: <first line of verdict>`.
 Setting new attention replaces any previous review.
 
+`review <id> pass` also works on a PR review escalation: attention whose body
+starts `Review still asks for fixes after one repair`, `Review missing twice` or
+`Review asks for fixes; the slice run is not resumable`. There it accepts only the
+verdict `pass` and records it the same way. The runner then treats the current tip
+as reviewed and merges after CI and any owner approval; the class 4 and
+stop-before-merge approvals are still required. Read [the runner protocol](runner.md) for
+the repair loop and retries before you answer one of these escalations.
+
 ## Owner commands
 
 ```sh
