@@ -30,8 +30,8 @@ outcomes to the current review without replacing its original text.
   `move_feature` back to Building. Respect dependencies and merge approval rules.
 - Change: run a short grill here, one question at a time; once agreed, read the
   brief skill, add the new slices, and return to Building.
-- Idea: append it under `Ideas from testing` in the current review section. There
-  is no Ideas page. An idea does not imply approval to implement it.
+- Idea: append it under `Ideas from testing` in the current review section. The owner
+  sees and triages ideas on Workshop's Ideas page. An idea does not imply approval to implement it.
 - Question: answer in this chat, or ask for the missing information.
 
 Architecture, scope, contract, security, persistence and topology decisions go to
