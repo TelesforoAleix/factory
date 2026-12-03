@@ -99,11 +99,11 @@ def stuck_since(item, instant, *, resume_at=None, eligibility_result=None, usage
         return None
     entries = item["log"]
     last = datetime.fromisoformat(entries[-1]["at"])
-    for entry in reversed(entries):
+    for entry in reversed(entries) if resume_at is None else ():
         if entry["event"].startswith("waiting: usage_limit until "):
             try:
                 logged_resume = datetime.fromisoformat(entry["event"].removeprefix("waiting: usage_limit until "))
-                resume_at = max(resume_at, logged_resume) if resume_at else logged_resume
+                resume_at = logged_resume
             except ValueError:
                 pass
             break
@@ -2596,10 +2596,13 @@ class Runner:
                     and record.get("status_reason") == "usage_limit"
                     for record in records
                 )
-                resumes = [datetime.fromisoformat(record["resume_at"]) for record in records
-                           if record.get("status_reason") == "usage_limit" and record.get("resume_at")]
+                limits = [record for record in records
+                          if record.get("status_reason") == "usage_limit" and record.get("resume_at")]
+                newest = max(enumerate(limits), key=lambda pair: (pair[1].get("updated_at") or "", pair[0]),
+                             default=(0, None))[1]
+                resume_at = datetime.fromisoformat(newest["resume_at"]) if newest else None
                 result = eligibility(item, self.eligibility_data()) if item["state"] == "ready" else None
-                stalled = stuck_since(item, self.instant, resume_at=max(resumes, default=None),
+                stalled = stuck_since(item, self.instant, resume_at=resume_at,
                                       eligibility_result=result, usage_wait=waiting)
                 if stalled:
                     since, reason = stalled
@@ -2624,8 +2627,8 @@ class Runner:
                     unresolved[period] = notice
                 elif notice.get("event") == "unstuck":
                     unresolved.pop(period, None)
-            for period, notice in unresolved.items():
-                if current.get(period[0]) != (period[0], period[1], notice.get("reason")):
+            for period in unresolved:
+                if current.get(period[0], ())[:2] != period:
                     self.notices.append({"at": self.at, "id": period[0], "event": "unstuck",
                                          "text": "Moving again", "since": period[1], "rule": 2})
             from . import digest

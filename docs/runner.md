@@ -117,7 +117,7 @@ goes on; the healthcheck covers that case. Both events are in `BOT_EVENTS`.
 ## Stuck slices
 
 An issued slice is stuck after two hours without a log entry, measured from the
-later of the last entry and the latest usage-limit resume time, or after checks
+later of the last entry and the newest usage-limit record’s resume time, or after checks
 have remained pending for 30 minutes. A usage-limit wait or open question,
 escalation, node step, or unapproved merge suppresses the notice. A ready,
 unpaused slice is stuck one hour after its slot if it has not started, except

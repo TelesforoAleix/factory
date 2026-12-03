@@ -417,13 +417,14 @@ def test_stuck_since_detects_idle_and_pending_checks():
 
 def test_stuck_notices_follow_ready_slice(tmp_path, make_state, slice_data, monkeypatch):
     from datetime import timedelta
+
     from cplane import fence, runner
 
     item = dict(slice_data, slot=(NOW - timedelta(minutes=61)).isoformat(), depends_on=['factory/FAC-F1'])
     path = make_state([item])
     r = Runner(path, git=Mock(), runs=tmp_path / 'runs', clock=lambda: NOW)
     store = state.store(path)
-    old = [dict(event='stuck', id='old/' + str(i), since='old', reason='old') for i in range(3)]
+    old = [{'event': 'stuck', 'id': 'old/' + str(i), 'since': 'old', 'reason': 'old'} for i in range(3)]
     store.append_notices(old)
     r.run()
     notices = [notice for _, notice in store.notices()]
@@ -438,8 +439,8 @@ def test_stuck_notices_follow_ready_slice(tmp_path, make_state, slice_data, monk
     state.save(path, data)
     r.run()
     notices = [notice for _, notice in store.notices()]
-    assert notices[-1] == dict(at=NOW.isoformat(), id=item['id'], event='unstuck',
-                               text='Moving again', since=item['slot'], rule=2)
+    assert notices[-1] == {'at': NOW.isoformat(), 'id': item['id'], 'event': 'unstuck',
+                           'text': 'Moving again', 'since': item['slot'], 'rule': 2}
     r.run()
     assert len(store.notices()) == 5
     folder = tmp_path / 'bot'
@@ -451,11 +452,73 @@ def test_stuck_notices_follow_ready_slice(tmp_path, make_state, slice_data, monk
     assert json.loads((folder / 'slices.json.outbox.jsonl').read_text().splitlines()[-1]) == notices[-1]
 
 
-def test_ready_stuck_excludes_usage_and_pause():
+def test_stuck_reason_changes_recover_only_when_started(tmp_path, make_state, slice_data):
     from datetime import timedelta
+
+    item = dict(slice_data, slot=(NOW - timedelta(minutes=61)).isoformat(), depends_on=['factory/A'])
+    path = make_state([item])
+    r = Runner(path, git=Mock(), runs=tmp_path / 'runs', clock=lambda: NOW)
+    store = state.store(path)
+    r.run()
+    data = state.load(path)
+    data['slices'][0]['depends_on'] = ['factory/B']
+    state.save(path, data)
+    r.run()
+    r.run()
+    notices = [notice for _, notice in store.notices()]
+    assert [n['reason'] for n in notices] == ['not started: blocked (factory/A)',
+                                               'not started: blocked (factory/B)']
+    data = state.load(path)
+    data['slices'][0]['state'] = 'issued'
+    data['slices'][0]['log'].append({'at': NOW.isoformat(), 'actor': 'runner', 'event': 'started'})
+    state.save(path, data)
+    r.run()
+    r.run()
+    notices = [notice for _, notice in store.notices()]
+    assert [n['event'] for n in notices] == ['stuck', 'stuck', 'unstuck']
+    assert notices[-1]['since'] == item['slot']
+
+
+def test_stuck_uses_newest_usage_limit_record(tmp_path, make_state, slice_data, monkeypatch):
+    from datetime import timedelta
+
     from cplane.runner import stuck_since
 
-    item = dict(state='ready', paused=False, slot=(NOW - timedelta(minutes=61)).isoformat())
+    newer_resume = NOW - timedelta(hours=3)
+    older_resume = NOW + timedelta(hours=1)
+    item = dict(slice_data, state='issued', log=[
+        {'at': (NOW - timedelta(hours=5)).isoformat(), 'actor': 'runner',
+         'event': 'waiting: usage_limit until ' + older_resume.isoformat()},
+        {'at': (NOW - timedelta(hours=4)).isoformat(), 'actor': 'runner',
+         'event': 'waiting: usage_limit until ' + newer_resume.isoformat()}])
+    path = make_state([item])
+    r = Runner(path, git=Mock(), runs=tmp_path / 'runs', clock=lambda: NOW)
+    job_dir = r.runs / 'synthetic'
+    job_dir.mkdir(parents=True)
+    def record(resume, updated):
+        return {'status': 'running', 'status_reason': 'usage_limit',
+                'resume_at': resume.isoformat(), 'updated_at': updated.isoformat()}
+    job = {'id': item['id'], 'started_ns': 1, 'phase': 'running', 'requests': {
+        'new': {'record': record(newer_resume, NOW - timedelta(hours=4))},
+        'old': {'record': record(older_resume, NOW - timedelta(hours=5))}}}
+    (job_dir / 'job.json').write_text(json.dumps(job))
+    monkeypatch.setattr(r, 'collect', lambda item, job: None)
+    monkeypatch.setattr(r, 'deliver', lambda item: None)
+    r.run()
+    notices = [notice for _, notice in state.store(path).notices()]
+    assert len(notices) == 1
+    assert (notices[0]['since'], notices[0]['reason']) == (newer_resume.isoformat(), 'no new log activity')
+    assert stuck_since(item, NOW) == (newer_resume, 'no new log activity')
+    assert stuck_since({**item, 'log': item['log'][:1]}, NOW, resume_at=newer_resume) == (
+        newer_resume, 'no new log activity')
+
+
+def test_ready_stuck_excludes_usage_and_pause():
+    from datetime import timedelta
+
+    from cplane.runner import stuck_since
+
+    item = {'state': 'ready', 'paused': False, 'slot': (NOW - timedelta(minutes=61)).isoformat()}
     assert stuck_since(item, NOW, eligibility_result={'status': 'resource busy', 'reason': 'provider away'}) is None
     assert stuck_since(item, NOW, eligibility_result={'status': 'blocked'}, usage_wait=True) is None
     item['paused'] = True
