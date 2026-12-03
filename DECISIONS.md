@@ -252,3 +252,12 @@ bot is unchanged, and `bot-export` keeps version 1 with two added events. The lo
 also writes `/tmp/cplane-last-pass`, and the runner's healthcheck, now
 `python -c` calling `cplane.health.main` (the form every service uses), fails when it is more than 15 minutes old. Restarting by
 itself and watching other services are left to a later watchdog.
+
+## 2026-12-03 — Factory stops sending `contract: 1`
+
+The run API made `contract` optional on `POST /v1/runs` and
+`POST /v1/runs/{run_id}/messages`, and the pin moved to that revision. The run
+request, both message bodies and the eval judge's request no longer carry it, so the
+provider counts them as `unversioned` and can remove the field once `base` has been
+zero for 7 days. Stored job files keep their old bodies and a retry re-sends them
+unchanged; nothing reads `contract` from a stored request or an answer.

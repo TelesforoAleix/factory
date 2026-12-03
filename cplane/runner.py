@@ -1332,7 +1332,6 @@ class Runner:
     ):
         if purpose not in job["requests"]:
             body = {
-                "contract": 1,
                 "request_id": self.request_id(item, job, purpose),
                 "attribution": {"slice": item["id"][:120]},
                 "repository": item["repo"],
@@ -1548,7 +1547,7 @@ class Runner:
             entry.pop("completion_final", None)
             entry["post_merge"] = bool(job.get("sha"))
             entry["turn"] += 1
-            entry["message"] = {"contract": 1, "message_id": message_id, "text": text}
+            entry["message"] = {"message_id": message_id, "text": text}
             if purpose.startswith("answer-"):
                 entry["message_answer"] = {
                     "at": self.instant.isoformat(),
@@ -1887,7 +1886,6 @@ class Runner:
             + str(entry["turn"])
         )
         entry["message"] = {
-            "contract": 1,
             "message_id": self.request_id(item, job, purpose),
             "text": (
                 'Factory recorded your result. End with kind "handover" now, without changing files. '

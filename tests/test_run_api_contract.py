@@ -22,6 +22,8 @@ def test_pin_is_valid():
 
 def run_checks(api):
     """Every body the runner sent to the fake platform, checked against the pin."""
+    assert api.calls and all("contract" not in body for body in api.calls)
+    assert all("contract" not in body for body in api.messages.values())
     errors = [
         error for body in api.calls for error in problems("POST", "/v1/runs", body)
     ]

@@ -85,7 +85,7 @@ def request(case, patch, *, request_id, set_id, goal=None):
                            sha256=hashlib.sha256(text.encode()).hexdigest()))
     if sum(len(a['text'].encode()) for a in assets) > ASSET_LIMIT or len(goal) > 200_000:
         raise StateError('inputs too large')
-    return dict(contract=1, request_id=request_id, attribution={'slice': 'eval-judge'},
+    return dict(request_id=request_id, attribution={'slice': 'eval-judge'},
                 repository=case['repository'], base_commit=case['base_commit'],
                 mode='read', role='review', level=case.get('level') or 'standard',
                 work=dict(goal=goal, allowed_files=None, pinned_paths=[], check_command=None),

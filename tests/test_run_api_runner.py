@@ -239,7 +239,6 @@ def test_slice_request_and_poll_after_restart(setup):
     assert {
         k: request[k]
         for k in (
-            "contract",
             "repository",
             "base_commit",
             "branch",
@@ -249,7 +248,6 @@ def test_slice_request_and_poll_after_restart(setup):
             "after",
         )
     } == {
-        "contract": 1,
         "repository": "example/repo",
         "base_commit": BASE,
         "branch": "slice/voice-W1",
