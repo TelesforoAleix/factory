@@ -33,6 +33,22 @@ def test_fix_is_unchanged():
     review.validate(answer)
 
 
+def test_fix_reads_raw_line_breaks_in_check_string():
+    body = '''```json
+{"verdict":"fix","tickets":[{"title":"Fix script","files":["a.py"],"change":"Change it","check":"first command
+second command"},{"title":"Another fix","files":["b.py"],"change":"Change it","check":"pytest"}],"test_files":["test_a.py"]}
+```
+'''
+    answer = review.parse(body)
+    review.validate(answer)
+    assert answer['tickets'][0]['check'] == 'first command\nsecond command'
+
+
+def test_non_json_fenced_review_is_rejected():
+    with pytest.raises(StateError, match='invalid review: expected leading fenced JSON'):
+        review.parse('```json\nnot JSON\n```')
+
+
 def test_review_skill_names_document_and_contract_rules():
     from cplane.skills import instructions
 
