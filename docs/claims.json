@@ -1003,15 +1003,15 @@
         {
           "path": "compose.yaml",
           "lines": [
-            104,
-            104
+            187,
+            187
           ]
         },
         {
           "path": "compose.yaml",
           "lines": [
-            133,
-            133
+            190,
+            192
           ]
         }
       ]
@@ -1028,8 +1028,8 @@
         {
           "path": "compose.yaml",
           "lines": [
-            246,
-            251
+            300,
+            305
           ]
         },
         {
@@ -1399,15 +1399,22 @@
         {
           "path": "compose.yaml",
           "lines": [
-            104,
-            105
+            113,
+            114
           ]
         },
         {
           "path": "compose.yaml",
           "lines": [
-            289,
-            290
+            158,
+            159
+          ]
+        },
+        {
+          "path": "compose.yaml",
+          "lines": [
+            287,
+            288
           ]
         }
       ]
@@ -1615,6 +1622,13 @@
       "text": "Every service of the root `compose.yaml` uses the image `homelab-deployer-factory:${HOMELAB_DEPLOY_TAG}`, and the deployer passes only `HOMELAB_DEPLOY_TAG`.",
       "sources": [
         {
+          "path": "docs/node.md",
+          "lines": [
+            60,
+            66
+          ]
+        },
+        {
           "path": "compose.yaml",
           "lines": [
             4,
@@ -1631,22 +1645,22 @@
         {
           "path": "compose.yaml",
           "lines": [
-            104,
-            105
+            113,
+            114
           ]
         },
         {
           "path": "compose.yaml",
           "lines": [
-            233,
-            234
+            158,
+            159
           ]
         },
         {
-          "path": "docs/node.md",
+          "path": "compose.yaml",
           "lines": [
-            60,
-            66
+            287,
+            288
           ]
         }
       ]
@@ -1927,8 +1941,8 @@
         {
           "path": "compose.yaml",
           "lines": [
-            268,
-            268
+            322,
+            322
           ]
         },
         {
@@ -2745,29 +2759,29 @@
         {
           "path": "compose.yaml",
           "lines": [
-            104,
-            104
+            190,
+            190
           ]
         },
         {
           "path": "compose.yaml",
           "lines": [
-            136,
-            138
+            190,
+            192
           ]
         },
         {
           "path": "compose.yaml",
           "lines": [
-            233,
-            233
+            330,
+            330
           ]
         },
         {
           "path": "compose.yaml",
           "lines": [
-            276,
-            278
+            330,
+            332
           ]
         }
       ]
@@ -3471,22 +3485,22 @@
         {
           "path": "compose.yaml",
           "lines": [
-            98,
-            98
+            103,
+            108
           ]
         },
         {
           "path": "compose.yaml",
           "lines": [
-            226,
-            228
+            275,
+            281
           ]
         },
         {
           "path": "compose.yaml",
           "lines": [
-            383,
-            385
+            434,
+            439
           ]
         },
         {
@@ -3524,22 +3538,22 @@
         {
           "path": "compose.yaml",
           "lines": [
-            93,
-            99
+            103,
+            109
           ]
         },
         {
           "path": "compose.yaml",
           "lines": [
-            221,
-            228
+            275,
+            281
           ]
         },
         {
           "path": "compose.yaml",
           "lines": [
-            380,
-            385
+            434,
+            439
           ]
         },
         {
@@ -3563,8 +3577,8 @@
         {
           "path": "compose.yaml",
           "lines": [
-            76,
-            76
+            307,
+            307
           ]
         }
       ]
