@@ -1,7 +1,7 @@
 # Workshop pages
 
 
-New chat workspaces receive their role Handbook pack in `AGENTS.md` and `CLAUDE.md`, read by Codex and Claude respectively. The role card names the skills a chat may receive; those enabled for its project are installed for both harnesses. Director and project-orchestrator chats receive the `design`, `sign-off`, `keep-moving`, `talk-with-owner` and `diagnose` skills alongside their other card skills. Secretary chats receive `intake` and `talk-with-owner`; Factory Manager chats receive `diagnose`. Chat packs include the direction summary when present; resumed workspaces retain their existing instructions.
+New chat workspaces receive their role Handbook pack in `AGENTS.md` and `CLAUDE.md`, read by Codex and Claude respectively. The role card names the skills a chat may receive; those enabled for its project are installed for both harnesses. Director chats receive `choose-next`, `check-direction` and `keep-handbook` alongside their other card skills. Director and project-orchestrator chats receive the `design`, `sign-off`, `keep-moving`, `talk-with-owner` and `diagnose` skills alongside their other card skills. Secretary chats receive `intake` and `talk-with-owner`; Factory Manager chats receive `diagnose`. Chat packs include the direction summary when present; resumed workspaces retain their existing instructions.
 This document covers how Workshop's owner pages load and refresh, how a failed chat
 recovers, how chat events are routed, how Library comments resolve, and how to
 measure page timings. Read it before you change a Workshop page, its API
