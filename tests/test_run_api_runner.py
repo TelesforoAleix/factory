@@ -994,6 +994,7 @@ def test_review_question_routes_answer_to_review_run(setup):
     edit(r, lambda s: s["attention"].update(answer="Use the documented rule"))
     r.run()
     assert next(iter(api.messages))[0] == review
+    assert api.cancels == []
     assert current(r) == original
     api.finish(
         review, body=block({"verdict": "pass", "title": "Reviewed", "body": "Passed"})
@@ -1002,6 +1003,35 @@ def test_review_question_routes_answer_to_review_run(setup):
     r.run()
     gh.merge.assert_called_once()
 
+
+
+@pytest.mark.parametrize("pending", [False, True])
+def test_answered_failing_check_cancels_waiting_review_before_resume(setup, pending):
+    r, api, gh = setup
+    r.run()
+    original = current(r)
+    api.finish(original, body=pr_reply())
+    r.run()
+    review = r.jobs["voice/W1"]["requests"]["review-1"]["run_id"]
+    gh.checks.return_value = ("red", "test")
+    r.run()
+    assert item(r)["attention"]["body"] == "failing check: test"
+    api.finish(review, "waiting", "waiting", "Review pending")
+    edit(r, lambda s: s["attention"].update(answer="Fix the test"))
+    if pending:
+        api.records[review]["status"] = "running"
+    r.run()
+    if pending:
+        assert not api.messages
+        assert any(e["event"] == "deferred: review cancellation pending" for e in item(r)["log"])
+        assert r.jobs["voice/W1"]["requests"]["review-1"]["cancel_pending"]
+        api.records[review]["status"] = "waiting"
+        r.run()
+    job = r.jobs["voice/W1"]
+    assert api.cancels == [review] * (2 if pending else 1)
+    assert not {key: job[key] for key in r.REVIEW_KEYS if key in job}
+    assert any(e["event"] == "review: cancelled review-1 before the resume" for e in item(r)["log"])
+    assert [(key[0], msg["text"]) for key, msg in api.messages.items()] == [(original, "Fix the test")]
 
 def test_review_usage_wait_is_visible_without_attention(setup):
     from cplane.eligibility import eligibility

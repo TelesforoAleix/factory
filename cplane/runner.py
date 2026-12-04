@@ -95,7 +95,9 @@ def stuck_since(item, instant, *, resume_at=None, eligibility_result=None, usage
         if eligibility_result.get("ids"):
             reason += " (" + ", ".join(eligibility_result["ids"]) + ")"
         return slot, reason
-    if item["state"] != "issued" or not item["log"]:
+    if (item["state"] != "issued" and not (
+            item["state"] == "escalated" and attention.get("kind") in ("question", "escalation")
+            and attention.get("answer") is not None)) or not item["log"]:
         return None
     entries = item["log"]
     last = datetime.fromisoformat(entries[-1]["at"])
@@ -1117,6 +1119,23 @@ class Runner:
             elif not item["session"] or not item["session"]["id"] or not job:
                 self.defer(item, "deferred: session unavailable")
             else:
+                purpose = job.get("pr_review")
+                if (attention["kind"] in ("question", "escalation") and purpose
+                        and job.get("attention_run") != purpose):
+                    entry = job["requests"][purpose]
+                    record = entry.get("record") or {}
+                    if not entry.get("cancelled") and (record.get("status") not in (
+                            "done", "failed", "cancelled", "escalated") or (
+                            record.get("status") == "escalated" and record.get("resumable"))):
+                        entry["cancel_pending"] = True
+                        self.cancel_entry(job, entry)
+                        if entry.get("cancel_pending"):
+                            self.defer(item, "deferred: review cancellation pending")
+                            return
+                        for key in self.REVIEW_KEYS:
+                            job.pop(key, None)
+                        self.log(item, f"review: cancelled {purpose} before the resume")
+                        self.save_job(job)
                 self.launch(item, attention["answer"], resume=True)
                 if job and job.get("sha") and not item["attention"]:
                     self.release_pending(item, job)
@@ -2471,11 +2490,16 @@ class Runner:
                         self.submit_tickets(item, job)
                     if job["phase"] == "tickets":
                         self.follow_tickets(item, job)
-                    if job["phase"] == "pr":
+                    attention = item.get("attention") or {}
+                    resume_review = (attention.get("kind") in ("question", "escalation")
+                                     and attention.get("answer") is not None
+                                     and job.get("pr_review")
+                                     and job.get("attention_run") != job["pr_review"])
+                    if job["phase"] == "pr" and not resume_review:
                         self.cli_review(item, job)
                         self.pr_checks(item, job)
-                    for entry in job["requests"].values():
-                        if entry.get("cancel_pending"):
+                    for purpose, entry in job["requests"].items():
+                        if entry.get("cancel_pending") and not (resume_review and purpose == job["pr_review"]):
                             self.cancel_entry(job, entry)
                 except run_platform.Unavailable:
                     self.defer(item, "deferred: platform run API unavailable")
@@ -2600,7 +2624,7 @@ class Runner:
                 self.evals.start(state.store(self.path))
             previous_notices = state.store(self.path).notices()
             seen = {
-                (notice.get("id"), notice.get("since"), notice.get("reason"))
+                (notice.get("id"), notice.get("since"))
                 for _, notice in previous_notices
                 if notice.get("event") == "stuck"
             }
@@ -2627,7 +2651,7 @@ class Runner:
                                       eligibility_result=result, usage_wait=waiting)
                 if stalled:
                     since, reason = stalled
-                    key = (item["id"], since.isoformat(), reason)
+                    key = (item["id"], since.isoformat())
                     current[item["id"]] = key
                     if key not in seen:
                         self.notices.append(

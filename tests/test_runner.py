@@ -410,6 +410,14 @@ def test_stuck_since_detects_idle_and_pending_checks():
     for kind in ('question', 'escalation', 'node-step', 'merge'):
         item['attention'] = {'kind': kind, 'answer': None, 'approved': False}
         assert stuck_since(item, instant) is None
+    item['state'] = 'escalated'
+    item['attention'] = {'kind': 'escalation', 'answer': 'Proceed'}
+    item['log'] = [entry(119, 'started')]
+    assert stuck_since(item, instant) is None
+    item['log'] = [entry(120, 'started')]
+    assert stuck_since(item, instant) == (instant - timedelta(hours=2), 'no new log activity')
+    item['attention']['answer'] = None
+    assert stuck_since(item, instant) is None
     item['attention'] = None
     item['state'] = 'accepted'
     assert stuck_since(item, instant) is None
@@ -485,8 +493,7 @@ def test_stuck_reason_changes_recover_only_when_started(tmp_path, make_state, sl
     r.run()
     r.run()
     notices = [notice for _, notice in store.notices()]
-    assert [n['reason'] for n in notices] == ['not started: blocked (factory/A)',
-                                               'not started: blocked (factory/B)']
+    assert [n['reason'] for n in notices] == ['not started: blocked (factory/A)']
     data = state.load(path)
     data['slices'][0]['state'] = 'issued'
     data['slices'][0]['log'].append({'at': NOW.isoformat(), 'actor': 'runner', 'event': 'started'})
@@ -494,7 +501,7 @@ def test_stuck_reason_changes_recover_only_when_started(tmp_path, make_state, sl
     r.run()
     r.run()
     notices = [notice for _, notice in store.notices()]
-    assert [n['event'] for n in notices] == ['stuck', 'stuck', 'unstuck']
+    assert [n['event'] for n in notices] == ['stuck', 'unstuck']
     assert notices[-1]['since'] == item['slot']
 
 
