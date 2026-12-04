@@ -941,20 +941,13 @@
         39,
         39
       ],
-      "text": "`node/` holds the `factory-cplane` and `factory-restore-check` host wrappers and the fenced CLI image.",
+      "text": "`node/` holds the `factory-cplane` host wrapper and the fenced CLI image.",
       "sources": [
         {
           "path": "node/bin/factory-cplane",
           "lines": [
             5,
             5
-          ]
-        },
-        {
-          "path": "node/bin/factory-restore-check",
-          "lines": [
-            11,
-            11
           ]
         },
         {
@@ -3708,38 +3701,6 @@
           "lines": [
             46,
             46
-          ]
-        }
-      ]
-    },
-    {
-      "id": "ops-restore-check",
-      "doc": "docs/operations.md",
-      "doc_lines": [
-        103,
-        105
-      ],
-      "text": "`factory-restore-check` restores a dump into a container with no network, compares table row counts with the live database, and by default picks the newest `factory-YYYY-MM-DD.dump`.",
-      "sources": [
-        {
-          "path": "node/bin/factory-restore-check",
-          "lines": [
-            58,
-            58
-          ]
-        },
-        {
-          "path": "node/bin/factory-restore-check",
-          "lines": [
-            65,
-            65
-          ]
-        },
-        {
-          "path": "node/bin/factory-restore-check",
-          "lines": [
-            79,
-            83
           ]
         }
       ]

@@ -44,13 +44,12 @@ owner's GitHub approval before the runner merges the PR.
 ## Backups and retained tools
 
 The platform's `homelab-dump` dumps every database daily, including `factory`.
-`factory-restore-check` reads those dumps from
-`/srv/homelab/homelab-v2-data/originals/postgres`, owned by root with mode 0640; it
-refuses with a clear message if none exists and never creates a dump.
+The platform's restore rehearsal restores the `homelab` and `factory` databases
+from the off-node copy and starts Factory on them; this is the restore proof for
+`factory`. Factory has no restore check of its own.
 
 When `node/bin/` changes, from the reviewed merged tree,
 install `node/bin/factory-cplane` as `/usr/local/bin/factory-cplane`, root:root, mode 0755.
-Install `node/bin/factory-restore-check` as `/usr/local/bin/factory-restore-check` the same way.
 
 `factory-cli` stays: `cplane/fence.py` still uses it as the default fence command,
 and its login and isolated CLI tooling remain useful. The deployed services use
