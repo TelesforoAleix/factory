@@ -154,6 +154,7 @@ def test_runner_records_before_applying_final_and_failure_is_harmless(setup, mon
     monkeypatch.setattr(state, 'postgres', lambda: True)
     monkeypatch.setattr(state, 'store', lambda _: store)
     api.finish(current(runner), metrics={'tokens': {'fresh': 12, 'cached': 8, 'output': 6}, 'minutes': 0.2})
+    api.records[current(runner)]['commits'] = []
     item = runner.data['slices'][0]
     runner.collect(item, job)
     assert item['state'] == 'in review' and job['phase'] == 'collected'

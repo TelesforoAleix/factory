@@ -1265,6 +1265,61 @@ def test_guard_paths_need_owner_github_review(setup):
     gh.merge.assert_called_once()
 
 
+def test_prose_handover_with_commits_and_no_request_asks_question(setup):
+    r, api, gh = setup
+    r.run()
+    api.finish(current(r), body="Work is on the branch.")
+    r.run()
+    assert item(r)["attention"]["kind"] == "question"
+    assert item(r)["attention"]["body"] == "Work is on the branch."
+    assert item(r)["state"] != "in review"
+    gh.open.assert_not_called()
+
+
+def test_prose_handover_without_commits_finishes(setup):
+    r, api, gh = setup
+    r.run()
+    key = current(r)
+    api.finish(key, body="Nothing changed.")
+    api.records[key]["commits"] = []
+    r.run()
+    assert item(r)["state"] == "in review"
+    assert item(r)["attention"] is None
+    gh.open.assert_not_called()
+
+
+def test_prose_handover_after_ci_failure_continues_open_pr(setup):
+    r, api, gh = setup
+    r.run()
+    key = current(r)
+    api.finish(key, body=pr_reply())
+    r.run()
+    review = r.jobs["voice/W1"]["requests"]["review-1"]["run_id"]
+    api.finish(review, body=block({"verdict": "pass", "title": "Reviewed", "body": "Passed"}))
+    gh.checks.return_value = ("red", "test")
+    r.run()
+    assert item(r)["attention"]["kind"] == "escalation"
+    edit(r, lambda s: s["attention"].update(answer="Fix the failing test"))
+    r.run()
+    new_tip = "d" * 40
+    gh.branch_tip.return_value = new_tip
+    gh.merge_info.return_value = {"state": "OPEN", "headRefOid": new_tip}
+    gh.checks.return_value = ("pending", "")
+    api.finish(key, body="Fixed the tests.")
+    r.run()
+    assert item(r)["state"] != "in review"
+    fresh = r.jobs["voice/W1"]["requests"]["review-2"]
+    assert fresh["request"]["base_commit"] == new_tip
+    gh.open.assert_called_once()
+    api.finish(fresh["run_id"], body=block({"verdict": "pass", "title": "Reviewed", "body": "Passed"}))
+    gh.checks.return_value = ("green", "")
+    r.run()
+    gh.merge.assert_called_once()
+    api.finish(key, body="Final handover")
+    r.run()
+    assert item(r)["state"] == "in review"
+
+
 def test_new_write_tip_gets_a_new_read_review(setup):
     r, api, gh = setup
     r.run()
