@@ -40,6 +40,27 @@ def test_mutation_guard_applies_to_future_routes():
         assert getattr(client, method)('/future', headers={'X-Factory-UI': '1'}).status_code == 200
 
 
+@pytest.mark.parametrize('value', [None, '0', '1', 'true'])
+def test_ui_mode_and_read_only_guard(monkeypatch, value):
+    if value is None:
+        monkeypatch.delenv('CPLANE_UI_READONLY', raising=False)
+    else:
+        monkeypatch.setenv('CPLANE_UI_READONLY', value)
+    app = create_app(Store())
+    app.add_url_rule('/future', view_func=lambda: 'ok', methods=['GET', 'POST', 'PATCH', 'PUT', 'DELETE'])
+    client = app.test_client()
+    assert client.get('/future').status_code == 200
+    for method in ('post', 'patch', 'put', 'delete'):
+        response = getattr(client, method)('/future', headers={'X-Factory-UI': '1'})
+        if value == '1':
+            assert response.status_code == 403
+            assert response.get_json() == {'error': 'Read-only copy'}
+        else:
+            assert response.status_code == 200
+            assert getattr(client, method)('/future').status_code == 403
+    assert client.get('/api/ui/mode').get_json() == {'read_only': value == '1'}
+
+
 def test_store_errors_do_not_expose_details():
     class Broken:
         def load(self):
