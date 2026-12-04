@@ -26,6 +26,7 @@ def extra_skill(tmp_path, monkeypatch):
 
 def test_catalog_and_workspace_only_enabled(extra_skill, tmp_path):
     assert {s['name'] for s in skills.catalog()} == {*skills.DEFAULTS, 'judge', 'expand-contract', 'implement', 'extra'}
+    assert {'design', 'sign-off', 'keep-moving'} <= skills.DEFAULTS
     folder = tmp_path / 'workspace'
     folder.mkdir()
     skills.install(folder, ['grilling', 'extra'])
@@ -101,7 +102,7 @@ def test_session_project_resolution_and_snapshot(pg_store, extra_skill):
     pg_store.session_messages('factory', sid, 'hello')
     turn = pg_store.claim_session_turn()
     session = turn['session']
-    assert set(session['skill_names']) == {'grilling', 'slice-review', 'brief', 'testing-review', 'extra'}
+    assert set(session['skill_names']) == (skills.DEFAULTS - {'cut'}) | {'extra'}
     assert session['skill_version'] == cut.skills_version()
     pg_store.finish_session_turn(turn, 'reply', 'resume-id')
     pg_store.skill_set('extra', 'FAC', False)
