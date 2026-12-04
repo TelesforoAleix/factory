@@ -43,6 +43,7 @@ BOT_EVENTS = frozenset(
         "contract-change",
         "docs-graph",
         "stuck",
+        "unstuck",
         "chat-paused",
         "testing-review",
         "digest",
@@ -72,14 +73,47 @@ def platform_paths(paths):
     return translated
 
 
-def stuck_since(item, instant):
+def stuck_since(item, instant, *, resume_at=None, eligibility_result=None, usage_wait=False):
     """Return the start and reason of a current stalled interval, if any."""
+    if usage_wait:
+        return None
+    attention = item.get("attention") or {}
+    if (attention.get("kind") in ("question", "escalation", "node-step")
+            and attention.get("answer") is None) or (
+            attention.get("kind") == "merge" and not attention.get("approved")):
+        return None
+    if item["state"] == "ready":
+        if item.get("paused") or not item.get("slot") or eligibility_result is None:
+            return None
+        slot = datetime.fromisoformat(item["slot"])
+        if instant - slot < timedelta(hours=1) or eligibility_result.get("reason") in ("provider away", "usage_limit"):
+            return None
+        status = eligibility_result["status"]
+        reason = "not started: " + status
+        if eligibility_result.get("reason"):
+            reason += ", " + eligibility_result["reason"]
+        if eligibility_result.get("ids"):
+            reason += " (" + ", ".join(eligibility_result["ids"]) + ")"
+        return slot, reason
     if item["state"] != "issued" or not item["log"]:
         return None
     entries = item["log"]
     last = datetime.fromisoformat(entries[-1]["at"])
+    for entry in reversed(entries):
+        if entry["event"].startswith("waiting: usage_limit until "):
+            try:
+                logged_resume = datetime.fromisoformat(entry["event"].removeprefix("waiting: usage_limit until "))
+                if logged_resume > instant:
+                    return None
+                if resume_at is None:
+                    resume_at = logged_resume
+            except ValueError:
+                pass
+            break
+    if resume_at:
+        last = max(last, resume_at)
     candidates = []
-    if instant - last >= timedelta(minutes=20):
+    if instant - last >= timedelta(hours=2):
         candidates.append((last, "no new log activity"))
     pending = None
     for entry in reversed(entries):
@@ -88,7 +122,7 @@ def stuck_since(item, instant):
             pending = datetime.fromisoformat(entry["at"])
         elif event.startswith(("checks: ", "approval checks: ")):
             break
-    if pending is not None and instant - pending > timedelta(minutes=10):
+    if pending is not None and instant - pending >= timedelta(minutes=30):
         candidates.append((pending, "checks pending"))
     return min(candidates) if candidates else None
 
@@ -2552,6 +2586,7 @@ class Runner:
                 for _, notice in previous_notices
                 if notice.get("event") == "stuck"
             }
+            current = {}
             for item in self.data["slices"]:
                 records = [
                     entry.get("record") or {}
@@ -2559,16 +2594,23 @@ class Runner:
                     .get("requests", {})
                     .values()
                 ]
-                if any(
+                waiting = any(
                     record.get("status") == "waiting"
                     and record.get("status_reason") == "usage_limit"
                     for record in records
-                ):
-                    continue
-                stalled = stuck_since(item, self.instant)
+                )
+                limits = [record for record in records
+                          if record.get("status_reason") == "usage_limit" and record.get("resume_at")]
+                newest = max(enumerate(limits), key=lambda pair: (pair[1].get("updated_at") or "", pair[0]),
+                             default=(0, None))[1]
+                resume_at = datetime.fromisoformat(newest["resume_at"]) if newest else None
+                result = eligibility(item, self.eligibility_data()) if item["state"] == "ready" else None
+                stalled = stuck_since(item, self.instant, resume_at=resume_at,
+                                      eligibility_result=result, usage_wait=waiting)
                 if stalled:
                     since, reason = stalled
                     key = (item["id"], since.isoformat(), reason)
+                    current[item["id"]] = key
                     if key not in seen:
                         self.notices.append(
                             {
@@ -2578,8 +2620,20 @@ class Runner:
                                 "text": f"Stuck: {reason}",
                                 "since": key[1],
                                 "reason": reason,
+                                "rule": 2,
                             }
                         )
+            unresolved = {}
+            for _, notice in previous_notices:
+                period = (notice.get("id"), notice.get("since"))
+                if notice.get("event") == "stuck" and notice.get("rule") == 2:
+                    unresolved[period] = notice
+                elif notice.get("event") == "unstuck":
+                    unresolved.pop(period, None)
+            for period in unresolved:
+                if current.get(period[0], ())[:2] != period:
+                    self.notices.append({"at": self.at, "id": period[0], "event": "unstuck",
+                                         "text": "Moving again", "since": period[1], "rule": 2})
             from . import digest
 
             local = self.instant.astimezone(digest.LOCAL)
