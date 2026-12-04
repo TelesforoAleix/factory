@@ -1,6 +1,7 @@
 import copy
 import json
 from datetime import datetime
+from datetime import timedelta
 
 import pytest
 
@@ -10,7 +11,7 @@ from conftest import attention
 
 
 @pytest.mark.parametrize("command,value,field,expected", [
-    ("slot", "2026-10-19T03:00:00+02:00", "slot", "2026-10-19T03:00:00+02:00"),
+    ("slot", "2099-10-19T03:00:00+02:00", "slot", "2099-10-19T03:00:00+02:00"),
     ("unslot", None, "slot", None),
     ("pause", None, "paused", True),
     ("resume", None, "paused", False),
@@ -45,6 +46,28 @@ def test_start(make_state):
     assert item["state"] == "ready"
     assert item["session"] is None
     assert json.loads(path.with_name(path.name + ".outbox.jsonl").read_text())["event"] == "start"
+
+
+@pytest.mark.parametrize('delta,accepted', [(timedelta(minutes=-11), False),
+                                             (timedelta(minutes=-9), True),
+                                             (timedelta(minutes=20), True)])
+def test_slot_past_boundary_and_future(make_state, monkeypatch, capsys, delta, accepted):
+    from cplane import cli
+    fixed_now = datetime(2026, 12, 4, 12, 0, tzinfo=cli.LOCAL)
+    monkeypatch.setattr(cli, 'datetime', type('FixedDateTime', (datetime,), {
+        'now': classmethod(lambda cls, tz=None: fixed_now if tz is None else fixed_now.astimezone(tz))
+    }))
+    target = fixed_now + delta
+    text = target.isoformat()
+    path = make_state()
+    result = main(["slot", "voice/W1", text, "--state", str(path)])
+    if accepted:
+        assert result == 0
+        assert load(path)["slices"][0]["slot"] == text
+    else:
+        assert result == 1
+        assert load(path)["slices"][0]["slot"] is None
+        assert f"{text} is in the past; use start to run now" in capsys.readouterr().err
 
 
 def test_level_add_edit_and_show(make_state, capsys):

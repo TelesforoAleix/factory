@@ -64,7 +64,7 @@ def test_mode_preserved(make_state):
 def test_outbox_append(make_state):
     path = make_state()
     for command in ("slot", "start"):
-        state.update(path, "voice/W1", command, "owner", change_for(command, "2026-10-19T03:00:00+02:00"))
+        state.update(path, "voice/W1", command, "owner", change_for(command, "2099-10-19T03:00:00+02:00"))
     lines = Path(str(path) + ".outbox.jsonl").read_text().splitlines()
     assert [json.loads(line)["event"] for line in lines] == ["slot", "start"]
 

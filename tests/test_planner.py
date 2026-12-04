@@ -185,7 +185,7 @@ def test_invalid_state_options(make_state, capsys, target, options):
     assert len(capsys.readouterr().err.splitlines()) == 1
 
 
-@pytest.mark.parametrize('kind', ['question', 'escalation', 'merge', 'node-step', 'owner-check'])
+@pytest.mark.parametrize('kind', ['question', 'escalation', 'merge', 'owner-check'])
 def test_attention_set_clear_and_notice(make_state, kind):
     path = make_state()
     assert invoke(path, 'attention', 'voice/W1', '--kind', kind, '--body', 'Please review\nnext step', '--actor', 'planner') == 0
@@ -200,6 +200,34 @@ def test_attention_set_clear_and_notice(make_state, kind):
         assert invoke(path, 'attention', 'voice/W1', '--clear') == 0
         assert load(path)['slices'][0]['attention'] is None
     assert len(notice_path(path).read_text().splitlines()) == 1
+
+
+def test_clear_unanswered_node_step_refused_and_preserved(make_state, capsys):
+    from conftest import attention
+    path = make_state()
+    node_step = attention('node-step')
+    node_step['answer'] = None
+    data = load(path)
+    data['slices'][0]['attention'] = node_step
+    path.write_text(json.dumps(data, indent=2) + '\n')
+    before = path.read_bytes()
+    assert invoke(path, 'attention', 'voice/W1', '--clear') == 1
+    assert path.read_bytes() == before
+    assert 'voice/W1 has an open node step; answer it with what was done (cplane answer)' in capsys.readouterr().err
+
+
+@pytest.mark.parametrize('kind,answer', [('node-step', 'Installed'), ('question', None),
+                                         ('escalation', None), ('merge', None)])
+def test_clear_answered_node_step_and_other_attention_still_works(make_state, kind, answer):
+    from conftest import attention
+    path = make_state()
+    current = attention(kind)
+    current['answer'] = answer
+    data = load(path)
+    data['slices'][0]['attention'] = current
+    path.write_text(json.dumps(data, indent=2) + '\n')
+    assert invoke(path, 'attention', 'voice/W1', '--clear') == 0
+    assert load(path)['slices'][0]['attention'] is None
 
 
 @pytest.mark.parametrize('options', [[], ['--kind', 'question'], ['--body', 'text'],

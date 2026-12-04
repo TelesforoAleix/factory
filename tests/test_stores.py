@@ -115,7 +115,7 @@ def test_two_writers(backend):
 
     def second():
         attempted.set()
-        state.update(path, 'voice/W1', 'slot', 'second', change_for('slot', '2026-10-19T03:00:00+02:00'))
+        state.update(path, 'voice/W1', 'slot', 'second', change_for('slot', '2099-10-19T03:00:00+02:00'))
 
     with ThreadPoolExecutor(2) as pool:
         a = pool.submit(state.update, path, 'voice/W1', 'pause', 'first', first)

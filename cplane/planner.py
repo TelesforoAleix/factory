@@ -120,6 +120,9 @@ def change_for(args):
             if args.clear:
                 if args.kind is not None or args.body is not None:
                     raise StateError("--clear cannot be combined with --kind or --body")
+                attention = item["attention"]
+                if attention and attention["kind"] == "node-step" and attention["answer"] is None:
+                    raise StateError(f"{item['id']} has an open node step; answer it with what was done (cplane answer)")
                 item["attention"] = None
             else:
                 if args.kind is None or args.body is None:

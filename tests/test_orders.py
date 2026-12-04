@@ -58,7 +58,7 @@ def item(r):
 
 @pytest.mark.parametrize('action,argument,field,expected', [
     ('start', None, 'slot', True),
-    ('slot', '2026-10-23T09:30:00+02:00', 'slot', '2026-10-23T09:30:00+02:00'),
+    ('slot', '2099-10-23T09:30:00+02:00', 'slot', '2099-10-23T09:30:00+02:00'),
     ('pause', None, 'paused', True), ('resume', None, 'paused', False),
     ('answer', 'Owner\'s own words\nsecond line', 'attention', 'Owner\'s own words\nsecond line'),
     ('approve', None, 'attention', True),
