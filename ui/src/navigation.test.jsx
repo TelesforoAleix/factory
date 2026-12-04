@@ -31,3 +31,14 @@ test('slice detail displays a recorded final as text and handles its absence', a
   expect(await screen.findByText('<script>hello</script> finished', {normalizer: text => text.replace(/\s+/g, ' ').trim()})).toBeTruthy();
   expect(document.querySelector('script')).toBeNull();
 });
+
+
+test.each([true, false])('read-only label follows UI mode: %s', async readOnly => {
+  const fetchMock = vi.fn(async url => ({ok:true, json:async () => url === '/api/ui/mode' ? {read_only:readOnly} : []}));
+  vi.stubGlobal('fetch', fetchMock);
+  render(<MemoryRouter initialEntries={['/settings']}><App/></MemoryRouter>);
+  await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/ui/mode'));
+  if (readOnly) expect(await screen.findByText('Read-only copy')).toBeTruthy();
+  else await vi.waitFor(() => expect(screen.queryByText('Read-only copy')).toBeNull());
+  expect(fetchMock.mock.calls.filter(([url]) => url === '/api/ui/mode')).toHaveLength(1);
+});

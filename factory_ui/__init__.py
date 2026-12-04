@@ -62,10 +62,20 @@ def create_app(store=None):
     app.config['STORE'] = store
     app.config['DOCUMENT_ROOT'] = DOCUMENT_ROOT
 
+    def read_only():
+        return os.environ.get('CPLANE_UI_READONLY') == '1'
+
     @app.before_request
     def guard_mutations():
-        if request.method not in ('GET', 'HEAD', 'OPTIONS') and request.headers.get('X-Factory-UI') != '1':
-            return 'Required request header missing', 403
+        if request.method not in ('GET', 'HEAD', 'OPTIONS'):
+            if read_only():
+                return jsonify(error='Read-only copy'), 403
+            if request.headers.get('X-Factory-UI') != '1':
+                return 'Required request header missing', 403
+
+    @app.get('/api/ui/mode')
+    def ui_mode():
+        return jsonify(read_only=read_only())
 
     def backend():
         return app.config['STORE'] or PostgresStore(state.database_url())

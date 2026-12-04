@@ -161,8 +161,8 @@
         {
           "path": "factory_ui/__init__.py",
           "lines": [
-            563,
-            569
+            573,
+            579
           ]
         },
         {
@@ -657,8 +657,8 @@
         {
           "path": "factory_ui/__init__.py",
           "lines": [
-            562,
-            568
+            572,
+            578
           ]
         }
       ]
@@ -689,8 +689,8 @@
         {
           "path": "factory_ui/__init__.py",
           "lines": [
-            116,
-            118
+            126,
+            128
           ]
         }
       ]
@@ -1585,8 +1585,8 @@
         {
           "path": "factory_ui/__init__.py",
           "lines": [
-            349,
-            358
+            359,
+            368
           ]
         }
       ]
@@ -1970,8 +1970,8 @@
         {
           "path": "factory_ui/__init__.py",
           "lines": [
-            349,
-            361
+            359,
+            371
           ]
         }
       ]
@@ -3210,8 +3210,8 @@
         {
           "path": "factory_ui/__init__.py",
           "lines": [
-            235,
-            243
+            245,
+            253
           ]
         }
       ]
@@ -4429,8 +4429,8 @@
         {
           "path": "factory_ui/__init__.py",
           "lines": [
-            562,
-            569
+            572,
+            579
           ]
         }
       ]
@@ -6086,15 +6086,15 @@
         {
           "path": "factory_ui/__init__.py",
           "lines": [
-            70,
-            74
+            80,
+            84
           ]
         },
         {
           "path": "factory_ui/__init__.py",
           "lines": [
-            150,
-            156
+            160,
+            166
           ]
         }
       ]
@@ -6539,8 +6539,8 @@
         {
           "path": "factory_ui/__init__.py",
           "lines": [
-            349,
-            360
+            359,
+            370
           ]
         }
       ]

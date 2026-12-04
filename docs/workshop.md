@@ -85,3 +85,10 @@ adds the project page, and `--profile` writes one cProfile per endpoint. To comp
 with an older commit, archive it outside the checkout, write its SHA into the
 archive's `REVISION` file, and pass the archive with `--source`. Synthetic timings
 do not replace measurements on the node.
+
+## Read-only copy
+
+Set `CPLANE_UI_READONLY=1` to make Workshop refuse every request except GET,
+HEAD and OPTIONS, including requests carrying the mutation header. The header
+shows “Read-only copy”; write controls remain visible. A database URL with
+`default_transaction_read_only=on` supplies the second half of this protection.
