@@ -6,7 +6,7 @@ import subprocess
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-INPUTS = ("cplane", "schema", "skills", "factory_ui", "ui")
+INPUTS = ("cplane", "schema", "skills", "handbook", "factory_ui", "ui")
 # These UI test files are not inputs to the production build.
 OMITTED = {
     "ui/src/chats.test.jsx",
