@@ -31,6 +31,20 @@ def test_missing_skill_fails(tmp_path, monkeypatch):
         handbook.pack('executor')
 
 
+@pytest.mark.parametrize(('role', 'expected'), [
+    ('director', ['grilling', 'design', 'brief', 'sign-off', 'keep-moving', 'testing-review']),
+    ('project-orchestrator', ['grilling', 'design', 'brief', 'cut', 'sign-off', 'keep-moving', 'testing-review']),
+])
+def test_planner_chat_receives_card_skills(role, expected, tmp_path, monkeypatch):
+    from cplane import skills
+
+    monkeypatch.setattr(handbook, 'BRIEFS', tmp_path)
+    packed, metadata = handbook.pack(role, chat=True)
+    assert [skill['name'] for skill in metadata] == expected
+    assert set(expected) <= {skill['name'] for skill in skills.catalog()}
+    assert all(skill['description'] for skill in metadata)
+
+
 @pytest.mark.parametrize('kind,role,playbook', [
     ('slice', 'executor', 'implement'), ('cut', 'project-orchestrator', 'cut'),
     ('review', 'reviewer', 'slice-review'),

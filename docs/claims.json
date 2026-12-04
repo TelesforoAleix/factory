@@ -6249,7 +6249,7 @@
       "to": "skills",
       "how": "file",
       "contract": null,
-      "text": "Sessions install the enabled skills into each new chat workspace with `skills.install`.",
+      "text": "Sessions install the enabled skills named by each role card into each new chat workspace with `skills.install`.",
       "provider_sources": [
         {
           "path": "cplane/skills.py",
