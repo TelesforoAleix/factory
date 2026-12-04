@@ -20,6 +20,10 @@ instead of writing a test that cannot fail.
 - One small piece at a time: change, run the tests that cover it, then go on. Run the full test
   suite once at the end.
 - The simplest code that meets the brief. No abstraction for a need the brief does not have.
+- No workaround (a timer, a sleep, a retry, a catch-all) and no comment that defends a shortcut,
+  unless the brief allows it; the review returns them as fix findings. Name an allowed one in the
+  handover as a report, so a bug is opened for its removal. A comment says why only when the code
+  cannot.
 - Touch only what the slice needs. Do not reformat existing lines or fix lint findings that were
   there before. A problem you see outside the slice goes into the handover as a report.
 - Keep the documents the repository's `AGENTS.md` maps to your change current, in the same change.
