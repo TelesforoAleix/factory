@@ -117,7 +117,7 @@ def test_note_migration_keeps_text_time_and_legacy_history(pg_store):
 def test_skills_text_and_project_switch(published, pg_store):
     client = client_for(published, pg_store)
     result = client.get('/api/skills/grilling')
-    assert result.status_code == 200 and 'Grill one question' in result.json['markdown']
+    assert result.status_code == 200 and 'Interview the owner' in result.json['markdown']
     assert 'FAC' in result.json['projects']
     assert client.post('/api/skills/grilling', json={'project':'FAC','enabled':False}, headers=HEADERS).status_code == 200
     assert 'FAC' not in client.get('/api/skills/grilling').json['projects']

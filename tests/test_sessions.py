@@ -404,8 +404,13 @@ def test_session_exports_remote_default_and_resume_does_not_fetch(tmp_path, monk
     assert sum(args[0] == 'fetch' for args in calls) == 1
     from cplane import skills
     installed = {p.parent.name for p in folder.glob('.claude/skills/*/SKILL.md')}
-    expected = (skills.DEFAULTS if kind is None else
-                {'grilling', 'brief', 'cut', 'testing-review'} if kind == 'project' else {'grilling', 'brief'})
+    if kind is None:
+        expected = set(skills.DEFAULTS)
+    else:
+        from cplane import handbook
+        role = 'project-orchestrator' if kind == 'project' else 'director'
+        _, selected = handbook.pack(role)
+        expected = {skill['name'] for skill in selected} & set(skills.DEFAULTS)
     assert installed == expected
     if kind:
         instruction_file = 'AGENTS.md' if tool == 'codex' else 'CLAUDE.md'
@@ -420,8 +425,9 @@ def test_session_exports_remote_default_and_resume_does_not_fetch(tmp_path, monk
     session['workspace_ready'] = True
     session['skill_names'] = sorted(skills.DEFAULTS)
     assert sessions.workspace(session) == (folder, paths)
-    readable.assert_called_once_with(folder, sorted(skills.DEFAULTS) if kind is None else
-                                     [name for name in ('grilling', 'brief', 'cut', 'testing-review') if name in expected])
+    resumed_expected = (sorted(skills.DEFAULTS) if kind is None else
+                        [skill['name'] for skill in selected if skill['name'] in skills.DEFAULTS])
+    readable.assert_called_once_with(folder, resumed_expected)
     assert calls == []
     assert (folder / 'AGENTS.md').read_bytes() == original_instructions
     # A historical first turn can have failed before saving its CLI ID.
