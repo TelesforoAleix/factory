@@ -212,6 +212,7 @@ def test_runner_handover_wakes_once_and_return_resumes(pg_store, runner_setup, s
     pg_store.save(data)
     runner.run()
     processes.finish(kind='handover', body='Full synthetic handover with validation')
+    processes.records[next(reversed(processes.records))]['commits'] = []
     runner.run()
     chat = pg_store.chats(kind='orchestrator')[0]
     messages = pg_store.session_messages(chat['area'], chat['id'])

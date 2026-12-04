@@ -1944,7 +1944,19 @@ class Runner:
             self.present_pr(item, job)
             self.cli_review(item, job)
         elif final["kind"] == "handover":
-            self.finished(item, final["body"])
+            if job["active"] == "slice" and job.get("request") and item.get("pr"):
+                info = self.github.merge_info(item["repo"], item["pr"])
+                if info.get("state") != "OPEN":
+                    raise state.StateError("stored PR is not open")
+                self.review_head(item, job, self.github.branch_tip(item["repo"], job["branch"]))
+                job["phase"] = "pr"
+                self.save_job(job)
+                self.log(item, "handover with open PR: continuing review")
+                self.cli_review(item, job)
+            elif job["active"] == "slice" and not job.get("request") and record.get("commits"):
+                self.attention(item, "question", final["body"])
+            else:
+                self.finished(item, final["body"])
         else:
             self.attention(item, "node-step", final["body"])
 

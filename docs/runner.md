@@ -181,6 +181,10 @@ before POST. Collected-result markers are also scoped to the attempt. No restart
 searches for or stops slice containers. API failures defer work without exposing
 response bodies, keys, App ids or node ids.
 
+A pre-merge slice handover with an open PR continues review and merge using the
+stored PR request and the current branch tip. Without a stored request, a handover
+with commits raises a question; a handover without commits finishes normally.
+
 Polling maps done to handover/PR processing; question and escalated to attention
 with the final body; client-step waiting to PR or node-step handling; failed and
 cancelled to escalation with the status reason. Usage-limit waiting logs and shows
