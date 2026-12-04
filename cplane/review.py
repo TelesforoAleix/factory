@@ -72,7 +72,7 @@ def parse(body):
     """Read the leading verdict/request block; trailing prose is allowed."""
     match = re.match(r'\s*```(?:json)?[ \t]*\r?\n(.*?)\r?\n```', body, re.DOTALL)
     try:
-        answer = json.loads(match[1]) if match else None
+        answer = json.loads(match[1], strict=False) if match else None
     except ValueError:
         answer = None
     if not isinstance(answer, dict):
