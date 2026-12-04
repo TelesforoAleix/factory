@@ -56,9 +56,9 @@ Install `node/bin/factory-restore-check` as `/usr/local/bin/factory-restore-chec
 and its login and isolated CLI tooling remain useful. The deployed services use
 the platform launcher socket.
 
-## Four contained Factory services
+## Five contained Factory services
 
-The four services run under the root `compose.yaml`. The owner reviews and copies
+The five services run under the root `compose.yaml`. The owner reviews and copies
 the compose file and Dockerfile to `/opt/homelab-deployer/factory/`, beside the
 installed application manifest and the three env files. The deployer uses its
 installed Dockerfile and compose file, builds from the selected commit, and passes
@@ -73,6 +73,7 @@ in `ui`:
 | Service | UID:GID | Command | Supplementary groups |
 | --- | --- | --- | --- |
 | `ui` | 992:978 | `python -m factory_ui.serve` | none |
+| `ui-readonly` | 992:978 | `python -m factory_ui.serve` | none |
 | `intake` | 991:977 | `python -m cplane.intake` | none |
 | `sessions` | 21011:21011 | `python -m cplane.sessions` | homelab-launch (976), factory-cli (21000) |
 | `runner` | 21010:21010 | `cplane --actor runner run --every 60` | homelab-launch (976), homelab-deploy (975), factory-cli (21000) |
@@ -88,13 +89,17 @@ all capabilities dropped, no-new-privileges, journald logging and
 128 PIDs; runner has 1 GiB and 256 PIDs. These limits cover service processes;
 the launcher's fence limits remain separate.
 
-All four services join only the external Docker network `homelab_default`.
+The regular services join only the external Docker network `homelab_default`.
+`ui-readonly` joins `homelab_default` and the external `homelab-browse` network,
+reserved for it and the platform browser. It publishes no host port. The deployer
+starts it only after its application manifest lists it. After merge, the owner
+copies the reviewed `compose.yaml` to the host copy as for other compose changes.
 Their database URL files must name the platform database at host `postgres`.
 Set `FACTORY_TIME_ZONE` to an IANA time zone name in `ui.env`, `sessions.env`
 and `runner.env` to configure server-side timestamps and calendar expressions.
 It defaults to `UTC`; an invalid name fails at startup. The UI displays dates in
 the browser’s time zone.
-Only UI publishes a port, `127.0.0.1:8300:8300`, preserving Tailscale's host
+Only the regular UI publishes a port, `127.0.0.1:8300:8300`, preserving Tailscale's host
 loopback endpoint. No service receives Docker access, host networking, devices or
 additional capabilities.
 
