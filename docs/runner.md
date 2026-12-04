@@ -1,5 +1,7 @@
 # Runner operation
 
+
+Run goals begin with the role Handbook pack and its playbook, followed by the existing brief and assignment. They never include the direction summary. New job records include `pack`: the role, Handbook revision and skill names and hashes; older jobs need no pack field.
 This document covers the runner's protocol with the platform run API: requests,
 reviews, messages, recovery, the PR request and the checks after a merge. Read it
 before you change how slices are submitted, collected, reviewed or merged. The

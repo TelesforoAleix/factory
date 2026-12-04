@@ -66,7 +66,7 @@ When you do X, read Y first, and keep Y current in the same PR.
 - Change a cited line or a core document → [docs/claims.json](docs/claims.json)
 - Read the record of the first Home approval → [docs/functional-tests.md](docs/functional-tests.md) (do not edit)
 
-Code that other files describe: `skills/` (chat, brief, cut, review and judge
+Code that other files describe: `handbook/` (operating system and role cards), `skills/` (chat, brief, cut, review and judge
 instructions), `cplane/prompts/` (turn prompts), `schema/` (JSON formats).
 
 ## Update rule

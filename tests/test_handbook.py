@@ -1,0 +1,59 @@
+import pytest
+
+from cplane import handbook
+from cplane.state import StateError
+
+
+@pytest.mark.parametrize('role,orchestration', [
+    ('director', True), ('project-orchestrator', True), ('secretary', True),
+    ('factory-manager', True), ('executor', False), ('reviewer', False),
+])
+def test_layers(role, orchestration, tmp_path, monkeypatch):
+    monkeypatch.setattr(handbook, 'BRIEFS', tmp_path)
+    (tmp_path / 'direction-summary.md').write_text('---\nstatus: active\n---\nPRIVATE SUMMARY')
+    text, skills = handbook.pack(role)
+    chat, _ = handbook.pack(role, chat=True)
+    assert text.startswith('Handbook ')
+    assert text.index('# The operating system: core') < text.index('# Role card:')
+    assert ('# The operating system: orchestration' in text) == orchestration
+    assert 'PRIVATE SUMMARY' not in text
+    assert 'PRIVATE SUMMARY' in chat and 'status: active' not in chat
+    assert all(set(skill) == {'name', 'description', 'sha256'} for skill in skills)
+    (tmp_path / 'direction-summary.md').unlink()
+    assert 'PRIVATE SUMMARY' not in handbook.pack(role, chat=True)[0]
+
+
+def test_missing_skill_fails(tmp_path, monkeypatch):
+    monkeypatch.setattr(handbook, 'ROOT', tmp_path)
+    (tmp_path / 'roles').mkdir()
+    (tmp_path / 'roles' / 'executor.md').write_text('--- {"role":"executor","orchestration":false,"skills":["absent"]}\ncard')
+    with pytest.raises(StateError):
+        handbook.pack('executor')
+
+
+@pytest.mark.parametrize('kind,role,playbook', [
+    ('slice', 'executor', 'implement'), ('cut', 'project-orchestrator', 'cut'),
+    ('review', 'reviewer', 'slice-review'),
+])
+def test_run_goals(kind, role, playbook, tmp_path, monkeypatch):
+    from cplane.runner import Runner
+    from cplane.skills import instructions
+
+    monkeypatch.setattr(handbook, 'BRIEFS', tmp_path)
+    (tmp_path / 'direction-summary.md').write_text('PRIVATE SUMMARY')
+    job = {'brief': 'SYNTHETIC BRIEF', 'branch': 'slice/example', 'base': 'abc'}
+    goal = Runner.review_goal(job) if kind == 'review' else Runner.work_goal(job, kind)
+    text, _ = handbook.pack(role)
+    assert goal.startswith(text + instructions(playbook))
+    assert goal.index('SYNTHETIC BRIEF') > len(text + instructions(playbook)) - 1
+    assert 'PRIVATE SUMMARY' not in goal
+
+
+def test_harness_files(tmp_path):
+    from cplane import skills
+
+    skills.install(tmp_path, ['brief'], 'PACK TEXT\n')
+    for filename in ('AGENTS.md', 'CLAUDE.md'):
+        assert (tmp_path / filename).read_text().startswith('PACK TEXT\n')
+    for harness in ('.agents', '.claude'):
+        assert (tmp_path / harness / 'skills/brief/SKILL.md').is_file()

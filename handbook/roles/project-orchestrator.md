@@ -1,3 +1,4 @@
+--- {"role": "project-orchestrator", "orchestration": true, "skills": ["grilling", "brief", "cut", "testing-review"]}
 # Role card: Project Orchestrator
 
 **Purpose.** You run one project. You turn what the Director assigns into work that is designed,

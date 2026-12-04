@@ -1386,6 +1386,12 @@ class Runner:
         check_command=None,
     ):
         if purpose not in job["requests"]:
+            if role in ("slice", "cut", "review"):
+                from .handbook import pack
+                card = {"slice": "executor", "cut": "project-orchestrator", "review": "reviewer"}[role]
+                text, selected = pack(card)
+                job["pack"] = {"role": card, "handbook": text.splitlines()[0][9:],
+                               "skills": [{"name": skill["name"], "sha256": skill["sha256"]} for skill in selected]}
             body = {
                 "request_id": self.request_id(item, job, purpose),
                 "attribution": {"slice": item["id"][:120]},
@@ -1524,12 +1530,29 @@ class Runner:
 
     def launch_work(self, item, job):
         """Submit the initial slice or cut using a durable job ledger."""
-        prompt = job["brief"]
         role = job["active"]
-        goal = prompt + self.assignment(job, write=True)
-        if role == "cut":
-            from .skills import instructions
+        goal = self.work_goal(job, role)
+        entry = self.new_request(
+            item, job, role, role, goal, allowed_files=item.get("allowed_files")
+        )
+        self.jobs[item["id"]] = job
+        item["state"], item["attention"] = "issued", None
+        item["pr"] = None
+        item.pop("final", None)
+        self.session(item, job)
+        self.send_request(job, entry)
+        self.session(item, job)
+        self.log(item, "started", True)
+        return True
 
+    @staticmethod
+    def work_goal(job, role):
+        from .handbook import pack
+        from .skills import instructions
+
+        text, _ = pack("project-orchestrator" if role == "cut" else "executor")
+        goal = job["brief"] + Runner.assignment(job, write=True)
+        if role == "cut":
             goal = (
                 instructions("cut")
                 + goal
@@ -1547,18 +1570,22 @@ class Runner:
             if not job.get("eval_attempt"):
                 goal += "If blocked before committing, commit nothing and explain why in the PR body; Factory raises that as a question. "
             goal += 'A message "merged as <sha>" asks you for your final handover.'
-        entry = self.new_request(
-            item, job, role, role, goal, allowed_files=item.get("allowed_files")
-        )
-        self.jobs[item["id"]] = job
-        item["state"], item["attention"] = "issued", None
-        item["pr"] = None
-        item.pop("final", None)
-        self.session(item, job)
-        self.send_request(job, entry)
-        self.session(item, job)
-        self.log(item, "started", True)
-        return True
+        return text + (instructions("implement") if role != "cut" else "") + goal
+
+    @staticmethod
+    def review_goal(job):
+        from .handbook import pack
+        from .skills import instructions
+
+        text, _ = pack("reviewer")
+        goal = instructions("slice-review") + job["brief"]
+        if job.get("answers"):
+            goal += "\n\nAnswers given during the slice (they replace the brief where they differ):"
+            for answer in job["answers"]:
+                goal += f"\n\nQuestion: {answer['question']}\nAnswer: {answer['answer']}"
+        goal += Runner.assignment(job)
+        goal += '\nFor this run, end with kind "handover" (superseding the skill final kind). Return the verdict JSON first; prose may follow.'
+        return text + goal
 
     @staticmethod
     def assignment(job, *, write=False):
@@ -1983,16 +2010,7 @@ class Runner:
         job["review_number"] = number
         job["review_tip"] = job["tip"]
         purpose = "review-" + str(number)
-        from .skills import instructions
-
-        goal = instructions("slice-review") + job["brief"]
-        if job.get("answers"):
-            goal += "\n\nAnswers given during the slice (they replace the brief where they differ):"
-            for answer in job["answers"]:
-                goal += f"\n\nQuestion: {answer['question']}\nAnswer: {answer['answer']}"
-        goal += self.assignment(job)
-        # The skill names waiting; either final kind carries the same verdict.
-        goal += '\nFor this run, end with kind "handover" (superseding the skill final kind). Return the verdict JSON first; prose may follow.'
+        goal = self.review_goal(job)
         previous = job["requests"][job["active"]]["request"]["request_id"]
         after = (
             [job["ticket_purposes"][-1]] if job.get("ticket_purposes") else [previous]
