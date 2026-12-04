@@ -715,7 +715,7 @@ class FeatureStore:
                     (Jsonb(row['backlog']), 'shortlist' if row['stage'] == 'parked' else None, item['id']))
             return report
 
-    def feature_add_slice(self, identifier, title, brief, model, effort, *, depends_on=(),
+    def feature_add_slice(self, identifier, title, brief, level, *, depends_on=(),
                           stop_before_merge=False, allowed_files=None, actor):
         from .cut import sections
         from .planner import new_slice
@@ -725,7 +725,6 @@ class FeatureStore:
             raise StateError('Brief exceeds 65536 bytes')
         sections(brief, identifier)
         with self.mutation():
-            model = self.model_choice('codex', model, effort)
             feature = self._feature(identifier)
             if feature['stage'] not in ('grilling', 'ready', 'building', 'acceptance', 'testing'):
                 raise StateError('Slices can only be added in Grilling, Ready, Building, Acceptance or Testing')
@@ -754,7 +753,6 @@ class FeatureStore:
             at = now().isoformat()
             item.update(repo=repositories[0], feature=feature['title'], feature_id=feature['id'],
                         title=title, state='ready', brief_id=slice_id, flow='cli',
-                        executor=dict(tool='codex', model=model, effort=effort),
                         depends_on=list(depends_on), stop_before_merge=stop_before_merge)
             if allowed_files is not None:
                 item['allowed_files'] = list(allowed_files)
@@ -762,7 +760,7 @@ class FeatureStore:
             self.connection.execute(
                 'INSERT INTO cplane_slice_briefs (slice_id, feature, text, actor) VALUES (%s, %s, %s, %s)',
                 (slice_id, feature['feature'], brief, actor))
-            self.slice_level(slice_id, 'standard')
+            self.slice_level(slice_id, level)
             data['slices'].append(item)
             self.save(data, [dict(at=at, id=slice_id, event='add_slice', text=f'Added {slice_id}')])
             self._feature_event(feature['feature'], f'add_slice {slice_id}', actor)

@@ -1110,8 +1110,8 @@
         {
           "path": "cplane/workshop.py",
           "lines": [
-            259,
-            272
+            253,
+            266
           ]
         }
       ]
@@ -2203,8 +2203,8 @@
         {
           "path": "skills/brief.md",
           "lines": [
-            19,
-            29
+            39,
+            50
           ]
         }
       ]
@@ -6646,8 +6646,8 @@
         {
           "path": "skills/brief.md",
           "lines": [
-            19,
-            28
+            39,
+            50
           ]
         },
         {

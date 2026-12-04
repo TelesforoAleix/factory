@@ -363,7 +363,7 @@ def test_runner_uses_stored_brief_and_same_run_on_answer(pg_store, tmp_path):
     feature = store.feature_add('FAC', 'Synthetic', stage='grilling')['id']
     chat = store.chats(kind='feature')[0]
     brief = '---\nkeep: stored frontmatter\n---\n## Do not\r\nChange this.  \r\n'
-    created = Workshop(store, chat['id'], Mock()).call('add_slice', dict(feature=feature, title='Task', brief=brief, model='example-model', effort='high'))
+    created = Workshop(store, chat['id'], Mock()).call('add_slice', dict(feature=feature, title='Task', brief=brief, level='strong'))
     store.feature_mark(feature, 'design', actor=f"chat:{chat['id']}")
     store.feature_stage(feature, 'ready', actor=f"chat:{chat['id']}")
     store.feature_stage(feature, 'next', actor=f"chat:{chat['id']}")

@@ -41,7 +41,9 @@ New slices default to level `standard`, no brief or dependencies,
 `stop_before_merge` and `paused` false, and null slot, session, PR and attention.
 The platform chooses the tool, model and effort by role and level; legacy executor
 fields in version 1 documents are retained as metadata only. Brief paths are stored
-without reading the file. A brief must be set before moving to ready.
+without reading the file. A brief must be set before moving to ready. Workshop
+`add_slice` instead stores the supplied brief and required level and creates a
+ready slice.
 
 Allowed state transitions are:
 

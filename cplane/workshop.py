@@ -55,11 +55,11 @@ TOOLS = [
          ('feature',)),
     tool('add_feature', 'Add a feature to the shortlist (project chats and orchestrator only).',
          dict(project=string(), title=string()), ('project', 'title')),
-    tool('add_slice', 'Add a ready Codex slice with an immutable stored brief. Read the brief skill first.',
-         dict(feature=string(), title=string(), brief=string(), model=string(),
-              effort=dict(type='string', enum=['low', 'medium', 'high', 'xhigh', 'max', 'ultra']),
+    tool('add_slice', 'Add a ready slice with an immutable stored brief. Read the brief skill first.',
+         dict(feature=string(), title=string(), brief=string(),
+              level=dict(type='string', enum=['light', 'standard', 'strong']),
               depends_on=dict(type='array', items=string(), uniqueItems=True),
-              stop_before_merge=dict(type='boolean')), ('feature', 'title', 'brief', 'model', 'effort')),
+              stop_before_merge=dict(type='boolean')), ('feature', 'title', 'brief', 'level')),
     tool('install_slice', 'Propose the fixed install once for an installable linked open node step. The owner starts it.',
          dict(slice=string()), ('slice',)),
     tool('answer_slice', 'Answer a linked slice question or escalation.',
@@ -121,12 +121,6 @@ class Workshop:
                 allowed = (READS | SECRETARY_WRITES if kind == 'secretary' else SCHEMAS.keys() - SECRETARY_WRITES)
                 import copy
                 tools = copy.deepcopy([t for t in TOOLS if t['name'] in allowed])
-                for entry in tools:
-                    if entry['name'] == 'add_slice':
-                        choices = [m for m in self.store.model_list() if m['tool'] == 'codex']
-                        fields = entry['inputSchema']['properties']
-                        fields['model']['enum'] = sorted({m['model'] for m in choices})
-                        fields['effort']['enum'] = sorted({e for m in choices for e in m['efforts']})
                 response['result'] = dict(tools=tools)
             elif method == 'tools/call':
                 self.calls += 1
@@ -266,7 +260,7 @@ class Workshop:
                 scope(args['feature'])
                 if name == 'add_slice':
                     result = select(self.store.feature_add_slice(
-                        args['feature'], args['title'], args['brief'], args['model'], args['effort'],
+                        args['feature'], args['title'], args['brief'], args['level'],
                         depends_on=args.get('depends_on', ()),
                         stop_before_merge=args.get('stop_before_merge', False), actor=actor), SLICE_FIELDS)
                 elif name == 'save_section':

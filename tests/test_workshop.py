@@ -17,6 +17,18 @@ from test_stores import pg_store
 from conftest import seed_model_choices
 
 
+
+def test_add_slice_schema_requires_level():
+    from jsonschema import Draft202012Validator
+
+    schema = next(t for t in TOOLS if t['name'] == 'add_slice')['inputSchema']
+    validator = Draft202012Validator(schema)
+    args = dict(feature='FAC-F1', title='Task', brief='Brief', level='strong')
+    assert validator.is_valid(args)
+    del args['level']
+    args.update(model='example-model', effort='high')
+    assert not validator.is_valid(args)
+
 def call(workshop, name, **arguments):
     return workshop.request(dict(jsonrpc='2.0', id=1, method='tools/call',
                                  params=dict(name=name, arguments=arguments)))['result']
@@ -334,9 +346,10 @@ def test_socket_identity_lifecycle_and_stdio_client(context, tmp_path, socket_ow
         assert replies[0]['result']['capabilities'] == {'tools': {}}
         listed = replies[1]['result']['tools']
         assert [t['name'] for t in listed] == [t['name'] for t in TOOLS if t['name'] not in SECRETARY_WRITES]
-        add = next(t for t in listed if t['name'] == 'add_slice')['inputSchema']['properties']
-        assert 'example-model' in add['model']['enum']
-        assert 'high' in add['effort']['enum']
+        add = next(t for t in listed if t['name'] == 'add_slice')['inputSchema']
+        assert add['properties']['level']['enum'] == ['light', 'standard', 'strong']
+        assert 'level' in add['required']
+        assert 'model' not in add['properties'] and 'effort' not in add['properties']
         value(replies[2]['result'])
     assert not server.path.exists()
 
@@ -462,7 +475,7 @@ BRIEF = '# Synthetic task\n\n## Fixed decisions\nKeep the contract.\n'
 
 def slice_args(feature, **overrides):
     return dict(feature=feature, title='Synthetic slice', brief=BRIEF,
-                model='example-model', effort='high', **overrides)
+                level='strong', **overrides)
 
 
 def repository(store):
@@ -490,7 +503,7 @@ def test_add_slice_scope_and_audit(context, kind):
         assert item['brief'] is None and item['brief_id'] == item['id']
         assert item['slot'] is None and item['session'] is None
         assert item['repo'] == ('example/outside' if target == outside else 'example/repo')
-        assert item['executor'] == dict(tool='codex', model='example-model', effort='high')
+        assert store.slice_policy(item['id'])['level'] == 'strong'
         assert not item['stop_before_merge']
         assert item['log'][-1]['actor'] == f"chat:{chats[kind]['id']}"
         assert store.stored_brief(item['brief_id']) == BRIEF
@@ -539,11 +552,15 @@ def test_add_slice_repository_and_arguments(context):
     store, workshops, _, own, _, _, _ = context
     refused(call(workshops['feature'], 'add_slice', **slice_args(own)), 'no repository')
     repository(store)
-    for key, val in [('effort', 'invalid'), ('tool', 'claude'), ('flow', 'tickets'),
+    for key, val in [('level', 'invalid'), ('model', 'example-model'), ('effort', 'high'), ('tool', 'claude'), ('flow', 'tickets'),
                      ('repo', 'evil/repo'), ('actor', 'owner'), ('stop_before_merge', 'yes')]:
         args = slice_args(own)
         args[key] = val
         refused(call(workshops['feature'], 'add_slice', **args), 'Invalid workshop arguments')
+    old_args = slice_args(own)
+    old_args.pop('level')
+    old_args.update(model='example-model', effort='high')
+    refused(call(workshops['feature'], 'add_slice', **old_args), 'Invalid workshop arguments')
     with store.mutation():
         store.connection.execute("UPDATE cplane_projects SET repository = 'unresolved' WHERE key = 'FAC'")
     refused(call(workshops['feature'], 'add_slice', **slice_args(own)), 'unresolved')
