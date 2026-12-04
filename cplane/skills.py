@@ -106,12 +106,26 @@ def ensure_readable(folder, names):
             return fd
 
         trusted('AGENTS.md', root)
+        # Old sessions have only AGENTS.md and Claude skills.
+        try:
+            os.stat('CLAUDE.md', dir_fd=root, follow_symlinks=False)
+        except FileNotFoundError:
+            new_layout = False
+        else:
+            trusted('CLAUDE.md', root)
+            new_layout = True
         if names:
             claude = trusted('.claude', root, directory=True)
             directory = trusted('skills', claude, directory=True)
         for name in names:
             skill = trusted(name, directory, directory=True)
             trusted('SKILL.md', skill)
+        if names and new_layout:
+            agents = trusted('.agents', root, directory=True)
+            directory = trusted('skills', agents, directory=True)
+            for name in names:
+                skill = trusted(name, directory, directory=True)
+                trusted('SKILL.md', skill)
         for fd, mode, required in modes:
             if mode & required != required:
                 os.fchmod(fd, mode | required)
