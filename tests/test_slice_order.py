@@ -157,14 +157,13 @@ def test_pipeline_uses_merged_installed_dependencies(pg_store, slice_data, monke
     assert pg_store.load()['slices'][1]['slot'] == '2026-11-01T00:00:03Z'
 
 
-def test_feature_add_slice_keeps_scope_without_logging_content(pg_store, monkeypatch):
-    monkeypatch.setattr(type(pg_store), 'model_choice', lambda self, tool, model, effort: model)
+def test_feature_add_slice_keeps_scope_without_logging_content(pg_store):
     with pg_store.mutation():
         pg_store.connection.execute("UPDATE cplane_projects SET repository = 'example/repo' WHERE key = 'FAC'")
     feature = pg_store.feature_add('FAC', 'Scope', stage='grilling')['id']
     item = pg_store.feature_add_slice(feature, 'Scoped work',
                                     '# Synthetic task\n\n## Fixed decisions\nKeep the contract.\n',
-                                    'synthetic', 'high', allowed_files=['src/**'], actor='chat:1')
+                                    'strong', allowed_files=['src/**'], actor='chat:1')
     assert item['allowed_files'] == ['src/**']
     assert pg_store.load()['slices'][0]['allowed_files'] == ['src/**']
     assert all('src/**' not in entry['event'] for entry in item['log'])

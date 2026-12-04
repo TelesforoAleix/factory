@@ -43,6 +43,10 @@ context when a provider switch starts a new CLI session. Existing workspaces kee
 their skill snapshot and pass the same ownership, mode and export checks as a
 resumed session. Owner messages sent from Library use the same recovery path.
 
+Chats call `add_slice` with a brief and a required level (`light`, `standard` or
+`strong`). It creates a ready slice with the stored brief and level; the platform
+chooses its executor. Existing slice executor metadata is retained.
+
 ## Chat events
 
 Slice events are always recorded. At delivery, only slices with an `add_slice` log
