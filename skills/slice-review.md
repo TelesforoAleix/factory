@@ -34,6 +34,8 @@ Keep the two questions apart, so one cannot hide the other:
 - Before you keep a finding, check it against the code that reaches the changed lines: the
   callers, the guards, the tests. Drop it if they rule it out. Quote the exact code or test
   output that shows the problem.
+- A finding that repeats a mistake already recorded (in the brief, a report or a bug) names the
+  check that would prevent it: a type, a lint rule or a test.
 - Zero findings is a valid result. Do not invent one.
 
 ## 4. Decide the verdict
@@ -47,6 +49,8 @@ Keep the two questions apart, so one cannot hide the other:
 - the change breaks behaviour that worked before (a regression);
 - a documented rule of the repository is broken in the changed lines;
 - a document the change affects is now false;
+- a workaround in the changed lines (a timer, a sleep, a retry, a catch-all) or a comment that
+  defends a shortcut, unless the brief allows it;
 - a security problem: a secret in the code or logs, input not checked at a boundary, private
   content bound for a public repository.
 

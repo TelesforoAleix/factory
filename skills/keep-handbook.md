@@ -5,10 +5,8 @@ The Director decides every Handbook change. Other roles, the Factory Manager fir
 
 - A fact about one project goes to that project's records, not here.
 - A one-off mistake needs nothing. The same mistake twice, or once at a high cost, needs a
-  prevention.
-- Choose the strongest prevention that works, in this order: the design, a type or schema, a lint
-  rule, a test, a document. A Handbook line is a document: the weakest. Propose the stronger
-  ones as Factory work first.
+  prevention, in the order the operating system's rule 9 gives. A Handbook line is a document,
+  the weakest: propose the stronger ones as Factory work first.
 - The Handbook is public. Before the slice, check the text for private names, paths and ids. The
   runner's deny list is the last line of defence, not the first.
 

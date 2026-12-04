@@ -60,6 +60,8 @@ An executor's or reviewer's final message has one **kind**:
    superseded; git keeps the history.
 7. **One home per fact.** Write a fact where it belongs and link to it from other places.
 8. **Use the names in the glossary** (`handbook/glossary.md`), in records and in messages.
+9. **A mistake corrected twice becomes a check, not a sentence:** the design, a type or schema, a
+   lint rule, a test. Prose is for judgment.
 
 ## Core words
 
