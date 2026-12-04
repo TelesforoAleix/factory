@@ -32,7 +32,7 @@ def test_missing_skill_fails(tmp_path, monkeypatch):
 
 
 @pytest.mark.parametrize(('role', 'expected'), [
-    ('director', ['grilling', 'design', 'brief', 'sign-off', 'keep-moving', 'testing-review', 'talk-with-owner', 'diagnose']),
+    ('director', ['grilling', 'design', 'brief', 'sign-off', 'keep-moving', 'testing-review', 'talk-with-owner', 'diagnose', 'choose-next', 'check-direction', 'keep-handbook']),
     ('project-orchestrator', ['grilling', 'design', 'brief', 'cut', 'sign-off', 'keep-moving', 'testing-review', 'talk-with-owner', 'diagnose']),
     ('secretary', ['intake', 'talk-with-owner']),
     ('factory-manager', ['diagnose']),
