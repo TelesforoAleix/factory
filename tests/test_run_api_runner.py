@@ -1288,6 +1288,26 @@ def test_prose_handover_without_commits_finishes(setup):
     gh.open.assert_not_called()
 
 
+@pytest.mark.parametrize("mergeable", ["CONFLICTING", "UNKNOWN", "MERGEABLE"])
+def test_pending_checks_use_mergeability(setup, mergeable):
+    r, api, gh = setup
+    r.run()
+    api.finish(current(r), body=pr_reply())
+    gh.check_info = {"state": "OPEN", "headRefOid": TIP, "mergeable": mergeable}
+    with patch.object(r, "log", wraps=r.log) as log:
+        r.run()
+    gh.merge.assert_not_called()
+    if mergeable == "CONFLICTING":
+        assert item(r)["attention"]["kind"] == "escalation"
+        assert item(r)["attention"]["body"] == (
+            "PR #12 conflicts with main; rebase the branch onto origin/main, "
+            "resolve, run the suite and push."
+        )
+    else:
+        assert item(r)["attention"] is None
+        assert any(call.args[1] == "checks: pending" for call in log.call_args_list)
+
+
 def test_prose_handover_after_ci_failure_continues_open_pr(setup):
     r, api, gh = setup
     r.run()

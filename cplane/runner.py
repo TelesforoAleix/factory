@@ -1263,6 +1263,18 @@ class Runner:
         # The head read used for CI also carries live merge metadata. Reuse that
         # same observation instead of inserting another read before CI history.
         info = getattr(self.github, "check_info", None)
+        if (
+            status == "pending"
+            and isinstance(info, dict)
+            and info.get("mergeable") == "CONFLICTING"
+        ):
+            self.attention(
+                item,
+                "escalation",
+                f"PR #{item['pr']} conflicts with main; rebase the branch onto origin/main, "
+                "resolve, run the suite and push.",
+            )
+            return
         if not self.merge_ready(item, job, info if isinstance(info, dict) else None):
             return
         if status == "red":

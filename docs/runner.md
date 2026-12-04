@@ -98,8 +98,9 @@ new tip, and the log says `review: kept <purpose> on <tip> (tests only)`. A fail
 compare, the 300-file limit, a rename, or any non-test change retires the review as above.
 A BEHIND update from the default branch keeps the existing review and its reviewed
 tip. Factory retains PR creation, red/pending/green CI handling, branch updates, guard-path
-classification, owner GitHub approval, merge, notices and node steps. Policy comes
-from the pinned base; PR paths include deletions and rename sources. Uninstalled
+classification, owner GitHub approval, merge, notices and node steps. When checks are
+pending and GitHub reports a conflict, Factory raises an escalation to rebase and resolve it.
+Policy comes from the pinned base; PR paths include deletions and rename sources. Uninstalled
 Factory guard drift is checked with App reads. GitHub truncation fails closed.
 Public PR metadata still passes Factory's deny-list scan before a write.
 
