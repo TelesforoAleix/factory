@@ -83,6 +83,9 @@ Read (task context):
   guard file (the repository's code owners list them; the owner approves on GitHub), risk class 2
   work that you must read before it lands, a security boundary, or a step on the node nothing
   undoes.
+  A Dockerfile or compose change also names the owner's host copy (to
+  `/opt/homelab-deployer/<project>/`) in the brief and in the owner's review request: the deployer
+  builds and starts with the installed copies.
 - **Escalation:** architecture, scope, contracts, security, stored data and topology come back;
   ordinary local choices are the executor's.
 - **Handover:** files changed · what was implemented · local decisions · scope decisions met ·

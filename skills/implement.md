@@ -35,6 +35,7 @@ Before you say a thing works, run the command that proves it, now, and read its 
 |---|---|
 | Tests pass | the test command's output, with the numbers ran, failed and skipped |
 | Skipped tests | how many, and why: some tests need services the run does not have (a database, for example) and the repository skips them; never claim they passed |
+| Failures outside your change | run one failing file on the base commit without your change. When it fails there too, write the command and both results in the handover, run the tests that cover your change until they pass, and go on: CI runs the full suite and is the gate |
 | Linter clean | the linter's output on the changed files |
 | Bug fixed | the original symptom checked again, and a test that failed before the fix |
 | Requirement met | each line of the brief checked against the diff, not "tests pass" |
@@ -46,7 +47,8 @@ Before you say a thing works, run the command that proves it, now, and read its 
 Return with a question or an escalation, and change nothing further, when the slice needs:
 
 - a file outside the allowed changes;
-- a check you cannot make pass (never weaken or skip it);
+- a check you cannot make pass (never weaken or skip it). A check that fails on the base too is
+  not yours to pass; report it with the base run;
 - a change to architecture, a contract, security, stored data or product behaviour beyond the
   brief;
 - a decision the brief leaves open that the next slice or the user would notice;
