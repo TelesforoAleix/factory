@@ -19,6 +19,11 @@ Factory reads the repository's default branch tip with its own App at the start,
 pins that commit, and assigns `slice/<slice id with slashes replaced by hyphens>`.
 The goal contains the brief and assignment. It includes the PR request format and
 handover protocol, without local fence, bundle or implementation-push instructions.
+The slice's explicit `--allowed-files` takes precedence; otherwise, the runner sends
+the first non-empty paragraph under the brief's `## Allowed changes` as
+`work.allowed_files`: comma-separated exact paths, with backticks and the final
+period removed. A missing section leaves the scope null. A brief entry containing `*`,
+`?` or `[` escalates before starting; the platform checks the list at delivery.
 Pre-merge PR results use a handover containing the PR JSON so the platform can
 release dependent review work. A legacy waiting result receives an idempotent
 acknowledgment message on the same run asking it to finish done before successors.
@@ -161,7 +166,16 @@ cancellation to be accepted. A question, waiting or done run that is resumable
 keeps its attempt and continues through messages. Existing jobs without an attempt
 number keep their saved identities and count as attempt one when retried.
 
-Answers and whole-slice merge notices are messages to the existing resumable run. Message ids
+Before answering a whole-slice question or escalation, the runner rereads the same
+stored brief or brief file used at start (stripping file front matter). It compares
+the effective allowed-files list, including any explicit override, with the saved
+request. If the lists differ, it cancels the old attempt and starts a fresh one as
+above, with the new list and an `## Answer to your question` section holding the
+answer at the end of the goal. The log says `restart: allowed files changed`.
+An unreadable brief raises a question instead of resuming. Unchanged lists keep
+the existing run; review answers and ticket flow are unaffected.
+
+Other answers and whole-slice merge notices are messages to the existing resumable run. Message ids
 include the attempt in their hashed identity, and their exact text is persisted
 before POST. Collected-result markers are also scoped to the attempt. No restart
 searches for or stops slice containers. API failures defer work without exposing
