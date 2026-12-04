@@ -8,13 +8,14 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
 IMAGE = 'homelab-deployer-factory:${HOMELAB_DEPLOY_TAG:?commit required}'
-USERS = {'ui': '992:978', 'intake': '991:977', 'sessions': '21011:21011', 'runner': '21010:21010'}
+USERS = {'ui': '992:978', 'ui-readonly': '992:978', 'intake': '991:977', 'sessions': '21011:21011', 'runner': '21010:21010'}
 DOCS_PARENT = '/var/lib/factory/workshop'
 DOCS = f'{DOCS_PARENT}/ui-docs'
 LAUNCH = '/run/homelab-launcher.sock'
 DEPLOY = '/run/homelab-deployer.sock'
 MOUNTS = {
     'ui': {DOCS_PARENT: True},
+    'ui-readonly': {DOCS_PARENT: True},
     'intake': {'/run/factory-intake': False},
     'sessions': {'/srv/factory/work': False, DOCS_PARENT: False,
                  '/srv/factory/clean-sessions': False, '/srv/factory/runs/sessions': False,
@@ -99,7 +100,10 @@ def test_secret_paths_and_nonsecret_settings_are_allowed():
 def test_contained_services():
     config = yaml.safe_load((ROOT / 'compose.yaml').read_text())
     assert set(config) == {'services', 'networks'}
-    assert config['networks'] == {'homelab_default': {'external': True, 'name': 'homelab_default'}}
+    assert config['networks'] == {
+        'homelab_default': {'external': True, 'name': 'homelab_default'},
+        'homelab-browse': {'external': True, 'name': 'homelab-browse'},
+    }
     assert list(config['services']) == list(USERS)
     seen_secrets = set()
     for name, service in config['services'].items():
@@ -108,7 +112,7 @@ def test_contained_services():
         fields = {'image', 'read_only', 'tmpfs', 'cap_drop', 'security_opt',
                   'mem_limit', 'pids_limit', 'restart', 'logging', 'networks',
                   'user', 'command', 'environment', 'volumes', 'healthcheck'}
-        if name in ('ui', 'sessions', 'runner'):
+        if name in ('ui', 'ui-readonly', 'sessions', 'runner'):
             fields.add('env_file')
         if name == 'ui':
             fields.add('ports')
@@ -116,7 +120,7 @@ def test_contained_services():
             fields.add('group_add')
         assert set(service) == fields
         assert service['image'] == IMAGE
-        assert service['command'] == COMMANDS[name]
+        assert service['command'] == COMMANDS['ui' if name == 'ui-readonly' else name]
         assert service['user'] == USERS[name]
         assert int(service['user'].split(':')[0]) != 0
         assert service['read_only'] is True
@@ -136,7 +140,7 @@ def test_contained_services():
         assert service['restart'] == 'unless-stopped'
         assert service['logging'] == {'driver': 'journald'}
         assert service['mem_limit'] and service['pids_limit'] > 0
-        assert service['networks'] == ['homelab_default']
+        assert service['networks'] == (['homelab_default', 'homelab-browse'] if name == 'ui-readonly' else ['homelab_default'])
         assert service.get('group_add', []) == (
             ['976', '975', '21000'] if name == 'runner'
             else ['976', '21000'] if name == 'sessions' else [])
@@ -154,8 +158,10 @@ def test_contained_services():
         expected_env['HOME'] = '/tmp'
         if name in ('sessions', 'runner'):
             expected_env['GH_CONFIG_DIR'] = '/tmp/.config/gh'
-        if name == 'ui':
+        if name in ('ui', 'ui-readonly'):
             expected_env.update(UI_SETTINGS)
+        if name == 'ui-readonly':
+            expected_env.update(CPLANE_UI_READONLY='1', PGOPTIONS='-c default_transaction_read_only=on')
         if name == 'intake':
             expected_env['CPLANE_INTAKE_GID'] = '977'
         if name == 'sessions':
@@ -167,8 +173,8 @@ def test_contained_services():
         assert service['environment'] == expected_env
         assert_nonsecret_environment(service['environment'])
         assert service.get('env_file', []) == (
-            [{'path': f'./{name}.env', 'required': True}]
-            if name in ('ui', 'sessions', 'runner') else [])
+            [{'path': f'./{"ui" if name == "ui-readonly" else name}.env', 'required': True}]
+            if name in ('ui', 'ui-readonly', 'sessions', 'runner') else [])
         mounts = {}
         secret_targets = set()
         for mount in service['volumes']:
@@ -185,8 +191,8 @@ def test_contained_services():
             assert target not in mounts and target not in secret_targets
             if target.startswith('/run/secrets/'):
                 file = PurePosixPath(target).name
-                assert source == f'/etc/factory/secrets/{name}/{file}'
-                assert source not in seen_secrets
+                assert source == f'/etc/factory/secrets/{"ui" if name == "ui-readonly" else name}/{file}'
+                assert source not in seen_secrets or name == 'ui-readonly'
                 seen_secrets.add(source)
                 assert mount['read_only'] is True
                 secret_targets.add(target)
@@ -199,6 +205,13 @@ def test_contained_services():
         assert health['test'][:3] == ['CMD', 'python', '-c']
         assert health['interval'] and health['timeout'] and health['retries'] > 0
         compile(health['test'][3], f'{name} healthcheck', 'exec')
-        if name == 'ui':
+        if name in ('ui', 'ui-readonly'):
             assert "urlopen('http://127.0.0.1:8300/', timeout=5)" in health['test'][3]
             assert health['test'][3] in (ROOT / 'docs/node.md').read_text()
+        if name == 'ui-readonly':
+            ui = config['services']['ui']
+            for key in ('image', 'read_only', 'tmpfs', 'cap_drop', 'security_opt', 'mem_limit',
+                        'pids_limit', 'restart', 'logging', 'user', 'command', 'env_file',
+                        'volumes', 'healthcheck'):
+                assert service[key] == ui[key]
+            assert 'ports' not in service

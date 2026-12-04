@@ -92,3 +92,4 @@ Set `CPLANE_UI_READONLY=1` to make Workshop refuse every request except GET,
 HEAD and OPTIONS, including requests carrying the mutation header. The header
 shows “Read-only copy”; write controls remain visible. A database URL with
 `default_transaction_read_only=on` supplies the second half of this protection.
+The `ui-readonly` service runs this copy for the platform browser.

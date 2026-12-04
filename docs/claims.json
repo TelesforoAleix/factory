@@ -1380,7 +1380,7 @@
         69,
         70
       ],
-      "text": "All four services in `compose.yaml` use the same deployer-built image tagged by the deploy commit.",
+      "text": "All five services in `compose.yaml` use the same deployer-built image tagged by the deploy commit.",
       "sources": [
         {
           "path": "compose.yaml",
@@ -1406,8 +1406,8 @@
         {
           "path": "compose.yaml",
           "lines": [
-            233,
-            234
+            289,
+            290
           ]
         }
       ]
@@ -1419,7 +1419,7 @@
         70,
         71
       ],
-      "text": "The `ui` service joins the `homelab_default` network.",
+      "text": "The `ui` service joins `homelab_default`; `ui-readonly` joins both `homelab_default` and `homelab-browse`.",
       "sources": [
         {
           "path": "compose.yaml",
@@ -1433,6 +1433,13 @@
           "lines": [
             14,
             14
+          ]
+        },
+        {
+          "path": "compose.yaml",
+          "lines": [
+            61,
+            61
           ]
         }
       ]
