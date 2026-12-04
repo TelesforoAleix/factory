@@ -338,7 +338,8 @@ def test_concurrent_claims_respect_global_capacity(pg_store):
 
 
 @pytest.mark.parametrize('resume_id', ['saved-id', None])
-def test_session_exports_remote_default_and_resume_does_not_fetch(tmp_path, monkeypatch, resume_id):
+@pytest.mark.parametrize('kind,tool', [(None, None), ('project', 'codex'), ('orchestrator', 'claude')])
+def test_session_exports_remote_default_and_resume_does_not_fetch(tmp_path, monkeypatch, resume_id, kind, tool):
     from cplane import fence
 
     source = tmp_path / 'source'
@@ -388,7 +389,7 @@ def test_session_exports_remote_default_and_resume_does_not_fetch(tmp_path, monk
         return info
 
     monkeypatch.setattr(Path, 'lstat', export_lstat)
-    session = dict(id=1, area='factory', cli_session_id=None, repositories=['owner/repo'])
+    session = dict(id=1, area='factory', cli_session_id=None, repositories=['owner/repo'], kind=kind, tool=tool)
     folder, paths = sessions.workspace(session)
     clean = tmp_path / 'clean-sessions/owner/repo.git'
     assert clean.is_dir()
@@ -403,7 +404,13 @@ def test_session_exports_remote_default_and_resume_does_not_fetch(tmp_path, monk
     assert sum(args[0] == 'fetch' for args in calls) == 1
     from cplane import skills
     installed = {p.parent.name for p in folder.glob('.claude/skills/*/SKILL.md')}
-    assert installed == skills.DEFAULTS
+    expected = (skills.DEFAULTS if kind is None else
+                {'grilling', 'brief', 'cut', 'testing-review'} if kind == 'project' else {'grilling', 'brief'})
+    assert installed == expected
+    if kind:
+        instruction_file = 'AGENTS.md' if tool == 'codex' else 'CLAUDE.md'
+        assert (folder / instruction_file).read_text().startswith('Handbook ')
+        assert {p.parent.name for p in folder.glob('.agents/skills/*/SKILL.md')} == expected
     original_instructions = (folder / 'AGENTS.md').read_bytes()
     monkeypatch.setattr(skills, 'install', Mock(side_effect=AssertionError('resume wrote skills')))
     readable = Mock()
@@ -413,7 +420,8 @@ def test_session_exports_remote_default_and_resume_does_not_fetch(tmp_path, monk
     session['workspace_ready'] = True
     session['skill_names'] = sorted(skills.DEFAULTS)
     assert sessions.workspace(session) == (folder, paths)
-    readable.assert_called_once_with(folder, sorted(skills.DEFAULTS))
+    readable.assert_called_once_with(folder, sorted(skills.DEFAULTS) if kind is None else
+                                     [name for name in ('grilling', 'brief', 'cut', 'testing-review') if name in expected])
     assert calls == []
     assert (folder / 'AGENTS.md').read_bytes() == original_instructions
     # A historical first turn can have failed before saving its CLI ID.

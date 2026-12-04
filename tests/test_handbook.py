@@ -57,3 +57,22 @@ def test_harness_files(tmp_path):
         assert (tmp_path / filename).read_text().startswith('PACK TEXT\n')
     for harness in ('.agents', '.claude'):
         assert (tmp_path / harness / 'skills/brief/SKILL.md').is_file()
+
+
+def test_job_records_pack_and_preserves_old_request(tmp_path):
+    from unittest.mock import Mock
+    from cplane.runner import Runner
+
+    runner = object.__new__(Runner)
+    runner.save_job = Mock()
+    item = {'id': 'example/one', 'repo': 'owner/example'}
+    job = {'requests': {}, 'base': 'a' * 40, 'branch': 'slice/example', 'level': 'low'}
+    goal = Runner.work_goal({'brief': 'Brief', **job}, 'slice')
+    entry = runner.new_request(item, job, 'slice', 'slice', goal)
+    assert job['pack']['role'] == 'executor'
+    assert job['pack']['skills'][0]['name'] == 'implement'
+    assert len(job['pack']['skills'][0]['sha256']) == 64
+    del job['pack']
+    assert runner.new_request(item, job, 'slice', 'slice', 'changed') is entry
+    assert entry['request']['work']['goal'] == goal
+    assert 'pack' not in job

@@ -594,11 +594,11 @@ def main(argv=None):
                 print(f'Approximate tokens: {len(goal) // 4}')
             else:
                 text, selected = pack(args.role, chat=args.chat)
-                print(text, end='')
-                print('Skills:')
-                for skill in selected:
-                    print(f"- {skill['name']}: {skill['description']} (sha256 {skill['sha256']})")
-                print(f'Approximate tokens: {len(text) // 4}')
+                rendered = text + 'Skills:\n' + ''.join(
+                    f"- {skill['name']}: {skill['description']} (sha256 {skill['sha256']})\n"
+                    for skill in selected)
+                print(rendered, end='')
+                print(f'Approximate tokens: {len(rendered) // 4}')
             return 0
         if args.command == 'contracts' and args.contracts_command == 'drain':
             from .contract_drain import drain
