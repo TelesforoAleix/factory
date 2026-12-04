@@ -5410,7 +5410,7 @@
           "path": "cplane/contract_drain.py",
           "lines": [
             127,
-            195
+            196
           ]
         },
         {
@@ -5436,7 +5436,7 @@
         326,
         332
       ],
-      "text": "A contract step slice carries an optional `contract_step` object with contract, shape, expand and quiet_days (whole number from 1, default 7), set by `cplane add` or `cplane edit --contract-step`; the schema refuses other keys.",
+      "text": "A contract step slice carries an optional `contract_step` object with contract, shape, expand and quiet_requests (whole number from 1, default 50), set by `cplane add` or `cplane edit --contract-step`; the schema refuses other keys.",
       "sources": [
         {
           "path": "schema/slices.schema.json",
@@ -5530,15 +5530,15 @@
       "doc": "docs/contracts.md",
       "doc_lines": [
         338,
-        340
+        342
       ],
-      "text": "The usage answer must be for the same contract, cover the window from `since`, and have no positive count of the shape on a UTC day within the last quiet_days days.",
+      "text": "The usage answer must be for the same contract and count at least quiet_requests in other shapes on UTC days after the last positive old-shape count, or since the counter began if the old shape was never seen.",
       "sources": [
         {
           "path": "cplane/contract_drain.py",
           "lines": [
             141,
-            164
+            165
           ]
         }
       ]
@@ -5547,8 +5547,8 @@
       "id": "drain-open-slices",
       "doc": "docs/contracts.md",
       "doc_lines": [
-        341,
-        344
+        343,
+        346
       ],
       "text": "Open slices other than the step and expand slice, in catalog user or provider repositories, created before the expand time, block the step.",
       "sources": [
@@ -5569,8 +5569,8 @@
         {
           "path": "cplane/contract_drain.py",
           "lines": [
-            170,
-            183
+            171,
+            184
           ]
         }
       ]
@@ -5579,8 +5579,8 @@
       "id": "drain-open-jobs",
       "doc": "docs/contracts.md",
       "doc_lines": [
-        345,
-        347
+        347,
+        349
       ],
       "text": "A run job started before the expand time that is running, or has a queued, running, waiting or question request, blocks the step.",
       "sources": [
@@ -5601,8 +5601,8 @@
         {
           "path": "cplane/contract_drain.py",
           "lines": [
-            184,
-            189
+            185,
+            190
           ]
         }
       ]
@@ -5611,8 +5611,8 @@
       "id": "drain-fails-closed",
       "doc": "docs/contracts.md",
       "doc_lines": [
-        349,
-        351
+        351,
+        353
       ],
       "text": "An unconfigured platform, unreachable endpoint, non-200 answer, unreadable answer or unreadable catalog fails the check.",
       "sources": [
@@ -5633,8 +5633,8 @@
         {
           "path": "cplane/contract_drain.py",
           "lines": [
-            154,
-            156
+            153,
+            157
           ]
         }
       ]
@@ -5643,8 +5643,8 @@
       "id": "drain-once-per-pass",
       "doc": "docs/contracts.md",
       "doc_lines": [
-        351,
-        353
+        353,
+        355
       ],
       "text": "The runner reads the usage endpoint at most once per pass, and an observed snapshot at most once, only when a contract step reaches the check.",
       "sources": [
@@ -5689,23 +5689,23 @@
       "id": "drain-command",
       "doc": "docs/contracts.md",
       "doc_lines": [
-        353,
-        355
+        355,
+        357
       ],
-      "text": "`cplane contracts drain <slice id>` prints passed, expand_merged_at, shape_last_seen, open_work and reason.",
+      "text": "`cplane contracts drain <slice id>` prints passed, expand_merged_at, shape_last_seen, requests_since, open_work and reason.",
       "sources": [
         {
           "path": "cplane/cli.py",
           "lines": [
-            603,
-            614
+            612,
+            620
           ]
         },
         {
           "path": "cplane/contract_drain.py",
           "lines": [
-            131,
-            131
+            127,
+            132
           ]
         }
       ]
@@ -5714,8 +5714,8 @@
       "id": "drain-findings",
       "doc": "docs/contracts.md",
       "doc_lines": [
-        357,
-        364
+        359,
+        366
       ],
       "text": "After the pin update job, each pass raises one planner `contract-change` attention per new unknown field, recorded in `contracts-usage-state.json`; the first read only records rows, and errors log one line.",
       "sources": [
@@ -5736,15 +5736,15 @@
         {
           "path": "cplane/contract_drain.py",
           "lines": [
-            208,
-            230
+            209,
+            231
           ]
         },
         {
           "path": "cplane/contract_drain.py",
           "lines": [
-            233,
-            280
+            234,
+            281
           ]
         }
       ]
@@ -5835,8 +5835,8 @@
       "id": "breaks-format",
       "doc": "docs/contracts.md",
       "doc_lines": [
-        368,
-        381
+        370,
+        383
       ],
       "text": "A break file is a canonical JSON array whose entries have exactly base and revision (sha256 hex), findings (a non-empty list of direction and oasdiff id, without repeats), slice (a slice id) and reason (one line of at most 200 characters); no two entries share base and revision, and errors name positions and keys only.",
       "sources": [
@@ -5860,8 +5860,8 @@
       "id": "breaks-hash",
       "doc": "docs/contracts.md",
       "doc_lines": [
-        373,
-        374
+        375,
+        376
       ],
       "text": "An entry's base and revision are the sha256 of the schema's canonical form, the same hash `pins.write` records.",
       "sources": [
@@ -5885,8 +5885,8 @@
       "id": "breaks-compat",
       "doc": "docs/contracts.md",
       "doc_lines": [
-        383,
-        389
+        385,
+        391
       ],
       "text": "`compat --breaks` exits 2 for a missing, invalid or non-canonical file, uses only entries matching both schema hashes, reports listed level 3 findings as `declared` with the slice, and fails on a listed finding that oasdiff does not report at level 3.",
       "sources": [
@@ -5924,8 +5924,8 @@
       "id": "breaks-declare",
       "doc": "docs/contracts.md",
       "doc_lines": [
-        391,
-        396
+        393,
+        398
       ],
       "text": "`declare-break` appends one entry listing every untolerated level 3 finding in both directions, creates a missing file, writes canonically and atomically, prints the entry, and exits 2 when nothing would be declared, an entry for the same hashes exists, or the file is invalid.",
       "sources": [
@@ -5970,8 +5970,8 @@
       "id": "breaks-gate",
       "doc": "docs/contracts.md",
       "doc_lines": [
-        398,
-        410
+        400,
+        412
       ],
       "text": "Before merging, the runner reads each changed `contracts/<name>/breaks.json` at the merge base and the expected head through the GitHub API, requires an append-only valid head whose new entries name the slice and are backed by `contract_changes` naming the contract or a drained `contract_step` for it, and otherwise, or on a failed read, raises one escalation without file content and does not merge.",
       "sources": [

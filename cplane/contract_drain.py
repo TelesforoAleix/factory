@@ -1,7 +1,7 @@
 """The drain check that gates a contract step, and unknown-field findings.
 
 A contract step removes an old shape. It may start only when the old shape's
-usage counter has been zero for the agreed period and no work created before
+usage counter has recorded enough later requests in other shapes and no work created before
 the expand change merged is still open (skills/expand-contract.md). The check
 fails closed: anything it cannot read means it does not pass. Results name
 only Factory's own facts (slice ids, dates, reasons), never a Home Lab value.
@@ -22,7 +22,7 @@ from .text_bounds import ATTENTION_LIMIT, cut
 USAGE_PATH = '/v1/contracts/usage'
 CATALOG_FILE = 'contracts-catalog.json'
 SEEN_FILE = 'contracts-usage-state.json'
-DEFAULT_QUIET_DAYS = 7
+DEFAULT_QUIET_REQUESTS = 50
 NOT_CONFIGURED = 'run platform not configured'
 CLOSED = ('accepted', 'dropped')
 OPEN_RECORDS = ('queued', 'running', 'waiting', 'question')
@@ -31,21 +31,21 @@ NAME = re.compile(r'[A-Za-z0-9_.:/{}\[\] -]{1,120}')
 
 
 def parse_step(text):
-    """Parse `contract=<name>,shape=<shape>,expand=<id>[,quiet_days=<n>]`."""
+    """Parse `contract=<name>,shape=<shape>,expand=<id>[,quiet_requests=<n>]`."""
     values = {}
     for part in text.split(','):
         key, sep, value = part.partition('=')
         key, value = key.strip(), value.strip()
-        if not sep or key not in ('contract', 'shape', 'expand', 'quiet_days') or key in values or not value:
+        if not sep or key not in ('contract', 'shape', 'expand', 'quiet_requests') or key in values or not value:
             raise ValueError('--contract-step takes contract=<name>,shape=<shape>,'
-                             'expand=<slice id>[,quiet_days=<n>]')
+                             'expand=<slice id>[,quiet_requests=<n>]')
         values[key] = value
     if not {'contract', 'shape', 'expand'} <= set(values):
         raise ValueError('--contract-step requires contract, shape and expand')
-    if 'quiet_days' in values:
-        if not values['quiet_days'].isdigit() or int(values['quiet_days']) < 1:
-            raise ValueError('--contract-step quiet_days must be a whole number from 1')
-        values['quiet_days'] = int(values['quiet_days'])
+    if 'quiet_requests' in values:
+        if not values['quiet_requests'].isdigit() or int(values['quiet_requests']) < 1:
+            raise ValueError('--contract-step quiet_requests must be a whole number from 1')
+        values['quiet_requests'] = int(values['quiet_requests'])
     return values
 
 
@@ -125,11 +125,11 @@ def _running(job):
 
 
 def drain(item, data):
-    """Return passed, expand_merged_at, shape_last_seen, open_work and reason."""
+    """Return passed, expand_merged_at, shape_last_seen, requests_since, open_work and reason."""
     step = item['contract_step']
     context = data.get('_eligibility', {})
-    result = dict(passed=False, expand_merged_at=None, shape_last_seen=None, open_work=[], reason=None)
-    now = context.get('now') or datetime.now(UTC)
+    result = dict(passed=False, expand_merged_at=None, shape_last_seen=None, requests_since=None,
+                  open_work=[], reason=None)
     by_id = {s['id']: s for s in data['slices']}
     expand = by_id.get(step['expand'])
     merged = _merged_at(expand) if expand else None
@@ -142,25 +142,26 @@ def drain(item, data):
     if error:
         result['reason'] = error
         return result
-    quiet = step.get('quiet_days', DEFAULT_QUIET_DAYS)
-    window = now.astimezone(UTC).date() - timedelta(days=quiet - 1)
+    quiet = step.get('quiet_requests', DEFAULT_QUIET_REQUESTS)
     try:
         if value.get('contract') != step['contract'] or not isinstance(value.get('shapes'), list):
             result['reason'] = 'usage answer is for another contract or unreadable'
             return result
         since = _day(value.get('since'))
-        days = [_day(row['day']) for row in value['shapes']
-                if row['shape'] == step['shape'] and int(row['count']) > 0]
-    except (ValueError, KeyError, TypeError, AttributeError):
+        rows = [(row['shape'], _day(row['day']), int(row['count'])) for row in value['shapes']]
+        if any(not isinstance(shape, str) or count < 0 for shape, _, count in rows):
+            raise ValueError
+        days = [day for shape, day, count in rows if shape == step['shape'] and count > 0]
+    except (ValueError, KeyError, TypeError, AttributeError, OverflowError):
         result['reason'] = 'usage answer unreadable'
         return result
     last = max(days, default=None)
     result['shape_last_seen'] = last.isoformat() if last else None
-    if last is not None and last >= window:
-        result['reason'] = f'old shape used within the last {quiet} days'
-        return result
-    if since > window:
-        result['reason'] = f'usage counter covers fewer than {quiet} days'
+    requests = sum(count for shape, day, count in rows
+                   if shape != step['shape'] and day >= since and (last is None or day > last))
+    result['requests_since'] = requests
+    if requests < quiet:
+        result['reason'] = f'{requests} requests since the old shape was last used; {quiet} needed'
         return result
 
     repositories, error = _repositories(context, step['contract'])

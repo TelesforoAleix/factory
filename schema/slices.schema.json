@@ -39,7 +39,7 @@
         "contract_step": {
           "type": "object", "additionalProperties": false, "required": ["contract", "shape", "expand"],
           "properties": {"contract": {"type": "string", "minLength": 1}, "shape": {"type": "string", "minLength": 1},
-            "expand": {"type": "string", "minLength": 1}, "quiet_days": {"type": "integer", "minimum": 1}}
+            "expand": {"type": "string", "minLength": 1}, "quiet_requests": {"type": "integer", "minimum": 1}}
         },
         "slot": {"anyOf": [{"$ref": "#/$defs/timestamp"}, {"type": "null"}]},
         "paused": {"type": "boolean"},

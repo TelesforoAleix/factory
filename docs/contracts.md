@@ -326,18 +326,20 @@ that have not moved to pins.
 The contract step of an expand, migrate, contract change
 ([skills/expand-contract.md](../skills/expand-contract.md)) is a slice with an
 optional `contract_step` object: `contract`, `shape` (the old shape it removes),
-`expand` (the slice that merged the expand change) and `quiet_days` (a whole
-number from 1, default 7). Planners set it with `cplane add` or `cplane edit
---contract-step contract=<name>,shape=<shape>,expand=<slice id>[,quiet_days=<n>]`;
+`expand` (the slice that merged the expand change) and `quiet_requests` (a whole
+number from 1, default 50). Planners set it with `cplane add` or `cplane edit
+--contract-step contract=<name>,shape=<shape>,expand=<slice id>[,quiet_requests=<n>]`;
 `schema/slices.schema.json` refuses other keys. Slices without it are unaffected.
 
 `cplane/contract_drain.py` holds the check. Eligibility blocks such a slice with
 `{"status": "blocked", "reason": "drain", "detail": <reason>}` until all hold:
 
 - the expand slice has a `merged:` log event; its latest one is the expand time;
-- the run API's `GET /v1/contracts/usage` answers 200 for the same `contract`, its
-  `since` covers the window, and no row of that `shape` has a count above 0 on
-  a day within the last `quiet_days` days (UTC dates, every application);
+- the run API's `GET /v1/contracts/usage` answers 200 for the same `contract`, and
+  counts at least `quiet_requests` in other shapes on UTC days after the last
+  day the old shape had a positive count, across every application; if the old
+  shape was never counted, all other-shape requests since `since` count instead.
+  Requests on the old shape’s last day do not count because their order is unknown;
 - no slice other than the step and the expand slice, in a repository that
   `contracts-catalog.json` lists as a user or the provider of the contract, is in
   a state other than `accepted` or `dropped` and was created (first log entry)
@@ -351,8 +353,8 @@ answer (404 means the provider does not serve it yet), an unreadable answer, or
 an unreadable catalog or one without the contract does not pass. The runner reads
 the endpoint at most once per pass (Workshop and `cplane why`: once per snapshot), and only when a contract step reaches the
 check. `cplane contracts drain <slice id>` prints `passed`, `expand_merged_at`,
-`shape_last_seen` (the last day with a count, or null), `open_work` (ids) and
-`reason`; reasons are Factory's own words and never carry a Home Lab value.
+`shape_last_seen` (the last day with a count, or null), `requests_since`
+(the counted requests, or null if unavailable), `open_work` (ids) and `reason`; reasons are Factory's own words and never carry a Home Lab value.
 
 After the pin update job, each pass also turns new `unknown_fields` rows into
 findings. A row whose `(application, operation, field)` is not in

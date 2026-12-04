@@ -170,7 +170,9 @@ class Usage:
             def request(self, path):
                 return dict(contract='run-api', schema='0' * 64, since='2026-10-01', unknown_fields=[],
                             shapes=[dict(application='factory', operation='POST /v1/runs',
-                                         shape='contract-1', day=usage.last, count=2)])
+                                         shape='contract-1', day=usage.last, count=2),
+                                    {'application': 'factory', 'operation': 'POST /v1/runs',
+                                     'shape': 'unversioned', 'day': '2026-11-20', 'count': 50}])
 
         monkeypatch.setattr(run_platform, 'Connection', Connection)
 
@@ -201,7 +203,7 @@ def test_contract_step_is_refused_before_the_drain(setup, files, contract_step):
     r, api, gh = setup
     r.run()  # Drained when the slice starts.
     assert r.jobs['voice/W1']
-    contract_step.last = '2026-11-16'  # The old shape is used again before the merge.
+    contract_step.last = '2026-11-20'  # The old shape is used again before the merge.
     api.finish(current(r), body=pr_reply())
     r.run()
     job = r.jobs['voice/W1']
@@ -209,7 +211,7 @@ def test_contract_step_is_refused_before_the_drain(setup, files, contract_step):
                body=block({'verdict': 'pass', 'title': 'Reviewed', 'body': 'Passed'}))
     gh.checks.return_value = ('green', '')
     r.run()
-    refused(r, gh, 'Contract step for "run-api" has not drained: old shape used within the last 7 days')
+    refused(r, gh, 'Contract step for "run-api" has not drained: 0 requests since the old shape was last used; 50 needed')
 
 
 def test_contract_step_for_another_contract_is_refused(setup, files, contract_step):
