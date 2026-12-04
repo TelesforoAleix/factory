@@ -102,9 +102,7 @@ platform runs are not started twice.
   replacement order.
 - **Installs.** See step 3 above; inspect the run folder's `installs/` before asking again.
 - **Backups.** The platform's `homelab-dump` dumps every database, including
-  `factory`, daily. `sudo factory-restore-check [DUMP]` restores a dump into a
-  disposable, network-isolated PostgreSQL container and compares row counts with
-  the live database; with no argument it picks the newest `factory-YYYY-MM-DD.dump`.
+  `factory`, daily, and the platform's restore rehearsal is the restore proof for it.
 
 ## Runner loop and exports
 
