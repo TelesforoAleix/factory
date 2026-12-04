@@ -207,7 +207,8 @@ not start until resumed. The state command itself starts no executor.
 
 `show` and `show --json` display `runs` from the slice's run records, newest
 first, with role, tool, model, effort and start time. Older records may have an
-empty role. The slice detail API and Workshop use the same records.
+empty role. Plain `show` cuts `review_findings` at 500 characters; `show --json`
+prints them whole. The slice detail API and Workshop use the same records.
 
 ## Eval catalogue and runs
 

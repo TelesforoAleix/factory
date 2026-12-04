@@ -83,7 +83,7 @@ development and tests. Service accounts, mounts and secrets are in
 | `TelesforoAleix/homelab-v2` | `launcher-socket` | Factory uses: `sessions` launches chat turns |
 | `TelesforoAleix/homelab-v2` | `manage-api` | Factory uses: `ui` shows routes and providers |
 | `TelesforoAleix/homelab-v2` | `service-environment` | Factory provides: the deployer installs `compose.yaml` |
-| `TelesforoAleix/homelab-v2` | `claims`, `pr-request`, `brief` | Factory provides: formats its slices follow |
+| `TelesforoAleix/homelab-v2` | `claims`, `pr-request` | Factory provides: formats its slices follow |
 
 Each contract, its version and how to change it safely are in
 [docs/contracts.md](docs/contracts.md).

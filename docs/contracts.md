@@ -94,7 +94,7 @@ repository needs an adapting slice in the same feature.
 
 ### `brief`
 
-- Version 1 · provider `TelesforoAleix/factory` · users `TelesforoAleix/factory`, `TelesforoAleix/homelab-v2`.
+- Version 1 · provider `TelesforoAleix/factory` · users `TelesforoAleix/factory`.
 - The sections a planner writes: Facts, Fixed decisions, Steps, Allowed changes,
   Do not, Validation, Git, Escalation and Handover. Source: `skills/brief.md`; the
   ticket builder copies the `## Fixed decisions` and `## Do not` sections into each

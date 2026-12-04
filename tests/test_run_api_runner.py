@@ -215,6 +215,26 @@ def item(r):
     return state.load(r.path)["slices"][0]
 
 
+def test_show_review_findings_cut_points_to_json(tmp_path, slice_data, make_state, monkeypatch, capsys):
+    findings = {"message": "x" * 900}
+    path = make_state()
+    backend = state.store(path)
+    backend.slice_policy = lambda _slice_id: None
+    backend.slice_review = lambda _slice_id: {"review_findings": findings}
+    monkeypatch.setattr(state, "store", lambda _path: backend)
+    monkeypatch.setattr(state, "postgres", lambda: True)
+    monkeypatch.setenv("CPLANE_RUNS", str(tmp_path / "runs"))
+
+    assert main(["--state", str(path), "show", "voice/W1"]) == 0
+    plain = capsys.readouterr().out
+    assert "… [" in plain
+    assert "; cplane show voice/W1 --json prints them whole]" in plain
+
+    assert main(["--state", str(path), "show", "voice/W1", "--json"]) == 0
+    as_json = json.loads(capsys.readouterr().out)
+    assert as_json["review_findings"] == findings
+
+
 def edit(r, fn):
     data = state.load(r.path)
     fn(data["slices"][0])
