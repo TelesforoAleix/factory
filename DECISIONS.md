@@ -276,3 +276,12 @@ still apply after the verdict. The legacy tickets flow keeps its own review and
 repair. The reason: an advisory review let a `fix` verdict or a failed review
 merge on green CI alone. The repair and retry counters live in the job file, so a
 restart does not send a second repair.
+
+
+## 2026-12-04 — Contract drains count requests
+
+A contract step now waits for 50 requests in other shapes on UTC days after
+the old shape was last used, configurable with `quiet_requests`. If the old
+shape was never seen, requests since the counter began count. Same-day requests
+after old-shape use cannot be ordered and do not count. A quiet number of days
+was not evidence that callers had moved: a week may contain no work.

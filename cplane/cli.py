@@ -336,7 +336,7 @@ def parser():
         sub.add_argument("--allowed-files", nargs="*", default=argparse.SUPPRESS, metavar="GLOB")
         sub.add_argument("--depends-on", nargs="*", action="extend", default=argparse.SUPPRESS, metavar="ID")
         sub.add_argument("--contract-step", type=contract_step, default=argparse.SUPPRESS,
-                         metavar="contract=NAME,shape=SHAPE,expand=ID[,quiet_days=N]")
+                         metavar="contract=NAME,shape=SHAPE,expand=ID[,quiet_requests=N]")
     move = commands.add_parser("state", parents=[common], help="move a slice between planning states")
     move.add_argument("id")
     move.add_argument("target", metavar="state")

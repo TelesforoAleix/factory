@@ -26,7 +26,7 @@ def usage(*shapes, unknown=(), contract='run-api', since='2026-10-22'):
 
 class FakeEndpoint:
     def __init__(self, monkeypatch):
-        self.value, self.error, self.calls = usage(), None, 0
+        self.value, self.error, self.calls = usage(('new', '2026-11-20', 50)), None, 0
         endpoint = self
 
         class Connection:
@@ -72,29 +72,32 @@ def data(world, *extra, jobs=None, cache=None):
         jobs=jobs or {}, now=NOW, state_path=path / 'slices.json', usage_cache=cache))
 
 
-def test_pass(world, endpoint):
-    endpoint.value = usage(('base', '2026-11-10', 4), ('new', '2026-11-20', 9))
+@pytest.mark.parametrize('count, passed', [(49, False), (50, True)])
+def test_requests_after_last_old_shape(world, endpoint, count, passed):
+    endpoint.value = usage(('base', '2026-11-10', 4), ('new', '2026-11-10', 100),
+                           ('new', '2026-11-19', 20), ('new', '2026-11-20', count - 20))
     result = contract_drain.drain(world[2], data(world))
-    assert result == dict(passed=True, expand_merged_at=MERGED_AT, shape_last_seen='2026-11-10',
-                          open_work=[], reason='drained')
-
-
-@pytest.mark.parametrize('day, passed', [('2026-11-15', False), ('2026-11-14', True)])
-def test_count_inside_and_just_outside_window(world, endpoint, day, passed):
-    endpoint.value = usage(('base', day, 1), ('base', '2026-11-20', 0))
-    result = contract_drain.drain(world[2], data(world))
-    assert result['passed'] is passed and result['shape_last_seen'] == day
+    assert result['passed'] is passed
+    assert result['shape_last_seen'] == '2026-11-10' and result['requests_since'] == count
     if not passed:
-        assert result['reason'] == 'old shape used within the last 7 days'
+        assert result['reason'] == '49 requests since the old shape was last used; 50 needed'
 
 
-def test_quiet_days_and_counter_coverage(world, endpoint):
-    world[2]['contract_step']['quiet_days'] = 1
-    endpoint.value = usage(('base', '2026-11-20', 2), since='2026-11-21')
+def test_same_day_requests_do_not_count(world, endpoint):
+    endpoint.value = usage(('base', '2026-11-21', 1), ('new', '2026-11-21', 100))
+    result = contract_drain.drain(world[2], data(world))
+    assert not result['passed'] and result['requests_since'] == 0
+
+
+def test_unseen_old_shape_counts_since_start(world, endpoint):
+    endpoint.value = usage(('new', '2026-11-20', 50), since='2026-11-20')
     assert contract_drain.drain(world[2], data(world))['passed']
-    world[2]['contract_step']['quiet_days'] = 3
-    endpoint.value = usage(since='2026-11-20')
-    assert contract_drain.drain(world[2], data(world))['reason'] == 'usage counter covers fewer than 3 days'
+
+
+def test_custom_quiet_requests(world, endpoint):
+    world[2]['contract_step']['quiet_requests'] = 5
+    endpoint.value = usage(('base', '2026-11-19', 1), ('new', '2026-11-20', 5))
+    assert contract_drain.drain(world[2], data(world))['passed']
 
 
 def test_expand_not_merged(world, endpoint):
@@ -163,11 +166,11 @@ def test_eligibility_blocks_then_unblocks_with_one_read_per_pass(world, endpoint
     endpoint.value = usage(('base', '2026-11-20', 1))
     cache = {}
     snapshot = data(world, cache=cache)
-    blocked = dict(status='blocked', reason='drain', detail='old shape used within the last 7 days')
+    blocked = dict(status='blocked', reason='drain', detail='0 requests since the old shape was last used; 50 needed')
     assert eligibility(world[2], snapshot) == blocked
     assert eligibility(world[2], snapshot) == blocked
     assert endpoint.calls == 1
-    endpoint.value = usage(('base', '2026-11-01', 1))
+    endpoint.value = usage(('base', '2026-11-01', 1), ('new', '2026-11-20', 50))
     assert eligibility(world[2], data(world, cache={})) == dict(status='ready')
     assert endpoint.calls == 2
     plain = make(slice_data, 'factory/plain', state='ready')
@@ -186,19 +189,20 @@ def test_cli_add_edit_and_drain(world, endpoint, capsys, monkeypatch):
                  '--contract-step', 'contract=run-api,shape=base,expand=factory/expand']) == 0
     assert state.load(path)['slices'][1]['contract_step'] == STEP
     assert main([*args, 'edit', 'factory/step', '--contract-step',
-                 'contract=run-api,shape=base,expand=factory/expand,quiet_days=3']) == 0
-    assert state.load(path)['slices'][1]['contract_step'] == dict(STEP, quiet_days=3)
+                 'contract=run-api,shape=base,expand=factory/expand,quiet_requests=3']) == 0
+    assert state.load(path)['slices'][1]['contract_step'] == dict(STEP, quiet_requests=3)
     capsys.readouterr()
-    endpoint.value = usage(('base', '2026-11-17', 2))
+    endpoint.value = usage(('base', '2026-11-17', 2), ('new', '2026-11-20', 3))
     assert main([*args, 'contracts', 'drain', 'factory/step']) == 0
     assert json.loads(capsys.readouterr().out) == dict(
-        passed=True, expand_merged_at=MERGED_AT, shape_last_seen='2026-11-17', open_work=[], reason='drained')
+        passed=True, expand_merged_at=MERGED_AT, shape_last_seen='2026-11-17', requests_since=3, open_work=[], reason='drained')
     endpoint.error = 'Platform run HTTP 404'
     assert main([*args, 'contracts', 'drain', 'factory/step']) == 0
     assert json.loads(capsys.readouterr().out)['passed'] is False
     assert main([*args, 'contracts', 'drain', 'factory/expand']) == 1
     before = path.read_bytes()
-    for bad in ('contract=run-api,shape=base', 'contract=run-api,shape=base,expand=x,quiet_days=0',
+    for bad in ('contract=run-api,shape=base', 'contract=run-api,shape=base,expand=x,quiet_requests=0',
+                'contract=run-api,shape=base,expand=x,quiet_days=2',
                 'contract=run-api,shape=base,expand=x,colour=red'):
         with pytest.raises(SystemExit):
             main([*args, 'edit', 'factory/step', '--contract-step', bad])
@@ -207,10 +211,10 @@ def test_cli_add_edit_and_drain(world, endpoint, capsys, monkeypatch):
 
 def test_schema_refuses_other_step_keys(world):
     step = world[2]
-    for value in (dict(STEP, extra='x'), dict(STEP, quiet_days=0), {'contract': 'run-api'}):
+    for value in (dict(STEP, extra='x'), dict(STEP, quiet_days=2), dict(STEP, quiet_requests=0), {'contract': 'run-api'}):
         with pytest.raises(Exception):
             state.validate(dict(version=1, slices=[dict(step, contract_step=value)]))
-    state.validate(dict(version=1, slices=[dict(step, contract_step=dict(STEP, quiet_days=2))]))
+    state.validate(dict(version=1, slices=[dict(step, contract_step=dict(STEP, quiet_requests=2))]))
 
 
 class FakeRunner:
