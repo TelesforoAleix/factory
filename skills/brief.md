@@ -68,7 +68,9 @@ Read (task context):
 - **Siblings.** When a slice fixes a gap, search for the same gap elsewhere (another folder,
   service or repository) and cover each one, or name it as out of scope.
 - **Allowed changes** lists exact paths, no patterns. It covers everything the validation needs
-  and the documents the repository's `AGENTS.md` says to keep current. Before you set it, search
+  and the documents the repository's `AGENTS.md` says to keep current.
+  Write exact paths separated by commas, in one paragraph; the runner sends this list to the platform.
+  Before you set it, search
   for what pins or cites each file you change: line citations in a claims file, a test that pins
   a file's digest, the documents `AGENTS.md` maps to that area; each goes on the list. End the
   section with: "A run is refused at delivery when a changed file is not on this list, and the
