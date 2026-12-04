@@ -906,11 +906,6 @@
                     ],
                     "title": "Branch"
                   },
-                  "contract": {
-                    "const": 1,
-                    "title": "Contract",
-                    "type": "integer"
-                  },
                   "eval": {
                     "anyOf": [
                       {
@@ -1394,11 +1389,6 @@
               "schema": {
                 "additionalProperties": false,
                 "properties": {
-                  "contract": {
-                    "const": 1,
-                    "title": "Contract",
-                    "type": "integer"
-                  },
                   "message_id": {
                     "pattern": "^[A-Za-z0-9._:-]{1,64}$",
                     "title": "Message Id",
