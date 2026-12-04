@@ -2,9 +2,9 @@
 import hashlib
 import json
 import os
-from pathlib import Path
 import re
 import subprocess
+from pathlib import Path
 
 from . import skills
 from .state import StateError

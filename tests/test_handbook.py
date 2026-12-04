@@ -61,6 +61,7 @@ def test_harness_files(tmp_path):
 
 def test_job_records_pack_and_preserves_old_request(tmp_path):
     from unittest.mock import Mock
+
     from cplane.runner import Runner
 
     runner = object.__new__(Runner)

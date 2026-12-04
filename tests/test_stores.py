@@ -375,7 +375,8 @@ def test_runner_uses_stored_brief_and_same_run_on_answer(pg_store, tmp_path):
     runner.run()
     assert len(api.requests) == 1
     request = next(iter(api.requests.values()))
-    assert request['work']['goal'].startswith(brief)
+    assert request['work']['goal'].startswith('Handbook ')
+    assert request['work']['goal'].index(brief) > request['work']['goal'].index('The brief is a contract.')
     key = next(iter(api.records))
     assert store.load()['slices'][0]['state'] == 'issued'
     runner.run()
