@@ -44,28 +44,28 @@ def instructions(name):
     return content(name).split('\n', 1)[1]
 
 
-def install(folder, names):
+def install(folder, names, pack_text=""):
     """Only called on a new service-owned workspace, before ownership transfer."""
     available = {skill['name']: skill for skill in catalog()}
     if not isinstance(names, list) or any(name not in available for name in names):
         raise StateError('Unknown skill')
     lines = ['# Enabled skills', '', 'Read the relevant skill before using it.', '']
     for name in names:
-        target = folder / '.claude' / 'skills' / name / 'SKILL.md'
-        target.parent.mkdir(parents=True, exist_ok=True)
-        # The session service uses umask 0077; the CLI runs as UID 21000.
-        # Only these installed instructions need read/traverse access. Keep them
-        # owned by their creator, with the private workspace root controlling host access.
-        for directory in (folder / '.claude', folder / '.claude/skills', target.parent):
-            directory.chmod(0o755)
-        # Claude expects YAML frontmatter delimiters on separate lines.
         metadata = available[name]
-        target.write_text('---\nname: ' + name + '\ndescription: ' +
-                          json.dumps(metadata['description']) + '\n---\n' + instructions(name))
-        target.chmod(0o644)
-        lines.append(f"- {name}: {available[name]['description']} (.claude/skills/{name}/SKILL.md)")
-    (folder / 'AGENTS.md').write_text('\n'.join(lines) + '\n')
-    (folder / 'AGENTS.md').chmod(0o644)
+        for harness in ('.claude', '.agents'):
+            target = folder / harness / 'skills' / name / 'SKILL.md'
+            target.parent.mkdir(parents=True, exist_ok=True)
+            for directory in (folder / harness, folder / harness / 'skills', target.parent):
+                directory.chmod(0o755)
+            target.write_text('---\nname: ' + name + '\ndescription: ' +
+                              json.dumps(metadata['description']) + '\n---\n' + instructions(name))
+            target.chmod(0o644)
+        lines.append(f"- {name}: {metadata['description']} (.claude/skills/{name}/SKILL.md)")
+    instruction = pack_text + '\n'.join(lines) + '\n'
+    for filename in ('AGENTS.md', 'CLAUDE.md'):
+        (folder / filename).write_text(instruction)
+        (folder / filename).chmod(0o644)
+
 
 
 def ensure_readable(folder, names):
@@ -106,12 +106,26 @@ def ensure_readable(folder, names):
             return fd
 
         trusted('AGENTS.md', root)
+        # Old sessions have only AGENTS.md and Claude skills.
+        try:
+            os.stat('CLAUDE.md', dir_fd=root, follow_symlinks=False)
+        except FileNotFoundError:
+            new_layout = False
+        else:
+            trusted('CLAUDE.md', root)
+            new_layout = True
         if names:
             claude = trusted('.claude', root, directory=True)
             directory = trusted('skills', claude, directory=True)
         for name in names:
             skill = trusted(name, directory, directory=True)
             trusted('SKILL.md', skill)
+        if names and new_layout:
+            agents = trusted('.agents', root, directory=True)
+            directory = trusted('skills', agents, directory=True)
+            for name in names:
+                skill = trusted(name, directory, directory=True)
+                trusted('SKILL.md', skill)
         for fd, mode, required in modes:
             if mode & required != required:
                 os.fchmod(fd, mode | required)

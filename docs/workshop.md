@@ -1,5 +1,7 @@
 # Workshop pages
 
+
+New chat workspaces receive their role Handbook pack in `AGENTS.md` and `CLAUDE.md`, read by Codex and Claude respectively. Role skills enabled for the project are installed for both harnesses. Chat packs include the direction summary when present; resumed workspaces retain their existing instructions.
 This document covers how Workshop's owner pages load and refresh, how a failed chat
 recovers, how chat events are routed, how Library comments resolve, and how to
 measure page timings. Read it before you change a Workshop page, its API

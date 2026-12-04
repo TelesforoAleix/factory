@@ -17,7 +17,7 @@ import tarfile
 import time
 
 from .fence import Fence, trusted_directory, host_environment, WORK_ROOT, own
-from . import prompts, run_records, skills
+from . import handbook, prompts, run_records, skills
 from .workshop import WorkshopServer, KINDS as WORKSHOP_KINDS
 from factory_ui.documents import Documents
 from .planning import Planning, sessions_clean_root
@@ -178,7 +178,15 @@ def workspace(session):
         info = folder.lstat()
         if not session_directory(info):
             raise StateError('Workspace unavailable')
-        skills.ensure_readable(folder, session.get('skill_names'))
+        names = session.get('skill_names')
+        # New workspaces contain the card subset; legacy workspaces retain their snapshot.
+        if names is not None and (folder / 'CLAUDE.md').exists():
+            role = {'orchestrator': 'director', 'project': 'project-orchestrator',
+                    'feature': 'project-orchestrator', 'secretary': 'secretary'}.get(session.get('kind'))
+            if role:
+                _, selected = handbook.pack(role)
+                names = [skill['name'] for skill in selected if skill['name'] in names]
+        skills.ensure_readable(folder, names)
     else:
         # mkdir is exclusive: an interrupted or planted workspace is never reused.
         fence.require_ownership_support()
@@ -206,7 +214,15 @@ def workspace(session):
                 if len(repositories) == 1:
                     session['_starting_commit'] = commit
                 (repos / name).chmod(0o755)
-        skills.install(folder, session.get('skill_names') if session.get('skill_names') is not None else sorted(skills.DEFAULTS))
+        role = {'orchestrator': 'director', 'project': 'project-orchestrator',
+                'feature': 'project-orchestrator', 'secretary': 'secretary'}.get(session.get('kind'))
+        names = session.get('skill_names') if session.get('skill_names') is not None else sorted(skills.DEFAULTS)
+        if role:
+            text, selected = handbook.pack(role, chat=True)
+            names = [skill['name'] for skill in selected if skill['name'] in names]
+        else:
+            text = ''
+        skills.install(folder, names, text)
         # Transfer planning only while the session is still private to Factory.
         if session.get('area') == 'homelab':
             own(folder / 'planning', 'work', recursive=True)

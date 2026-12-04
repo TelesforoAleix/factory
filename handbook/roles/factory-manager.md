@@ -1,3 +1,4 @@
+--- {"role": "factory-manager", "orchestration": true, "skills": []}
 # Role card: Factory Manager
 
 Not active yet: this card defines the role before it starts.

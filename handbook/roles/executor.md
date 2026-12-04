@@ -1,3 +1,4 @@
+--- {"role": "executor", "orchestration": false, "skills": ["implement"]}
 # Role card: Executor
 
 **Purpose.** You implement one slice in one repository against its brief, check it, and return an

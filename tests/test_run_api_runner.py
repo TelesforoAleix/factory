@@ -256,12 +256,13 @@ def test_slice_request_and_poll_after_restart(setup):
         "level": "standard",
         "after": [],
     }
-    assert request["work"]["goal"].startswith("# Task\n")
+    assert request["work"]["goal"].startswith("Handbook ")
+    assert request["work"]["goal"].index("# Task\n") > request["work"]["goal"].index("The brief is a contract.")
     assert "Runner assignment: use branch slice/voice-W1" in request["work"]["goal"]
     assert COMMIT_INSTRUCTION in request["work"]["goal"]
     assert "If blocked before committing, commit nothing and explain why in the PR body; Factory raises that as a question." in request["work"]["goal"]
     assert not any(
-        word in request["work"]["goal"].lower()
+        word in request["work"]["goal"].split("# Task\n", 1)[1].lower()
         for word in ("the fence", "bundle")
     )
     assert not {"tool", "model", "effort", "limits"} & request.keys()

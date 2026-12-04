@@ -142,6 +142,10 @@ def parser():
     common.add_argument("--commit", action="store_true", default=argparse.SUPPRESS, help="commit and sync state repository")
     root = Parser(description="A scheduler's state file and its commands", parents=[common])
     commands = root.add_subparsers(dest="command", required=True, parser_class=Parser)
+    rehearsal = commands.add_parser('pack', help='rehearse a role pack or stored job')
+    rehearsal.add_argument('role', nargs='?')
+    rehearsal.add_argument('--chat', action='store_true')
+    rehearsal.add_argument('--job')
     contracts = commands.add_parser('contracts', parents=[common], help='inspect pinned contracts')
     contract_commands = contracts.add_subparsers(dest='contracts_command', required=True, parser_class=Parser)
     contract_commands.add_parser(
@@ -574,6 +578,28 @@ def eval_command(args):
 def main(argv=None):
     args = parser().parse_args(argv)
     try:
+        if args.command == 'pack':
+            from .handbook import pack
+            if bool(args.role) == bool(args.job) or (args.job and args.chat):
+                raise state.StateError('Specify a role or --job, and use --chat only with a role')
+            if args.job:
+                from .runner import Runner
+                job = json.loads(Path(args.job).read_text())
+                active = job.get('active', 'slice')
+                role = 'review' if active.startswith('review') else active
+                if role not in ('slice', 'cut', 'review'):
+                    raise state.StateError('Job does not identify a slice, cut or review')
+                goal = Runner.review_goal(job) if role == 'review' else Runner.work_goal(job, role)
+                print(goal)
+                print(f'Approximate tokens: {len(goal) // 4}')
+            else:
+                text, selected = pack(args.role, chat=args.chat)
+                rendered = text + 'Skills:\n' + ''.join(
+                    f"- {skill['name']}: {skill['description']} (sha256 {skill['sha256']})\n"
+                    for skill in selected)
+                print(rendered, end='')
+                print(f'Approximate tokens: {len(rendered) // 4}')
+            return 0
         if args.command == 'contracts' and args.contracts_command == 'drain':
             from .contract_drain import drain
             path = Path(getattr(args, 'state', None) or os.environ.get('CPLANE_STATE') or 'slices.json').expanduser()

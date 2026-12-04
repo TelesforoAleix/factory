@@ -1,5 +1,7 @@
 # Commands
 
+
+`cplane pack <role> [--chat]` prints the Handbook pack, skill metadata and an approximate token count. `cplane pack --job <job file>` rehearses the stored job’s goal without starting work.
 This document covers the rules behind the `cplane` commands that planners, owners
 and operators use: what each command may change, the slice transitions, attention
 kinds, pending groups and time expressions. Read it before you change a command or

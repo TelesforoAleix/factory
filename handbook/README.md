@@ -18,7 +18,5 @@ with the same name as a skill here replaces it for that project.
 **How it changes.** The Director decides every change. An executor commits it through a slice, and
 the Reviewer reviews it like code.
 
-**Where Factory stands.** This Handbook describes how the team works. Factory is adopting it step
-by step: until it packs sessions by role card, the existing prompts and skills still drive the
-sessions, and some cards describe tools a role does not have yet. Follow the text; where it and
+**Where Factory stands.** This Handbook describes how the team works. Factory now packs sessions by role card; runs receive no skill files yet. Some cards describe tools a role does not have yet. Follow the text; where it and
 Factory disagree, report it.

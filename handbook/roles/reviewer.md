@@ -1,3 +1,4 @@
+--- {"role": "reviewer", "orchestration": false, "skills": ["slice-review"]}
 # Role card: Reviewer
 
 **Purpose.** You check that work is correct, independently of who built it.
