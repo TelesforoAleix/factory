@@ -10,7 +10,7 @@ import re
 from .state import StateError
 
 ROOT = Path(__file__).resolve().parent.parent / 'skills'
-DEFAULTS = frozenset(('cut', 'slice-review', 'grilling', 'design', 'brief', 'sign-off', 'keep-moving', 'testing-review', 'talk-with-owner', 'diagnose', 'intake', 'choose-next', 'check-direction', 'keep-handbook'))
+DEFAULTS = frozenset(('cut', 'slice-review', 'grilling', 'design', 'brief', 'sign-off', 'keep-moving', 'testing-review', 'talk-with-owner', 'diagnose', 'intake', 'choose-next', 'check-direction', 'keep-handbook', 'research', 'user-story'))
 
 
 def catalog():
