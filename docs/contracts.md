@@ -10,7 +10,8 @@ lives in the linked document; this file is the index and the version record.
 A format without a version field in its own data has version 1 here; raise it on
 any change of shape or meaning. A PR that changes a contract below declares it in
 the PR request's `contract_changes` (see [`pr-request`](#pr-request)); after the
-merge the runner raises a `contract-change` attention item, and each user
+merge the runner raises a `contract-change` attention item for user repositories
+other than the merged repository, which is already adapted, and each listed user
 repository needs an adapting slice in the same feature.
 
 ## Contracts Factory uses
@@ -319,7 +320,7 @@ the PR and failed checks. The slice log deduplicates notices per PR head, even
 across restarts; later heads can raise new attention without replacing planner
 work. Slice and attention writes use the locked, validated store mutation path.
 The claims-based `Runner.after_merge` contract notice remains for contracts
-that have not moved to pins.
+that have not moved to pins; the merged repository itself is never listed.
 
 ## Contract steps and the drain check
 

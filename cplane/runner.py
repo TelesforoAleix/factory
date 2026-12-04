@@ -1998,15 +1998,20 @@ class Runner:
         pending = []
         changes = job["request"].get("contract_changes")  # old job files: absent is null
         if changes:
-            lines = [
-                f"- {c['name']} {c['version']}: used by {', '.join(c['users'])}"
-                for c in changes
-            ]
-            pending.append((
-                "contract-change",
-                "The merge changed shared contracts:\n" + "\n".join(lines)
-                + "\nEach user repository needs an adapting slice in the same Feature.",
-            ))
+            own_repo = (item.get("repo") or "").casefold()
+            lines = []
+            for change in changes:
+                users = [user for user in change["users"] if user.casefold() != own_repo]
+                if users:
+                    lines.append(
+                        f"- {change['name']} {change['version']}: used by {', '.join(users)}"
+                    )
+            if lines:
+                pending.append((
+                    "contract-change",
+                    "The merge changed shared contracts:\n" + "\n".join(lines)
+                    + "\nEach user repository needs an adapting slice in the same Feature.",
+                ))
         graph = self.graph_check(item, job)
         if graph:
             pending.append(("docs-graph", graph))
