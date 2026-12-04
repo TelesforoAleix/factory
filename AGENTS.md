@@ -48,6 +48,7 @@ Run `uv run pytest` before submitting. Work through a PR with a green `test` che
 When you do X, read Y first, and keep Y current in the same PR.
 
 - Learn what Factory is for and how work moves → [README.md](README.md)
+- Change how the agents work (operating system, role cards, glossary) → [handbook/README.md](handbook/README.md)
 - Change anything that crosses a part or repository boundary → [ARCHITECTURE.md](ARCHITECTURE.md)
 - Change an API call, format, shared table, setting or called command → [docs/contracts.md](docs/contracts.md)
 - Make or reverse a design decision → [DECISIONS.md](DECISIONS.md) (append only)
