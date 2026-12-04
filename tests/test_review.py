@@ -49,10 +49,10 @@ def test_non_json_fenced_review_is_rejected():
         review.parse('```json\nnot JSON\n```')
 
 
-def test_review_skill_names_document_and_contract_rules():
+def test_review_skill_names_document_rules_and_reports():
     from cplane.skills import instructions
 
     text = instructions("slice-review")
-    assert "docs/contracts.md" in text and "docs/claims.json" in text and "AGENTS.md document map" in text
-    assert "contract_changes" in text and "`fix` finding" in text
+    assert "docs/contracts.md" in text and "docs/claims.json" in text and "document map" in text
+    assert "Reports" in text and "pinned base" in text
     assert "contract_changes" in instructions("brief")
