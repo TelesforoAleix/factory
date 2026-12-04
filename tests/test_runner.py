@@ -9,10 +9,36 @@ import pytest
 from cplane import state
 from cplane.cli import main
 from cplane.executors import Processes, command
-from cplane.runner import GitHub, Runner
+from cplane.runner import GitHub, Runner, brief_allowed_files
 from cplane.text_bounds import TAIL_LIMIT
 
 NOW = datetime(2026, 10, 16, 10, tzinfo=timezone.utc)
+
+
+@pytest.mark.parametrize('paragraph', [
+    'cplane/runner.py, tests/test_runner.py, docs/claims.json.',
+    '`cplane/runner.py`, `tests/test_runner.py`, `docs/claims.json`.',
+])
+def test_brief_allowed_files(paragraph):
+    brief = '# Task\n\n## Allowed changes\n\n' + paragraph + '\n\nRefusal notice.\n'
+    assert brief_allowed_files(brief) == [
+        'cplane/runner.py', 'tests/test_runner.py', 'docs/claims.json',
+    ]
+
+
+@pytest.mark.parametrize('brief', ['# Task\nNo list.', '# Task\n\n## Do not\nChange files.'])
+def test_brief_allowed_files_missing(brief):
+    assert brief_allowed_files(brief) is None
+
+
+def test_brief_allowed_files_drops_empty_entries():
+    assert brief_allowed_files('## Allowed changes\n\nsrc, , `tests`, .\n') == ['src', 'tests']
+
+
+@pytest.mark.parametrize('path', ['src/*', 'src/**', 'src/?', 'src/[ab]'])
+def test_brief_allowed_files_rejects_globs(path):
+    with pytest.raises(state.StateError, match='allowed changes must be exact paths: '):
+        brief_allowed_files('## Allowed changes\n\n' + path + '.')
 
 
 def test_runner_cli_uses_default_commit(make_state, monkeypatch):

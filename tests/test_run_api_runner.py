@@ -266,6 +266,7 @@ def test_slice_request_and_poll_after_restart(setup):
         for word in ("the fence", "bundle")
     )
     assert not {"tool", "model", "effort", "limits"} & request.keys()
+    assert request["work"]["allowed_files"] is None
     restarted = Runner(
         r.path,
         run_client=api,
@@ -277,6 +278,153 @@ def test_slice_request_and_poll_after_restart(setup):
     restarted.run()
     assert len(api.calls) == 1
     gh.default_tip.assert_called_once()
+
+
+@pytest.mark.parametrize("stored", [False, True])
+def test_slice_request_uses_brief_allowed_files(setup, monkeypatch, stored):
+    r, api, _ = setup
+    brief = "# Task\n\n## Allowed changes\n\n`cplane/runner.py`, tests/test_runner.py.\n"
+    if stored:
+        edit(r, lambda s: s.update(brief_id=s["id"], brief=None))
+        monkeypatch.setattr("conftest.SyntheticStore.stored_brief", lambda self, key: brief, raising=False)
+    else:
+        (r.path.parent / "briefs/W1.md").write_text(
+            "---\n## Allowed changes\nwrong.py.\n---\n" + brief
+        )
+    r.run()
+    assert api.requests[current(r)]["work"]["allowed_files"] == [
+        "cplane/runner.py", "tests/test_runner.py",
+    ]
+
+
+def test_explicit_allowed_files_override_brief(setup):
+    r, api, _ = setup
+    (r.path.parent / "briefs/W1.md").write_text("## Allowed changes\n\nignored/*.py.\n")
+    assert main(["--state", str(r.path), "--actor", "planner", "edit", "voice/W1",
+                 "--allowed-files", "explicit.py", "--no-feature", "Synthetic test"]) == 0
+    r.run()
+    assert api.requests[current(r)]["work"]["allowed_files"] == ["explicit.py"]
+
+
+@pytest.mark.parametrize("path", ["src/*", "src/**", "src/?", "src/[ab]"])
+def test_brief_glob_escalates_without_start(setup, path):
+    r, api, gh = setup
+    (r.path.parent / "briefs/W1.md").write_text("## Allowed changes\n\n" + path + ".\n")
+    r.run()
+    assert not api.calls
+    gh.default_tip.assert_not_called()
+    assert item(r)["attention"]["kind"] == "escalation"
+    assert item(r)["attention"]["body"] == "allowed changes must be exact paths: " + path
+
+
+@pytest.mark.parametrize("kind", ["question", "escalation"])
+@pytest.mark.parametrize("changed", [False, True])
+@pytest.mark.parametrize("stored", [False, True])
+def test_answer_restarts_only_when_allowed_files_change(setup, monkeypatch, kind, changed, stored):
+    r, api, gh = setup
+    brief = "# Task\n\n## Allowed changes\n\nsrc.\n"
+    brief_path = r.path.parent / "briefs/W1.md"
+    if stored:
+        edit(r, lambda s: s.update(brief_id=s["id"], brief=None))
+        monkeypatch.setattr("conftest.SyntheticStore.stored_brief", lambda self, key: brief, raising=False)
+    else:
+        brief_path.write_text(brief)
+    r.run()
+    original = current(r)
+    api.finish(original, status="question" if kind == "question" else "escalated",
+               kind=kind, body="May I edit tests?")
+    r.run()
+    if changed:
+        brief = brief.replace("src.", "src, tests.")
+        brief_path.write_text(brief)
+    edit(r, lambda s: s["attention"].update(answer="Edit tests too."))
+    r.run()
+    if changed:
+        assert current(r) != original
+        assert len(api.requests) == 2 and not api.messages
+        assert api.cancels == [original]
+        request = api.requests[current(r)]
+        assert request["work"]["allowed_files"] == ["src", "tests"]
+        assert request["work"]["goal"].endswith("## Answer to your question\n\nEdit tests too.")
+        assert r.jobs["voice/W1"]["attempt"] == 2
+        assert r.jobs["voice/W1"]["branch"] == "slice/voice-W1"
+        assert any(e["event"] == "restart: allowed files changed" for e in item(r)["log"])
+        assert gh.default_tip.call_count == 2
+    else:
+        assert current(r) == original
+        assert len(api.requests) == 1 and len(api.messages) == 1
+        assert next(iter(api.messages.values()))["text"] == "Edit tests too."
+        assert not api.cancels
+    assert item(r)["attention"] is None
+
+
+def test_changed_brief_respects_explicit_allowed_files_on_answer(setup):
+    r, api, _ = setup
+    edit(r, lambda s: s.update(allowed_files=["src/**"]))
+    r.run()
+    original = current(r)
+    api.finish(original, kind="question", body="Choose")
+    r.run()
+    (r.path.parent / "briefs/W1.md").write_text("## Allowed changes\n\nsrc, tests.\n")
+    edit(r, lambda s: s["attention"].update(answer="Continue"))
+    r.run()
+    assert current(r) == original
+    assert len(api.requests) == 1 and len(api.messages) == 1
+
+
+def test_changed_allowed_files_wait_for_cancellation_and_retry_saved_post(setup):
+    r, api, _ = setup
+    r.run()
+    original = current(r)
+    api.finish(original, kind="question", body="May I edit tests?")
+    r.run()
+    (r.path.parent / "briefs/W1.md").write_text("## Allowed changes\n\nsrc, tests.\n")
+    edit(r, lambda s: s["attention"].update(answer="Edit tests too."))
+    api.records[original]["status"] = "running"
+    r.run()
+    assert len(api.requests) == 1 and not api.messages
+    assert item(r)["attention"]["answer"] == "Edit tests too."
+    api.records[original]["status"] = "question"
+    api.lost_post = True
+    r.run()
+    replacement = next(reversed(api.requests))
+    assert replacement != original
+    r.run()
+    assert current(r) == replacement
+    assert len(api.requests) == 2 and not api.messages
+    assert api.calls[-1] == api.calls[-2]
+    assert api.requests[replacement]["work"]["allowed_files"] == ["src", "tests"]
+    assert sum(e["event"] == "restart: allowed files changed" for e in item(r)["log"]) == 1
+
+
+@pytest.mark.parametrize("stored", [False, True])
+def test_unreadable_brief_at_answer_asks_without_resuming(setup, monkeypatch, stored):
+    r, api, _ = setup
+    if stored:
+        edit(r, lambda s: s.update(brief_id=s["id"], brief=None))
+        monkeypatch.setattr("conftest.SyntheticStore.stored_brief", Mock(return_value="# Task"), raising=False)
+    r.run()
+    original = current(r)
+    api.finish(original, kind="question", body="Choose")
+    r.run()
+    edit(r, lambda s: s["attention"].update(answer="Continue"))
+    if stored:
+        monkeypatch.setattr("conftest.SyntheticStore.stored_brief", Mock(side_effect=state.StateError("missing")))
+    else:
+        (r.path.parent / "briefs/W1.md").unlink()
+    r.run()
+    assert len(api.requests) == 1 and not api.messages and not api.cancels
+    assert item(r)["attention"]["kind"] == "question"
+    assert "Cannot reread brief" in item(r)["attention"]["body"]
+
+
+def test_ticket_cut_ignores_brief_allowed_changes(setup):
+    r, api, _ = setup
+    edit(r, lambda s: s.update(flow="tickets"))
+    (r.path.parent / "briefs/W1.md").write_text("## Allowed changes\n\nignored/*.py.\n")
+    r.run()
+    assert api.requests[current(r)]["role"] == "cut"
+    assert api.requests[current(r)]["work"]["allowed_files"] is None
 
 
 def test_empty_slice_delivery_raises_question_without_github_read(setup):
@@ -991,11 +1139,14 @@ def test_review_question_routes_answer_to_review_run(setup):
     api.finish(review, "question", "question", "Review needs a decision")
     r.run()
     assert item(r)["attention"]["body"] == "Review needs a decision"
+    (r.path.parent / "briefs/W1.md").write_text("## Allowed changes\n\nsrc, tests.\n")
     edit(r, lambda s: s["attention"].update(answer="Use the documented rule"))
     r.run()
     assert next(iter(api.messages))[0] == review
     assert api.cancels == []
     assert current(r) == original
+    assert len(api.requests) == 2
+    assert api.requests[review]["work"]["allowed_files"] is None
     api.finish(
         review, body=block({"verdict": "pass", "title": "Reviewed", "body": "Passed"})
     )

@@ -73,6 +73,29 @@ def platform_paths(paths):
     return translated
 
 
+def brief_allowed_files(brief):
+    """Read exact paths from the first paragraph under Allowed changes."""
+    lines = brief.splitlines()
+    heading = next((i for i, line in enumerate(lines) if line.strip() == "## Allowed changes"), None)
+    if heading is None:
+        return None
+    paragraph = []
+    for line in lines[heading + 1:]:
+        if line.startswith("#") or (paragraph and not line.strip()):
+            break
+        if line.strip():
+            paragraph.append(line.strip())
+    paths = []
+    for entry in " ".join(paragraph).split(","):
+        path = entry.strip(" \t`").removesuffix(".").strip(" \t`")
+        if not path:
+            continue
+        if any(char in path for char in "*?["):
+            raise state.StateError("allowed changes must be exact paths: " + path)
+        paths.append(path)
+    return paths
+
+
 def stuck_since(item, instant, *, resume_at=None, eligibility_result=None, usage_wait=False):
     """Return the start and reason of a current stalled interval, if any."""
     if usage_wait:
@@ -1119,6 +1142,22 @@ class Runner:
             elif not item["session"] or not item["session"]["id"] or not job:
                 self.defer(item, "deferred: session unavailable")
             else:
+                if (attention["kind"] in ("question", "escalation")
+                        and item.get("flow", "cli") == "cli"
+                        and job.get("attention_run", job["active"]) == "slice"):
+                    try:
+                        prompt = self.read_brief(item)
+                    except (OSError, UnicodeError, state.StateError):
+                        self.attention(item, "question", "Cannot reread brief to answer; restore the brief source")
+                        return
+                    try:
+                        allowed = self.slice_allowed_files(item, prompt)
+                    except state.StateError as error:
+                        self.attention(item, "escalation", str(error))
+                        return
+                    if allowed != job["requests"]["slice"]["request"]["work"]["allowed_files"]:
+                        self.launch(item, prompt, restart=True, answer=attention["answer"])
+                        return
                 purpose = job.get("pr_review")
                 if (attention["kind"] in ("question", "escalation") and purpose
                         and job.get("attention_run") != purpose):
@@ -1236,41 +1275,44 @@ class Runner:
         if reason:
             self.defer(item, reason)
             return
+        try:
+            self.launch(item, self.read_brief(item))
+        except run_platform.Unavailable:
+            self.defer(item, "deferred: platform run API unavailable")
+        except state.StateError as error:
+            self.attention(item, "escalation", str(error))
+        except Exception:
+            self.slice_failure(item, "start")
+
+    def read_brief(self, item):
         if item.get("brief_id"):
-            try:
-                prompt = state.store(self.path).stored_brief(item["brief_id"])
-                self.launch(item, prompt)
-            except run_platform.Unavailable:
-                self.defer(item, "deferred: platform run API unavailable")
-            except Exception:
-                self.slice_failure(item, "start")
-            return
+            return state.store(self.path).stored_brief(item["brief_id"])
         if item["brief"] is None:
-            self.attention(item, "escalation", "missing brief")
-            return
+            raise state.StateError("missing brief")
         brief = Path(item["brief"])
         if not brief.is_absolute():
             brief = self.path.parent / brief
-        try:
-            with brief.open(encoding="utf-8", newline="") as stream:
-                prompt = stream.read()
-            lines = prompt.splitlines(keepends=True)
-            if lines and lines[0].rstrip("\r\n") == "---":
-                closing = next(
-                    (
-                        i
-                        for i in range(1, len(lines))
-                        if lines[i].rstrip("\r\n") == "---"
-                    ),
-                    None,
-                )
-                if closing is not None:
-                    prompt = "".join(lines[closing + 1 :])
-            self.launch(item, prompt)
-        except run_platform.Unavailable:
-            self.defer(item, "deferred: platform run API unavailable")
-        except Exception:
-            self.slice_failure(item, "start")
+        with brief.open(encoding="utf-8", newline="") as stream:
+            prompt = stream.read()
+        lines = prompt.splitlines(keepends=True)
+        if lines and lines[0].rstrip("\r\n") == "---":
+            closing = next(
+                (
+                    i
+                    for i in range(1, len(lines))
+                    if lines[i].rstrip("\r\n") == "---"
+                ),
+                None,
+            )
+            if closing is not None:
+                prompt = "".join(lines[closing + 1 :])
+        return prompt
+
+    @staticmethod
+    def slice_allowed_files(item, prompt):
+        if item.get("allowed_files") is not None:
+            return platform_paths(item["allowed_files"])
+        return brief_allowed_files(prompt)
 
     def __init__(
         self,
@@ -1468,7 +1510,7 @@ class Runner:
             "folder": str(job["run"]),
         }
 
-    def launch(self, item, prompt, resume=False, review=False):
+    def launch(self, item, prompt, resume=False, review=False, *, restart=False, answer=None):
         if item["paused"]:
             return False
         previous = self.jobs.get(item["id"])
@@ -1490,8 +1532,14 @@ class Runner:
                 item, previous, record_only=item.get("flow", "cli") == "cli"
             )
             return True
+        if item.get("flow", "cli") == "cli":
+            try:
+                self.slice_allowed_files(item, prompt)
+            except state.StateError as error:
+                self.attention(item, "escalation", str(error))
+                return False
         if previous:
-            if not self.restartable(previous, item):
+            if not restart and not self.restartable(previous, item):
                 entry = previous["requests"][
                     previous.get("attention_run", previous["active"])
                 ]
@@ -1545,6 +1593,14 @@ class Runner:
             "phase": "running",
             "skills": cutter.skills_version(),
         }
+        if answer is not None:
+            job["restart_answer"] = answer
+            job["answers"] = previous.get("answers", []) + [{
+                "at": self.instant.isoformat(),
+                "question": item["attention"]["body"],
+                "answer": answer,
+            }]
+            self.log(item, "restart: allowed files changed")
         return self.launch_work(item, job)
 
     def launch_work(self, item, job):
@@ -1552,7 +1608,9 @@ class Runner:
         role = job["active"]
         goal = self.work_goal(job, role)
         entry = self.new_request(
-            item, job, role, role, goal, allowed_files=item.get("allowed_files")
+            item, job, role, role, goal,
+            allowed_files=(self.slice_allowed_files(item, job["brief"])
+                           if role == "slice" else item.get("allowed_files")),
         )
         self.jobs[item["id"]] = job
         item["state"], item["attention"] = "issued", None
@@ -1589,6 +1647,8 @@ class Runner:
             if not job.get("eval_attempt"):
                 goal += "If blocked before committing, commit nothing and explain why in the PR body; Factory raises that as a question. "
             goal += 'A message "merged as <sha>" asks you for your final handover.'
+        if "restart_answer" in job:
+            goal += "\n\n## Answer to your question\n\n" + job["restart_answer"]
         return text + (instructions("implement") if role != "cut" else "") + goal
 
     @staticmethod
