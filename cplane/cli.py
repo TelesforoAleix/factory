@@ -30,7 +30,14 @@ def change_for(command, argument=None):
             unmet = [key for key in item["depends_on"] if key not in completed]
             if unmet:
                 warning = "unmet dependencies: " + ", ".join(unmet)
-            item["slot"] = at if command == "start" else parse_when(argument)
+            if command == "start":
+                item["slot"] = at
+            else:
+                slot = parse_when(argument)
+                parsed = datetime.fromisoformat(slot)
+                if parsed < datetime.now(parsed.tzinfo) - timedelta(minutes=10):
+                    raise state.StateError(f"{slot} is in the past; use start to run now")
+                item["slot"] = slot
             notice = f"{'Started' if command == 'start' else 'Slotted'} {item['id']} at {item['slot']}"
         elif command == "unslot":
             item["slot"] = None
