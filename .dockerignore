@@ -18,6 +18,10 @@
 !skills/
 !skills/*.py
 !skills/*.md
+!handbook/
+!handbook/*.md
+!handbook/roles/
+!handbook/roles/*.md
 !ui/
 !ui/package.json
 !ui/package-lock.json
@@ -62,3 +66,6 @@ history/
 
 # Prompt markdown files are public application inputs.
 !cplane/prompts/*.md
+
+# The Secretary's role card is public text; "secretary" only looks like a secret.
+!handbook/roles/secretary.md

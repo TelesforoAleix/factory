@@ -63,6 +63,7 @@ COPY pyproject.toml uv.lock ./
 COPY cplane/ cplane/
 COPY schema/ schema/
 COPY skills/ skills/
+COPY handbook/ handbook/
 COPY factory_ui/ factory_ui/
 COPY contracts/ contracts/
 RUN uv sync --frozen --no-dev --no-cache \
