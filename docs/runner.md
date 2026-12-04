@@ -48,7 +48,9 @@ pass, fix or missing. Factory waits for its end
 or time limit (`CPLANE_REVIEW_TIMEOUT_SECONDS`, default 1200); failures and timeouts record missing.
 Questions create attention and answers route to
 the review run; an unanswered question also expires at the deadline. A waiting
-review can be cancelled after its verdict is recorded.
+review can be cancelled after its verdict is recorded. Before an answered slice
+question or escalation resumes the slice run, an unfinished PR review is cancelled
+and retired; cancellation pending defers the resume until a later pass.
 
 In the whole-slice flow the verdict gates the merge: when a merge is due, Factory
 goes on only with `pass` for the current tip, then applies the contract break gate,
@@ -118,7 +120,8 @@ goes on; the healthcheck covers that case. Both events are in `BOT_EVENTS`.
 
 ## Stuck slices
 
-An issued slice is stuck after two hours without a log entry, measured from the
+An issued slice, or an escalated slice with an answered question or escalation, is
+stuck after two hours without a log entry, measured from the
 later of the last entry and the newest usage-limit record’s resume time, or after checks
 have remained pending for 30 minutes. A usage-limit wait or open question,
 escalation, node step, or unapproved merge suppresses the notice. A logged
@@ -127,7 +130,7 @@ unpaused slice is stuck one hour after its slot if it has not started, except
 while waiting for a usage window or a usage-limit run. Its notice includes the
 eligibility status and any reason and IDs. Home shows issued slices only.
 
-The runner sends one `stuck` notice per interval and reason, marked `rule: 2`.
+The runner sends one `stuck` notice per interval, marked `rule: 2`, even if the reason changes.
 When that interval ends it sends one `unstuck` notice, "Moving again". Older
 notices without the rule marker do not produce recovery notices.
 
