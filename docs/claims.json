@@ -1361,7 +1361,7 @@
           "path": "cplane/runner.py",
           "lines": [
             1993,
-            2012
+            2019
           ]
         }
       ]
@@ -1663,7 +1663,7 @@
       "doc": "docs/contracts.md",
       "doc_lines": [
         13,
-        14
+        15
       ],
       "text": "After a merge with declared contract changes, the runner raises `contract-change` attention for user repositories other than the merged repository, which is already adapted; each listed user repository needs an adapting slice in the same feature.",
       "sources": [
@@ -1671,7 +1671,7 @@
           "path": "cplane/runner.py",
           "lines": [
             1999,
-            2008
+            2014
           ]
         }
       ]
@@ -4310,8 +4310,8 @@
         {
           "path": "cplane/runner.py",
           "lines": [
-            2010,
-            2012
+            2015,
+            2017
           ]
         }
       ]
@@ -5313,7 +5313,7 @@
       "doc": "docs/contracts.md",
       "doc_lines": [
         321,
-        322
+        323
       ],
       "text": "The existing after_merge declared-contract notice stays alongside pin updates and never lists the merged repository.",
       "sources": [
