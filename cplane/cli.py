@@ -975,7 +975,10 @@ def main(argv=None):
                 if item.get('review_findings') is not None:
                     details = "\n".join(
                         line for line in details.splitlines() if not line.startswith('review_findings:'))
-                    details += '\nreview_findings: ' + cut(json.dumps(item['review_findings'], ensure_ascii=False), 500)
+                    details += '\nreview_findings: ' + cut(
+                        json.dumps(item['review_findings'], ensure_ascii=False), 500,
+                        suffix_text=f"; cplane show {args.id} --json prints them whole",
+                    )
                 print(details + f'\nrun: {folder}')
                 from .installation import REQUEST, runs_path
                 for entry in item['log']:

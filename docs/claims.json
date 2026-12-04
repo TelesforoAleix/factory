@@ -6952,8 +6952,7 @@
       "version": "1",
       "provider": "TelesforoAleix/factory",
       "users": [
-        "TelesforoAleix/factory",
-        "TelesforoAleix/homelab-v2"
+        "TelesforoAleix/factory"
       ],
       "doc": "docs/contracts.md",
       "doc_lines": [
