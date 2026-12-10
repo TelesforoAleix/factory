@@ -38,10 +38,26 @@ in the new setup.
 - For a user story, what the owner's test will cover (the Reviewer writes the test guide).
 - The **risk class**, and any step that only the owner can take.
 
-## 5. Close the design
+## 5. Write the feature page
 
-Save the design and the criteria on the item's record and set the design mark (`set_mark`, mark
-`design`). Then cut it with the `brief` skill, and move the stage as above.
+One page on the item's record:
+
+- **Title:** the capability in the owner's words, and its repository.
+- **Serves:** the user story, bug or maintenance item it belongs to, and why now.
+- **What exists now:** the facts from step 1, with their sources.
+- **Design:** each decision with its reason, and who took it (the owner or you).
+- **System impact:** what step 2 found, and the risk class.
+- **Acceptance criteria and checks:** from step 4.
+- **Owner steps:** each step only the owner can take, and when it comes.
+- **Slices:** in order, each with what it does, its done-criterion, its gate (risk class, stop
+  before merge) and what it waits for.
+
+A bug's page adds its cause and the evidence before the design.
+
+## 6. Close the design
+
+Save the page on the item's record and set the design mark (`set_mark`, mark `design`). Then cut
+it with the `brief` skill, and move the stage as above.
 
 A bug follows the same path, with one step first: reproduce it and find its cause before you
 design the fix.
