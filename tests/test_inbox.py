@@ -588,3 +588,30 @@ def test_owner_routes_and_rejection_api(store):
     assert client.post(path, json={"route":"Rejected", "reason":"No\nthanks"}, headers=headers).status_code == 400
     result = client.post(path, json={"route":"Rejected", "reason":"Not useful"}, headers=headers).json
     assert result["route"] == "Rejected" and result["rejection_reason"] == "Not useful"
+
+
+def test_failed_project_takes_inbox_and_preserves_other_provider(store):
+    project = store.create_project_chat("FAC")
+    sid = project["id"]
+    with store.mutation():
+        store.connection.execute("UPDATE cplane_sessions SET state='failed', cli_session_id='old', tool_sessions=jsonb_build_object(tool, 'old', CASE WHEN tool='codex' THEN 'claude' ELSE 'codex' END, 'other') WHERE id=%s", (sid,))
+    entry = store.inbox_add("Project feedback")
+    store.inbox_route(entry["id"], "feedback", 1, project=project["project"])
+    chat = store.chat_show(sid)
+    assert chat["state"] == "idle" and chat["cli_session_id"] is None
+    with store.mutation():
+        saved = store.connection.execute("SELECT tool_sessions FROM cplane_sessions WHERE id=%s", (sid,)).fetchone()[0]
+    assert saved == {("claude" if chat["tool"] == "codex" else "codex"): "other"}
+    assert [m["text"] for m in store.session_messages("factory", sid)][-2] == "New session started"
+
+
+def test_failed_archived_project_is_not_restarted(store):
+    project = store.create_project_chat("FAC")
+    sid = project["id"]
+    store.chat_archive(sid)
+    with store.mutation():
+        store.connection.execute("UPDATE cplane_sessions SET state='failed' WHERE id=%s", (sid,))
+    store.session_messages("factory", sid, "Owner message")
+    assert store.chat_show(sid)["state"] == "failed"
+    with pytest.raises(StateError, match="Chat failed"):
+        store.system_message(sid, "Automatic")

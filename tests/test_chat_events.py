@@ -484,3 +484,37 @@ def test_answer_delivery_failure_keeps_decision_open(context):
     with store.mutation():
         store.connection.execute("UPDATE cplane_sessions SET state = 'idle' WHERE id = %s", (chats['feature']['id'],))
     value(call(workshops['project'], 'answer_decision', decision=identifier, text='Recorded A'))
+
+
+def test_failed_project_takes_decision_and_events_until_limit(context, slice_data):
+    store, workshops, chats, own, other, *_ = context
+    sid = chats['project']['id']
+    store.limit_set('chat_auto_turns', 2)
+    identifier = value(call(workshops['project'], 'raise_decision', text='Choice', recommendation='A'))['decision']
+    with store.mutation():
+        store.connection.execute("UPDATE cplane_session_messages SET status = 'done' WHERE status = 'queued'")
+        store.connection.execute("UPDATE cplane_sessions SET state = 'failed' WHERE id = %s", (sid,))
+    value(call(workshops['orchestrator'], 'answer_decision', decision=identifier, text='A'))
+    assert identifier in store.session_messages('factory', sid)[-1]['text']
+    turn = store.claim_session_turn()
+    assert turn['session']['id'] == sid
+    store.finish_session_turn(turn, 'Failure one', failed=True)
+    linked(store, other, slice_data, attention=question())
+    store.route_chat_events()
+    turn = store.claim_session_turn()
+    assert turn['session']['id'] == sid and 'Event:' in turn['text']
+    store.finish_session_turn(turn, 'Failure two', failed=True)
+    assert store.chat_show(sid)['auto_paused']
+    assert store.claim_session_turn() is None
+
+
+def test_failed_feature_event_stays_pending(context, slice_data):
+    store, _, chats, own, *_ = context
+    sid = chats['feature']['id']
+    with store.mutation():
+        store.connection.execute("UPDATE cplane_sessions SET state = 'failed' WHERE id = %s", (sid,))
+    item = linked(store, own, slice_data, attention=question())
+    store.route_chat_events()
+    assert 'chat_id' not in store.chat_attention(item)
+    with pytest.raises(state.StateError, match='Chat failed'):
+        store.system_message(sid, 'Still refused')

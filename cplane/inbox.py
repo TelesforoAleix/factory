@@ -364,13 +364,7 @@ class InboxStore:
 
     def _secretary_wake(self, text):
         chat = self.chats(kind="secretary")[0]
-        if chat["state"] == "failed":
-            # Preserve the limit even when a fresh arrival follows a failed CLI.
-            self.connection.execute(
-                "UPDATE cplane_sessions SET state='idle', cli_session_id=NULL, "
-                "tool_sessions=tool_sessions - tool WHERE id=%s",
-                (chat["id"],),
-            )
+        self.restart_failed_chat(chat, log=False)
         return self._inbox_message(chat["id"], text)
 
     def _inbox_target(self, project=None, feature=None):

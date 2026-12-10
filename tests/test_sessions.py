@@ -577,3 +577,29 @@ def test_reset_context_preserves_messages(pg_store):
     assert chat['cli_session_id'] is None
     messages = pg_store.session_messages('factory', sid)
     assert [m['text'] for m in messages] == ['Original message', 'Original answer', 'Earlier tool context was reset.']
+
+
+@pytest.mark.parametrize('kind', ['project', 'secretary', 'feature'])
+def test_failed_turn_notice_rate_limit(pg_store, kind):
+    with pg_store.mutation():
+        pg_store.connection.execute('UPDATE cplane_projects SET repository = NULL')
+    if kind == 'feature':
+        pg_store.feature_add('FAC', 'Synthetic feature', stage='grilling')
+        chat = pg_store.chats(kind='feature')[0]
+    elif kind == 'project':
+        chat = pg_store.create_project_chat('FAC')
+    else:
+        chat = pg_store.chats(kind=kind)[0]
+    sid = chat['id']
+    for number in range(3):
+        pg_store.session_messages('factory', sid, f'Try {number}')
+        turn = pg_store.claim_session_turn()
+        assert turn['session']['id'] == sid
+        pg_store.finish_session_turn(turn, 'Synthetic failure.', failed=True)
+        if number == 1:
+            with pg_store.mutation():
+                pg_store.connection.execute("UPDATE cplane_notices SET document=jsonb_set(document, '{at}', to_jsonb((clock_timestamp() - interval '61 minutes')::text)) WHERE document->>'event'='owner-check' AND document->>'chat'=%s", (str(sid),))
+    notices = [n for _, n in pg_store.notices() if n['event'] == 'owner-check' and n.get('chat') == sid]
+    assert len(notices) == (0 if kind == 'feature' else 2)
+    if notices:
+        assert notices[0]['text'] == f"{chat['title']}: the chat failed: Synthetic failure. The next message starts it again."
