@@ -311,3 +311,13 @@ and every unarchived kind accepts automatic delivery, subject to existing pauses
 Changing effort keeps the session. A harness switch never restores an old saved
 session. This prevents a failed chat requiring an owner message to recover and
 keeps the previous image compatible with the additive schema on rollback.
+
+
+## 2026-12-10 — Rebuild context for each fresh chat session
+
+A fresh CLI session receives the previous session's note, a bounded view of
+current records, and recent messages marked as background before the current
+message. Building it after workspace preparation also covers a folder lost after
+claim. The feature record replaces the repeated opening message; resumed CLI
+sessions keep their own memory. This gives short replies their immediate context
+without treating an old request as the new task.

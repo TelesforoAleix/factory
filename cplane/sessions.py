@@ -337,6 +337,8 @@ def _execute_turn(turn, store, accounting):
                 store.restart_session_workspace(turn)
                 session.update(cli_session_id=None, workspace_ready=False, _restart=True)
         folder, paths = workspace(session)
+        if not session.get('cli_session_id'):
+            turn['context'] = store.fresh_session_context(turn)
         reason = 'The model tool could not complete the turn.'
         trusted_directory(RUNS)
         run = RUNS / f'session-turn-{turn["id"]}'

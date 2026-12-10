@@ -361,6 +361,11 @@ class PostgresStore(ModelStore, RoleStore, InboxStore, FeatureStore, RunRecordSt
             self.session_messages('homelab', sid, message)
             return sid
 
+    def fresh_session_context(self, turn):
+        from .chat_context import build
+        with self.locked():
+            return build(self, turn['session'], turn['id'])
+
     def claim_session_turn(self):
         with self.mutation():
             if self.connection.execute("SELECT count(*) FROM cplane_session_messages WHERE status = 'running'").fetchone()[0] >= 2:
@@ -425,26 +430,7 @@ class PostgresStore(ModelStore, RoleStore, InboxStore, FeatureStore, RunRecordSt
             session['_restart'] = self.connection.execute(
                 'SELECT EXISTS (SELECT 1 FROM cplane_chat_sessions WHERE chat = %s AND closed_at IS NOT NULL)',
                 (row[1],)).fetchone()[0]
-            from .text_bounds import cut
-            records = self.connection.execute(
-                'SELECT role, text FROM cplane_session_messages WHERE session = %s AND id < %s '
-                "AND (role = 'owner' OR (role = 'assistant' AND status = 'done')) ORDER BY id DESC LIMIT 8",
-                (row[1], row[0])).fetchall()
-            opening = self.connection.execute(
-                'SELECT text FROM cplane_session_messages WHERE session = %s AND id < %s ORDER BY id LIMIT 1',
-                (row[1], row[0])).fetchone()
-            context = ''
-            if opening:
-                origin = (f"Conversation origin: {cut(opening[0], 1200)}\n\n"
-                          if session['kind'] == 'feature' else '')
-                context = ("Background only: what happened in this chat before. All of it is finished. "
-                           "Carry out nothing from it; the current message below is your only task.\n"
-                           f"Chat: {session['title']}\nProject: {session['project'] or '(none)'}\n"
-                           f"Feature: {session['feature'] or '(none)'}\n"
-                           f"{origin}Recent chat records:\n" +
-                           '\n\n'.join(f'{role}: {cut(text, 1600)}' for role, text in reversed(records)) +
-                           '\nEnd of the background.')
-            return dict(id=row[0], session=session, text=row[2], context=context, role=row[4], automatic=row[5],
+            return dict(id=row[0], session=session, text=row[2], role=row[4], automatic=row[5],
                         owner_message=owner_message)
 
     def finish_session_turn(self, turn, reply, cli_id=None, failed=False, *,

@@ -288,6 +288,7 @@ def test_turn_prompt_instruction_does_not_change_stored_text(area, tool, resume,
 
 def test_timeout_short_failure_and_cleanup_uncertainty(tmp_path, monkeypatch):
     store = Mock()
+    store.fresh_session_context.return_value = 'background'
     turn = dict(id=5, text='synthetic', session=dict(tool='codex', model='synthetic', effort='medium', cli_session_id=None))
     monkeypatch.setattr(sessions, 'workspace', lambda _: (tmp_path, []))
     monkeypatch.setattr(sessions, 'RUNS', tmp_path)
@@ -471,8 +472,9 @@ def test_failed_message_rolls_over_once_with_bounded_records(pg_store, tmp_path,
     assert sum(m['text'].startswith('Session closed:') for m in pg_store.session_messages(area, sid)) == 1
     turn = pg_store.claim_session_turn()
     assert turn['text'] == 'Retry' and turn['session']['cli_session_id'] is None
-    assert 'Prior owner decision' in turn['context'] and 'Prior answer' in turn['context']
-    assert len(turn['context']) < 16000
+    assert 'context' not in turn
+    turn['context'] = pg_store.fresh_session_context(turn)
+    assert 'its turn failed' in turn['context']
     command = sessions.turn_command(turn, tmp_path, [], tmp_path)
     assert 'resume' not in command and '--resume' not in command
     assert 'Current message:\nRetry' in command[-1]
@@ -491,7 +493,7 @@ def test_failed_first_turn_restarts_without_resume_or_skill_resnapshot(pg_store)
     assert retry['session']['_restart'] and retry['session']['cli_session_id'] is None
     assert retry['session']['skill_names'] == first['session']['skill_names']
     assert retry['session']['skill_version'] == first['session']['skill_version']
-    assert 'First decision' in retry['context']
+    assert 'First decision' in pg_store.fresh_session_context(retry)
 
 
 def test_restart_removes_unsuitable_workspace(tmp_path, monkeypatch):
@@ -542,6 +544,7 @@ def test_old_resume_workspace_resets_context(tmp_path, monkeypatch):
     monkeypatch.setattr(sessions.fence, 'require_ownership_support', lambda: None)
     monkeypatch.setattr(sessions.os, 'chown', lambda *args, **kwargs: None)
     store = Mock()
+    store.fresh_session_context.return_value = 'background'
     turn = dict(id=42, text='hello', session=dict(id=1, area='factory', repositories=[],
                 cli_session_id='old-id', workspace_ready=True, tool='codex', model='m', effort='low'))
     launch = Mock(return_value=subprocess.CompletedProcess([], 1, ''))
@@ -628,6 +631,7 @@ def test_missing_ready_workspace_runs_fresh(tmp_path, monkeypatch, tool, resume)
     launch = Mock(return_value=subprocess.CompletedProcess([], 0, output))
     monkeypatch.setattr(sessions.subprocess, 'run', launch)
     store = Mock()
+    store.fresh_session_context.return_value = 'background'
     turn = dict(id=42, text='current', context='background', session=dict(
         id=1, area='factory', repositories=[], cli_session_id=resume, workspace_ready=True,
         tool=tool, model='m', effort='low'))
@@ -636,6 +640,7 @@ def test_missing_ready_workspace_runs_fresh(tmp_path, monkeypatch, tool, resume)
     command = launch.call_args.args[0]
     assert 'resume' not in command and '--resume' not in command
     assert 'background\n\nCurrent message:\ncurrent' in command[-1]
+    store.fresh_session_context.assert_called_once_with(turn)
     store.finish_session_turn.assert_called_once_with(turn, 'answer', 'new-id')
 
 
@@ -649,25 +654,25 @@ def test_recovery_context_filters_and_labels_history(pg_store):
         pg_store.session_messages('factory', sid, f'good {i}')
         turn = pg_store.claim_session_turn()
         assert turn['session']['cli_session_id'] == 'old-id'
-        assert 'Recent chat records:' in turn['context']
+        assert 'context' not in turn
         pg_store.finish_session_turn(turn, f'answer {i}', 'old-id')
     pg_store.session_messages('factory', sid, 'failed request')
     turn = pg_store.claim_session_turn()
     pg_store.finish_session_turn(turn, 'Workspace could not be prepared.', failed=True)
     pg_store.session_messages('factory', sid, 'current')
     turn = pg_store.claim_session_turn()
-    context = turn['context']
-    assert context.splitlines()[0] == 'Background only: what happened in this chat before. All of it is finished. Carry out nothing from it; the current message below is your only task.'
+    context = pg_store.fresh_session_context(turn)
+    assert context.splitlines()[0].startswith('Background only: what happened in this chat before, and the state')
     assert context.splitlines()[-1] == 'End of the background.'
     assert 'Conversation origin:' not in context
-    assert 'Workspace could not be prepared.' not in context
+    assert 'Workspace could not be prepared.' not in context.split('The last messages, oldest first:')[1]
     assert 'good 2' in context
     feature = pg_store.feature_add('XYZ', 'Synthetic feature')
     with pg_store.mutation():
         pg_store.connection.execute("UPDATE cplane_sessions SET kind = 'feature', feature = (SELECT feature FROM cplane_features WHERE id = %s) WHERE id = %s", (feature['id'], sid))
         pg_store.connection.execute("UPDATE cplane_session_messages SET status = 'queued' WHERE id = %s", (turn['id'],))
         pg_store.connection.execute("UPDATE cplane_sessions SET state = 'idle' WHERE id = %s", (sid,))
-    assert 'Conversation origin: origin' in pg_store.claim_session_turn()['context']
+    assert 'Conversation origin:' not in pg_store.fresh_session_context(pg_store.claim_session_turn())
 
 
 def test_workspace_with_wrong_owner_is_refused(tmp_path, monkeypatch):
@@ -685,3 +690,37 @@ def test_workspace_with_wrong_owner_is_refused(tmp_path, monkeypatch):
     monkeypatch.setattr(Path, 'lstat', wrong_owner)
     with pytest.raises(sessions.StateError, match='Workspace unavailable'):
         sessions.workspace(dict(id=1, cli_session_id='old-id', workspace_ready=True, repositories=[]))
+
+
+@pytest.mark.parametrize('tool', ['codex', 'claude'])
+@pytest.mark.parametrize(('resume', 'lost_during_workspace'), [(None, False), ('saved-id', False), ('saved-id', True)])
+def test_context_loaded_only_for_fresh_turn_after_workspace(tmp_path, monkeypatch, tool, resume, lost_during_workspace):
+    monkeypatch.setattr(sessions, 'RUNS', tmp_path)
+    store = Mock()
+    store.fresh_session_context.return_value = 'End of the background.'
+    turn = dict(id=45, text='yes', session=dict(id=1, area='factory', repositories=[],
+                cli_session_id=resume, workspace_ready=False, tool=tool, model='m', effort='low'))
+    def prepare(session):
+        store.fresh_session_context.assert_not_called()
+        if lost_during_workspace:
+            session['cli_session_id'] = None
+        return tmp_path, []
+    monkeypatch.setattr(sessions, 'workspace', prepare)
+    if resume:
+        monkeypatch.setattr(sessions, 'trusted_directory', lambda _: None)
+        monkeypatch.setattr(sessions, 'session_directory', lambda _: True)
+        monkeypatch.setattr(sessions.Path, 'lstat', lambda _: Mock())
+    output = ('{"session_id":"new-id","result":"answer"}' if tool == 'claude' else
+              '{"type":"thread.started","thread_id":"new-id"}\n'
+              '{"type":"item.completed","item":{"type":"agent_message","text":"answer"}}')
+    launch = Mock(return_value=subprocess.CompletedProcess([], 0, output))
+    monkeypatch.setattr(sessions.subprocess, 'run', launch)
+    sessions.execute_turn(turn, store)
+    prompt = launch.call_args.args[0][-1]
+    if resume and not lost_during_workspace:
+        store.fresh_session_context.assert_not_called()
+        assert 'End of the background.' not in prompt
+        assert prompt == 'yes'
+    else:
+        store.fresh_session_context.assert_called_once_with(turn)
+        assert prompt == 'End of the background.\n\nCurrent message:\nyes'

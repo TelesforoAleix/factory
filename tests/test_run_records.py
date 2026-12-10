@@ -192,6 +192,7 @@ def test_chat_one_record_per_owner_message(tmp_path, monkeypatch, tool, code, ca
               json.dumps(dict(type='item.completed', item=dict(type='agent_message', text='reply')))
               if tool == 'codex' else json.dumps(dict(session_id='resume-id', result='reply', usage=dict(input_tokens=8))))
     store = Mock()
+    store.fresh_session_context.return_value = 'background'
     store.run_record_add.side_effect = RuntimeError('PRIVATE')
     turn = dict(id=7, text='exact owner message', session=dict(id=2, repositories=[], tool=tool,
                                                              model='synthetic', effort='medium', cli_session_id=None))
