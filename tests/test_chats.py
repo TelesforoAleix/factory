@@ -113,7 +113,10 @@ def test_archive_waiting_read_unread_and_reopen(pg_store):
     sid = chat['id']
     assert not chat['waiting']
     turn = pg_store.claim_session_turn()
-    pg_store.finish_session_turn(turn, 'Question?', 'synthetic')
+    pg_store.finish_session_turn(turn, 'Grill complete', 'synthetic')
+    assert not pg_store.chats(kind='feature')[0]['waiting']
+    pg_store.session_messages('factory', sid, 'Owner question')
+    pg_store.finish_session_turn(pg_store.claim_session_turn(), 'Question?', 'synthetic')
     assert pg_store.chats(kind='feature')[0]['waiting']
     assert not pg_store.chat_open(sid)['chat']['waiting']
     assert pg_store.chat_read(sid, unread=True)['waiting']
@@ -125,7 +128,7 @@ def test_archive_waiting_read_unread_and_reopen(pg_store):
     assert archived['id'] == sid
     pg_store.system_message(sid, 'An archived event')
     assert pg_store.claim_session_turn() is None
-    assert len(pg_store.chat_open(sid)['messages']) == 3
+    assert len(pg_store.chat_open(sid)['messages']) == 5
     assert pg_store.chats(kind='feature')[0]['archived']
     pg_store.session_messages('factory', sid, 'Reopen')
     assert pg_store.chats(kind='feature')[0]['archived']
@@ -361,7 +364,7 @@ def test_existing_resumed_chat_upgrades_without_resnapshotting_skills(pg_store):
 
 
 @pytest.mark.parametrize('installable', [True, False])
-def test_node_step_wakes_only_installable_and_keeps_home_card(pg_store, slice_data, monkeypatch, installable):
+def test_node_step_wakes_only_installable_and_belongs_to_orchestrator(pg_store, slice_data, monkeypatch, installable):
     identifier, chat = feature_chat(pg_store)
     monkeypatch.setenv('CPLANE_INSTALL_REPOS', 'example/repo' if installable else 'other/repo')
     slice_data['log'].append(dict(at='2026-01-01T00:00:00Z', actor='chat:1', event='add_slice'))
@@ -374,10 +377,8 @@ def test_node_step_wakes_only_installable_and_keeps_home_card(pg_store, slice_da
     assert len(events) == int(installable)
     home = create_app(pg_store).test_client().get('/api/home').get_json()
     cards = [a for a in home['attention'] if a['kind'] == 'install']
-    assert len(cards) == int(installable)
-    assert home['orchestrator_count'] == int(not installable)
-    if installable:
-        assert cards[0]['installable'] and not cards[0]['installing']
+    assert cards == []
+    assert home['orchestrator_count'] == 1
 
 
 def test_install_failure_remains_on_home_and_phone(pg_store, slice_data):
@@ -604,10 +605,10 @@ def test_archive_running_turn_finishes_and_hides_home_marks(pg_store):
     pg_store.finish_session_turn(turn, 'Running reply is preserved')
     home = client.get('/api/home').json
     assert home['attention'] == [] and home['chats'] == []
-    assert pg_store.chat_show(sid)['waiting']
+    assert not pg_store.chat_show(sid)['waiting']
     assert pg_store.session_messages('factory', sid)[-1]['text'] == 'Running reply is preserved'
     pg_store.chat_archive(sid, archived=False)
-    assert client.get('/api/home').json['chats'][0]['id'] == sid
+    assert client.get('/api/home').json['chats'] == []
 
 
 def test_orchestrator_archive_forbidden_and_missing_chat(pg_store, capsys):

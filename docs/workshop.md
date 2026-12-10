@@ -22,7 +22,7 @@ store lock instead of validating every stored slice again. Scheduler loads,
 save/import validation and the atomic mutation paths still validate. A regression
 test compares the projected responses with the validated-load responses.
 
-Home shows one card for each decision held by the owner, using its latest decision record. Reading the holding chat does not close it; closing the decision removes the card. Plain owner messages stop showing when read. A failed-chat card also ends after a later successful turn. A later failure can create a new Home card without bypassing the phone notice throttle. Features in Acceptance count as work with the orchestrator.
+Home shows one card for each decision held by the owner, using its latest decision record. Reading the holding chat does not close it; closing the decision removes the card. Plain owner messages stop showing when read. A failed-chat card also ends after a later successful turn. A later failure can create a new Home card without bypassing the phone notice throttle. Features in Acceptance count as work with the orchestrator. Node steps also count there, including installable repositories, unless their attention explicitly names the owner. Those owner steps make install cards; failed installs remain owner cards.
 
 Visible tabs poll Home every 30 seconds and open-chat messages every five seconds.
 The chat and project lists refresh every 30 seconds; usage refreshes when an
@@ -48,7 +48,7 @@ A failed turn closes its session and leaves the chat idle. Queued messages stay
 queued, including automatic messages to every unarchived chat kind. Recovery after
 a service restart closes interrupted turns through the same path. Every kind
 except legacy sends an owner-check notice on failure, at most once per chat per
-hour. Automatic-turn counts and pauses still apply; owner messages reset them.
+hour. Automatic-turn counts and pauses still apply to chats with automatic turns on; owner messages reset them.
 
 Closing clears all provider resume IDs. A missing workspace closes the session,
 clears workspace readiness and opens a new session for the running turn. Changing
@@ -73,6 +73,30 @@ sent from Library use the same recovery path.
 Chats call `add_slice` with a brief and a required level (`light`, `standard` or
 `strong`). It creates a ready slice with the stored brief and level; the platform
 chooses its executor. Existing slice executor metadata is retained.
+
+## Automatic turns
+
+Each chat starts with automatic turns on. At its consecutive automatic-turn limit
+it pauses; queued work waits for the owner to reactivate it or write a message.
+The [automatic command](commands.md#automatic-chat-turns) can switch a chat off
+when its automatic work is handled elsewhere. Off ends queued automatic messages
+as `done`, preserves their IDs and text, and lets a running turn finish. Later
+slice events, inbox deliveries, Secretary wakes and chat decisions enter the
+thread as `done` and count as delivered without starting a turn or a pause notice.
+Decision ownership stays with the receiving chat; the orchestrator can answer it
+through the command.
+
+Owner messages still run while off and keep the setting off. Switching on resets
+the automatic count and pause; completed messages never replay. The API and command
+chat lists include `automatic`. An off chat displays `Automatic turns are off.`
+under its title, makes no paused Home card, and refuses Reactivate with
+`Automatic turns are off for this chat`.
+
+Home's Chats waiting for you and the chat list's waiting mark require an unread,
+successful assistant reply to an owner message. For old replies whose origin is
+unknown, only the newest assistant reply can count. Automatic replies, failed
+replies and delivery notices do not create this mark. Existing owner-held decision
+and failure cards keep their separate lifecycle.
 
 ## Chat events
 

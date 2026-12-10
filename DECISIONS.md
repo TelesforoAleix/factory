@@ -328,3 +328,15 @@ Owner-held decisions remain visible until closed, even after the chat is read.
 A feature reaching Done closes its own chat's outstanding decisions; the
 orchestrator can also answer or close decisions and route inbox entries.
 Acceptance checks belong with the orchestrator.
+
+
+## 2026-12-10 — Switch off automatic chat work without replay
+
+A per-chat automatic setting lets the orchestrator retire obsolete automatic work
+while keeping its thread intact. Off completes queued and future automatic
+messages, preserves running turns and owner messages, and sets the existing pause
+flag for rollback. On resets the count and pause without replaying old work. A
+nullable reply-origin field separates owner replies from automatic replies when
+projecting waiting marks; old replies remain unknown. Node steps belong to the
+orchestrator even for installable repositories, unless addressed to the owner;
+failed installs stay with the owner.

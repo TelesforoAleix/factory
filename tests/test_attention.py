@@ -7,7 +7,7 @@ from cplane.attention import recipient
     ('escalation', 'missing brief', 'other/repo', 'planner'),
     ('node-step', 'Manual work', 'other/repo', 'planner'),
     ('merge', 'Approve', 'other/repo', 'owner'),
-    ('node-step', 'Install', 'owner/repo', 'owner'),
+    ('node-step', 'Install', 'owner/repo', 'planner'),
     ('escalation', 'Install failed', 'other/repo', 'owner'),
 ])
 def test_recipient(monkeypatch, kind, body, repo, expected):
@@ -73,3 +73,25 @@ def test_cli_hands_planner_item_to_home(make_state, slice_data):
     result = home()
     assert [card['id'] for card in result['attention']] == [item['id']]
     assert result['orchestrator_count'] == 0
+
+
+@pytest.mark.parametrize('override', [None, 'owner'])
+def test_node_step_home_and_why_follow_orchestrator(monkeypatch, make_state, slice_data, capsys, override):
+    from cplane.cli import main
+    from factory_ui.home import home_data
+    monkeypatch.setenv('CPLANE_INSTALL_REPOS', 'example/repo')
+    attention = dict(kind='node-step', body='Install and verify', since='2026-01-01T00:00:00Z', answer=None, approved=False)
+    if override:
+        attention['for'] = override
+    item = dict(slice_data, attention=attention)
+    path = make_state([item])
+    class Store:
+        def load(self): return {'version': 1, 'slices': [item]}
+        def chats(self, **kwargs): return []
+        def notices(self): return []
+        def limit_show(self): return {'waiting_limit': 2}
+    result = home_data(Store(), {'features': [], 'projects': []}, lambda v: v, None)
+    assert result['orchestrator_count'] == int(override is None)
+    assert [a['kind'] for a in result['attention']] == (['install'] if override else [])
+    assert main(['--state', str(path), 'why', item['id']]) == 0
+    assert (override or 'planner') in capsys.readouterr().out

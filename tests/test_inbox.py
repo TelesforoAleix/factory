@@ -201,6 +201,8 @@ def test_uncertain_idea_and_update_answer(store):
     store.inbox_answer(update["id"], "No features are building")
     assert store.inbox_show(update["id"])["route"] == "Delivered → chat"
     assert store.notices()[-1][1]["text"] == "No features are building"
+    secretary = store.chats(kind="secretary")[0]
+    assert not secretary["waiting"]
     with pytest.raises(StateError):
         store.inbox_answer(update["id"], "Duplicate")
 

@@ -518,7 +518,7 @@ class InboxStore:
                 raise StateError("Only a New update request may be answered")
             sid = self.chats(kind="secretary")[0]["id"]
             message = self.connection.execute(
-                "INSERT INTO cplane_session_messages(session,role,text,status) VALUES (%s,'assistant',%s,'done') RETURNING id",
+                "INSERT INTO cplane_session_messages(session,role,text,status,reply_automatic) VALUES (%s,'assistant',%s,'done',true) RETURNING id",
                 (sid, text),
             ).fetchone()[0]
             self._phone_notice(entry, text)

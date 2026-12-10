@@ -853,3 +853,26 @@ def test_answer_to_archived_origin_closes_without_message(context):
     decision_answer(store, identifier, 'Yes', actor='owner')
     assert store.session_messages('factory', chats['feature']['id']) == before
     assert store.notices()[-1][1]['status'] == 'closed'
+
+
+@pytest.mark.parametrize('holder', ['project', 'orchestrator'])
+def test_off_chat_still_holds_decision_and_command_answers(context, holder, capsys):
+    from cplane.cli import main
+    from cplane.decisions import decision_list
+    store, workshops, chats, *_ = context
+    origin = 'feature' if holder == 'project' else 'project'
+    for chat in chats.values():
+        store.chat_automatic(chat['id'], False)
+    identifier = value(call(workshops[origin], 'raise_decision', text='Question', recommendation='A'))['decision']
+    record, = decision_list(store)
+    assert record['holder'] == chats[holder]['id'] and record['status'] == 'open'
+    held = store.session_messages(chats[holder]['area'], chats[holder]['id'])[-1]
+    assert held['status'] == 'done' and identifier in held['text']
+    assert store.claim_session_turn() is None
+    assert main(['chat', 'automatic', str(chats[holder]['id']), 'off', '--actor', 'chat:orchestrator']) == 0
+    capsys.readouterr()
+    assert main(['decision', 'answer', identifier, 'Settled', '--actor', 'chat:orchestrator']) == 0
+    assert decision_list(store) == []
+    answer = store.session_messages(chats[origin]['area'], chats[origin]['id'])[-1]
+    assert 'Settled' in answer['text'] and answer['status'] == 'done'
+    assert store.claim_session_turn() is None

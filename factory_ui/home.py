@@ -100,7 +100,7 @@ def home_data(store, board, clean, view):
                      and datetime.fromisoformat(success) > datetime.fromisoformat(n['at']))
         decision = n.get('event') in ('owner-check', 'chat-failure') and unread and not duplicate and not recovered
         needs_help = c and c['kind'] in ('project', 'orchestrator')
-        paused = (n.get('event') == 'chat-paused' and c and c.get('auto_paused')
+        paused = (n.get('event') == 'chat-paused' and c and c.get('auto_paused') and c.get('automatic', True)
                   and (needs_help or unread) and paused_notices[c['id']] is n)
         if decision or paused:
             fields = dict(text=clean(n.get('text', '')))

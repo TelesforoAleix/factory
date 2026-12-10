@@ -167,3 +167,11 @@ test('Secretary remains listed after it is read', async () => {
   render(<MemoryRouter initialEntries={['/chats']}><App/></MemoryRouter>);
   expect((await screen.findByText('Secretary', {selector:'h2'})).nextSibling.textContent).toContain('Secretary');
 });
+
+test('chat with automatic turns off shows a line under its title', async () => {
+  const chat = {id:7,title:'Manual chat',kind:'project',area:'factory',tool:'codex',model:'test',state:'idle',automatic:false};
+  vi.stubGlobal('fetch', async url => ({ok:true,json:async () => url === '/api/projects' ? [] : url === '/api/chats' ? [chat] : url.endsWith('/open') ? {chat,messages:[]} : url.endsWith('/messages') ? [] : {}}));
+  render(<MemoryRouter initialEntries={['/chats/7']}><App/></MemoryRouter>);
+  expect(await screen.findByText('Automatic turns are off.')).toBeTruthy();
+  expect(screen.getByText('Automatic turns are off.').closest('.chat-header').querySelector('h1').textContent).toBe('Manual chat');
+});

@@ -17,7 +17,7 @@ Orchestrator's writable homelab planning workspace. It receives the existing
 Workshop reads plus inbox/idea reads, and only three writes: `inbox_route`,
 `inbox_answer`, `secretary_question`. Host authorization checks each call even if
 an agent invokes a tool absent from its advertised list. Its questions can target
-only the Development Orchestrator or a project orchestrator. New arrival turns do not count toward the automatic-turn limit and are handled even when the Secretary is paused. The Secretary’s questions and returned orchestrator answers remain automatic turns subject to the pause limit. The Secretary
+only the Development Orchestrator or a project orchestrator. With automatic turns on, new arrival turns do not count toward the automatic-turn limit and are handled even when the Secretary is paused. Switching automatic turns off also stops arrival wakes; entries and messages are retained. See [automatic turns](workshop.md#automatic-turns). The Secretary’s questions and returned orchestrator answers remain automatic turns subject to the pause limit. The Secretary
 cannot be archived. A fresh arrival after a failed Secretary turn starts a fresh
 CLI session while preserving the automatic count and pause. Failed turns close
 their sessions and leave chats idle; see [chat recovery](workshop.md#chat-recovery).

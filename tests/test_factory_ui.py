@@ -260,6 +260,9 @@ def test_home_projection_orders_attention_and_discards_stale_stuck(monkeypatch):
     assert [a['kind'] for a in client.get('/api/home').get_json()['attention']] == ['approval', 'limit']
     item['attention'] = dict(kind='node-step', body='Install', since=old, answer=None, approved=False)
     monkeypatch.setenv('CPLANE_INSTALL_REPOS', 'owner/repo')
+    assert client.get('/api/home').get_json()['orchestrator_count'] == 1
+    assert client.get('/api/home').get_json()['attention'] == []
+    item['attention']['for'] = 'owner'
     assert client.get('/api/home').get_json()['attention'][0]['installable'] is True
     from cplane.installation import request_change
     data = dict(slices=[item])
@@ -273,6 +276,7 @@ def test_home_projection_orders_attention_and_discards_stale_stuck(monkeypatch):
     assert card['label'] is None
     assert card['installing'] is True
 
+    item['attention'].pop('for')
     monkeypatch.setenv('CPLANE_INSTALL_REPOS', 'other/repo')
     result = client.get('/api/home').get_json()
     assert result['attention'] == []
@@ -409,8 +413,9 @@ def test_home_counts_only_owner_attention_for_waiting_limit(monkeypatch):
         def limit_show(self): return {'waiting_limit': 2}
     def home(): return home_data(Store(), {'features': features, 'projects': []}, lambda x: x, None)
     result = home()
-    assert result['orchestrator_count'] == 3
-    assert [a['kind'] for a in result['attention']] == ['install']
+    assert result['orchestrator_count'] == 4
+    assert result['attention'] == []
+    items[3]['attention']['for'] = 'owner'
     items[0]['attention']['for'] = 'owner'
     result = home()
     assert result['orchestrator_count'] == 2
@@ -442,6 +447,10 @@ def test_paused_lead_chat_has_one_needs_help_card_until_reactivated(kind):
     assert card['chat'] == 1 and card['reactivate'] is True
     assert card['since'] == notices[-1]['at']
     assert 'write a message' not in card['text'].lower()
+    chat['automatic'] = False
+    assert cards() == []
+    chat['automatic'] = True
+    assert len(cards()) == 1
     chat['auto_paused'] = False
     assert cards() == []
 

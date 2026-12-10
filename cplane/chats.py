@@ -215,7 +215,7 @@ class ChatStore:
             return self.connection.execute(
                 "INSERT INTO cplane_session_messages (session, role, text, status, automatic) "
                 "VALUES (%s, 'system', %s, %s, true) RETURNING id",
-                (chat_id, text, 'done' if chat['archived'] else 'queued')).fetchone()[0]
+                (chat_id, text, 'done' if chat['archived'] or not chat['automatic'] else 'queued')).fetchone()[0]
 
     def _feature_chat_stage(self, item, stage):
         """Called within the feature mutation, so failure rolls back its stage too."""
@@ -272,9 +272,9 @@ class ChatStore:
     def chat_can_take(self, chat_id):
         """Called under the store lock both at routing and at turn claim."""
         from .times import now
-        count, paused, title, archived = self.connection.execute(
-            'SELECT auto_turns, auto_paused, title, archived FROM cplane_sessions WHERE id = %s', (chat_id,)).fetchone()
-        if paused or archived:
+        count, paused, title, archived, automatic = self.connection.execute(
+            'SELECT auto_turns, auto_paused, title, archived, automatic FROM cplane_sessions WHERE id = %s', (chat_id,)).fetchone()
+        if paused or archived or not automatic:
             return False
         if count < self.limit_show()['chat_auto_turns']:
             return True
@@ -321,7 +321,9 @@ class ChatStore:
                         'UPDATE cplane_chat_events SET delivered = true, chat = %s WHERE id = %s',
                         (row[0], event_id))
                     continue
-                if not row or not self.chat_can_take(row[0]):
+                if not row:
+                    continue
+                if self.chat_show(row[0])['automatic'] and not self.chat_can_take(row[0]):
                     continue
                 chat_id = row[0]
                 label = f'Event: {kind}' + (f' · {slice_id}' if slice_id else '')

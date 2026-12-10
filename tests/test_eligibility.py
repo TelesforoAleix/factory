@@ -102,11 +102,14 @@ def test_attention_reason_and_recipient(slice_data, monkeypatch, kind, status, w
     assert eligibility(item, data(item))['status'] == 'ready'
 
 
-def test_install_attention_belongs_to_owner(slice_data, monkeypatch):
+def test_node_step_belongs_to_planner_and_failed_install_to_owner(slice_data, monkeypatch):
     monkeypatch.setenv('CPLANE_INSTALL_REPOS', slice_data['repo'])
     attention = dict(kind='node-step', body='Install', answer=None, approved=False)
     item = dict(slice_data, attention=attention)
+    assert eligibility(item, data(item))['for'] == 'planner'
+    attention['for'] = 'owner'
     assert eligibility(item, data(item))['for'] == 'owner'
+    attention.pop('for')
     attention.update(kind='escalation', body='Install failed')
     assert eligibility(item, data(item))['for'] == 'owner'
 
