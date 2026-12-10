@@ -202,7 +202,7 @@ cplane start SLICE --actor planner
 On the next start, Factory cancels the previous attempt's runs (retrying running
 turns until cancellation is accepted), clears attention and raises the existing
 attempt number. Request ids change and the base is the default branch's current
-tip. The slice keeps its id, brief, level, flow and branch name. Paused slices do
+tip. The slice keeps its id, brief, level and flow; a branch behind the new base is replaced and its open PR closed, as described in [restarts and answers](runner.md#restarts-and-answers). Paused slices do
 not start until resumed. The state command itself starts no executor.
 
 `show` and `show --json` display `runs` from the slice's run records, newest

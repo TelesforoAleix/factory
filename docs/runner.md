@@ -98,8 +98,9 @@ new tip, and the log says `review: kept <purpose> on <tip> (tests only)`. A fail
 compare, the 300-file limit, a rename, or any non-test change retires the review as above.
 A BEHIND update from the default branch keeps the existing review and its reviewed
 tip. Factory retains PR creation, red/pending/green CI handling, branch updates, guard-path
-classification, owner GitHub approval, merge, notices and node steps. When checks are
-pending and GitHub reports a conflict, Factory raises an escalation to rebase and resolve it.
+classification, owner GitHub approval, merge, notices and node steps. When GitHub
+reports a conflict, Factory escalates. In whole-slice flow the answer restarts the
+slice from current main; ticket flow requires a new slice from main.
 Policy comes from the pinned base; PR paths include deletions and rename sources. Uninstalled
 Factory guard drift is checked with App reads. GitHub truncation fails closed.
 Public PR metadata still passes Factory's deny-list scan before a write.
@@ -159,7 +160,7 @@ Moving an escalated slice to ready and starting it creates the next attempt,
 even when its old run is resumable. The mutation log records the restart request
 against the old run. Starting clears its attention, cancels the old attempt's
 runs, and uses a new job folder, new request ids and the default branch's current
-tip. The slice keeps its id, brief, level, flow and branch name. Resetting other
+tip. The slice keeps its id, brief, level and flow. If its branch exists but does not contain the new base, Factory closes any open PR with a supersession comment and uses `slice/<id>-attempt-<number>`; otherwise it keeps the branch name. A failed close defers the restart. Branches are never deleted. Resetting other
 terminal, non-resumable runs to ready also uses this existing attempt mechanism.
 Old attempt records remain available. Before retrying a failed ticket chain,
 Factory cancels its old queued successors and resumable predecessors, waiting for any running turn's
@@ -167,14 +168,19 @@ cancellation to be accepted. A question, waiting or done run that is resumable
 keeps its attempt and continues through messages. Existing jobs without an attempt
 number keep their saved identities and count as attempt one when retried.
 
+## Restarts and answers
+
 Before answering a whole-slice question or escalation, the runner rereads the same
 stored brief or brief file used at start (stripping file front matter). It compares
 the effective allowed-files list, including any explicit override, with the saved
-request. If the lists differ, it cancels the old attempt and starts a fresh one as
-above, with the new list and an `## Answer to your question` section holding the
-answer at the end of the goal. The log says `restart: allowed files changed`.
-An unreadable brief raises a question instead of resuming. Unchanged lists keep
-the existing run; review answers and ticket flow are unaffected.
+request. A changed list restarts the attempt; the log says `restart: allowed files changed`.
+Before merge, an answer to a conflict escalation also restarts and logs
+`restart: PR conflicts with main`. An answer to a non-resumable slice run with no
+message pending restarts and logs `restart: the old run cannot resume`. A restart
+with an answer includes the previous attention body and the answer at the end of
+the goal; if the existing branch contains the base, it instructs the executor to
+keep its commits. An unreadable brief raises a question instead of resuming.
+Review answers, ticket flow, post-merge runs and node steps retain their behavior.
 
 Other answers and whole-slice merge notices are messages to the existing resumable run. Message ids
 include the attempt in their hashed identity, and their exact text is persisted

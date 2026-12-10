@@ -479,6 +479,28 @@ class GitHub:
             raise GitHubReadError("GitHub branch tip unavailable")
         return sha
 
+    def branch_contains_base(self, repo, branch, base):
+        from urllib.parse import quote
+
+        ref = quote("heads/" + branch, safe="/")
+        refs = json.loads(self.call(repo, "api", f"repos/{repo}/git/matching-refs/{ref}"))
+        if not any(entry.get("ref") == "refs/heads/" + branch for entry in refs):
+            return None
+        head = quote(branch, safe="")
+        compared = json.loads(self.call(repo, "api", f"repos/{repo}/compare/{base}...{head}"))
+        status = compared.get("status")
+        if status not in ("ahead", "identical", "behind", "diverged"):
+            raise GitHubReadError("GitHub branch comparison unavailable")
+        return status in ("ahead", "identical")
+
+    def close_superseded(self, repo, branch):
+        pulls = json.loads(self.call(repo, "pr", "list", "--head", branch,
+                                     "--state", "open", "--json", "number"))
+        for pull in pulls:
+            number = str(pull["number"])
+            self.call(repo, "pr", "close", number, "--comment",
+                      "Superseded: this slice restarted from the current main on a new branch.")
+
     def snapshot(self, repo, sha):
         """Read files of one commit through the API; the runner keeps no checkout."""
         import base64
@@ -983,7 +1005,10 @@ class Runner:
                 self.save_job(job)
                 self.log(item, "checks: pending")
                 return False
-        except (BlockedPR, BranchConflict) as error:
+        except BranchConflict:
+            self.conflict(item, job)
+            return False
+        except BlockedPR as error:
             self.attention(item, "escalation", str(error))
             return False
         return True
@@ -1144,7 +1169,8 @@ class Runner:
             else:
                 if (attention["kind"] in ("question", "escalation")
                         and item.get("flow", "cli") == "cli"
-                        and job.get("attention_run", job["active"]) == "slice"):
+                        and (job.get("attention_run", job["active"]) == "slice"
+                             or job.get("conflict_restart"))):
                     try:
                         prompt = self.read_brief(item)
                     except (OSError, UnicodeError, state.StateError):
@@ -1155,8 +1181,21 @@ class Runner:
                     except state.StateError as error:
                         self.attention(item, "escalation", str(error))
                         return
-                    if allowed != job["requests"]["slice"]["request"]["work"]["allowed_files"]:
-                        self.launch(item, prompt, restart=True, answer=attention["answer"])
+                    entry = job["requests"][job.get("attention_run", job["active"])]
+                    reason = None
+                    if not job.get("sha") and job.get("conflict_restart"):
+                        reason = "PR conflicts with main"
+                    elif allowed != job["requests"]["slice"]["request"]["work"]["allowed_files"]:
+                        reason = "allowed files changed"
+                    elif (not job.get("sha") and not (entry.get("record") or {}).get("resumable")
+                          and not entry.get("message") and entry.get("last_message_id") != self.request_id(
+                              item, job, "answer-" + hashlib.sha256(
+                                  (attention["since"] + attention["answer"]).encode()
+                              ).hexdigest()[:20])):
+                        reason = "the old run cannot resume"
+                    if reason:
+                        self.launch(item, prompt, restart=True, answer=attention["answer"],
+                                    restart_reason=reason)
                         return
                 purpose = job.get("pr_review")
                 if (attention["kind"] in ("question", "escalation") and purpose
@@ -1240,6 +1279,16 @@ class Runner:
             elif item["session"]["id"]:
                 self.launch(item, "merged as " + job["sha"], resume=True)
 
+    def conflict(self, item, job):
+        if item.get("flow", "cli") == "cli":
+            job["conflict_restart"] = True
+            self.save_job(job)
+            body = (f"PR #{item['pr']} conflicts with main. Your answer restarts the slice "
+                    "from the current main on a new branch.")
+        else:
+            body = "PR conflicts with main; needs a new slice from main"
+        self.attention(item, "escalation", body)
+
     def pr_checks(self, item, job):
         if job["phase"] != "pr" or item["paused"]:
             return
@@ -1268,12 +1317,7 @@ class Runner:
             and isinstance(info, dict)
             and info.get("mergeable") == "CONFLICTING"
         ):
-            self.attention(
-                item,
-                "escalation",
-                f"PR #{item['pr']} conflicts with main; rebase the branch onto origin/main, "
-                "resolve, run the suite and push.",
-            )
+            self.conflict(item, job)
             return
         if not self.merge_ready(item, job, info if isinstance(info, dict) else None):
             return
@@ -1291,6 +1335,8 @@ class Runner:
             self.launch(item, self.read_brief(item))
         except run_platform.Unavailable:
             self.defer(item, "deferred: platform run API unavailable")
+        except GitHubReadError:
+            self.defer(item, "deferred: GitHub read unavailable")
         except state.StateError as error:
             self.attention(item, "escalation", str(error))
         except Exception:
@@ -1522,7 +1568,7 @@ class Runner:
             "folder": str(job["run"]),
         }
 
-    def launch(self, item, prompt, resume=False, review=False, *, restart=False, answer=None):
+    def launch(self, item, prompt, resume=False, review=False, *, restart=False, answer=None, restart_reason=None):
         if item["paused"]:
             return False
         previous = self.jobs.get(item["id"])
@@ -1582,6 +1628,19 @@ class Runner:
         if not re.fullmatch("[0-9a-f]{40}", base):
             raise state.StateError("Default branch tip unavailable")
         attempt = previous.get("attempt", 1) + 1 if previous else 1
+        branch_exists = None
+        if previous:
+            branch_exists = self.github.branch_contains_base(item["repo"], branch, base)
+            if branch_exists is False:
+                try:
+                    self.github.close_superseded(item["repo"], branch)
+                except GitHubReadError:
+                    raise
+                except state.StateError:
+                    self.defer(item, "deferred: could not close superseded PR")
+                    return False
+                branch = "slice/" + item["id"].replace("/", "-") + "-attempt-" + str(attempt)
+                self.log(item, f"restart: new branch {branch}; the old branch is behind main")
         folder = self.runs / (
             hashlib.sha256(item["id"].encode()).hexdigest()[:24]
             + "-attempt-"
@@ -1607,12 +1666,14 @@ class Runner:
         }
         if answer is not None:
             job["restart_answer"] = answer
+            job["restart_question"] = item["attention"]["body"]
+            job["restart_branch_exists"] = branch_exists is True
             job["answers"] = previous.get("answers", []) + [{
                 "at": self.instant.isoformat(),
                 "question": item["attention"]["body"],
                 "answer": answer,
             }]
-            self.log(item, "restart: allowed files changed")
+            self.log(item, "restart: " + (restart_reason or "allowed files changed"))
         return self.launch_work(item, job)
 
     def launch_work(self, item, job):
@@ -1660,6 +1721,9 @@ class Runner:
                 goal += "If blocked before committing, commit nothing and explain why in the PR body; Factory raises that as a question. "
             goal += 'A message "merged as <sha>" asks you for your final handover.'
         if "restart_answer" in job:
+            if job.get("restart_branch_exists"):
+                goal += "\n\nThe branch already holds commits from the previous attempt. Keep them and continue."
+            goal += "\n\n## What stopped the previous attempt\n\n" + job["restart_question"]
             goal += "\n\n## Answer to your question\n\n" + job["restart_answer"]
         return text + (instructions("implement") if role != "cut" else "") + goal
 

@@ -79,3 +79,17 @@ def test_compare_files_reads_compare_endpoint():
     gh.call = Mock(return_value=json.dumps({"files": [{"filename": "a"}]}))
     assert gh.compare_files("example/repo", "a" * 40, "b" * 40) == [{"filename": "a"}]
     assert gh.call.call_args.args[-1] == f"repos/example/repo/compare/{'a' * 40}...{'b' * 40}"
+
+
+@pytest.mark.parametrize("refs,status,expected", [([], None, None), ([{"ref": "refs/heads/slice/x"}], "ahead", True), ([{"ref": "refs/heads/slice/x"}], "identical", True), ([{"ref": "refs/heads/slice/x"}], "diverged", False), ([{"ref": "refs/heads/slice/x"}], "behind", False)])
+def test_branch_contains_base(refs, status, expected):
+    gh = GitHub()
+    gh.call = Mock(side_effect=[json.dumps(refs), json.dumps({"status": status})])
+    assert gh.branch_contains_base("example/repo", "slice/x", "a" * 40) is expected
+
+
+def test_branch_contains_base_read_failure():
+    gh = GitHub()
+    gh.call = Mock(side_effect=GitHubReadError("failed"))
+    with pytest.raises(GitHubReadError):
+        gh.branch_contains_base("example/repo", "slice/x", "a" * 40)
