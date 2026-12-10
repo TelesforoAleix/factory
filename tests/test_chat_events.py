@@ -394,7 +394,7 @@ def test_decision_holds_at_paused_levels_and_skips_unavailable_levels(context, u
         assert len(owners) == 1 and records[-1]['status'] == 'owner'
         if unavailable == 'missing':
             cards = create_app(store).test_client().get('/api/home').json['attention']
-            assert len(cards) == 1 and identifier in cards[0]['text']
+            assert len(cards) == 1 and identifier == cards[0]['id']
     if unavailable != 'missing':
         assert not any(identifier in m['text'] for m in store.session_messages(skipped['area'], skipped['id']))
 
@@ -424,15 +424,17 @@ def test_decision_home_phone_and_owner_reply(context, tmp_path, monkeypatch):
     value(call(workshops['orchestrator'], 'raise_decision', decision=identifier, text='Choose A?', recommendation='Use A'))
     assert len(cards()) == len(phone()) == 1
     assert cards()[0]['chat'] == chats['orchestrator']['id']
-    assert f"{chats['feature']['title']}: Choose A?" in cards()[0]['text']
-    assert identifier in cards()[0]['text']
+    assert chats['feature']['title'] in cards()[0]['title']
+    assert cards()[0]['text'] == 'Choose A?'
+    assert cards()[0]['recommendation'] == 'Use A'
+    assert cards()[0]['id'] == identifier
     assert phone()[0]['event'] == 'owner-check'
     store.chat_open(chats['orchestrator']['id'])
-    assert cards() == []
+    assert len(cards()) == 1
     # Owner messages use the ordinary queue; the orchestrator closes the decision.
     store.session_messages('homelab', chats['orchestrator']['id'], 'Use A')
     value(call(workshops['orchestrator'], 'answer_decision', decision=identifier, text='The owner chose A'))
-    assert len(phone()) == 1
+    assert len(phone()) == 1 and cards() == []
     assert 'The owner chose A' in store.session_messages('factory', chats['feature']['id'])[-1]['text']
 
 

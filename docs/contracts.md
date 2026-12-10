@@ -142,9 +142,10 @@ slice in the same feature.
 
 ### `cplane-cli`
 
-- Version 2 · provider `TelesforoAleix/factory` · users `TelesforoAleix/factory`, `TelesforoAleix/homelab-v2`.
+- Version 3 · provider `TelesforoAleix/factory` · users `TelesforoAleix/factory`, `TelesforoAleix/homelab-v2`.
 - The commands chats, planners and node wrappers call: `add`, `edit`, `state`,
-  `attention`, `review`, `show`, `pending`, `install`, `docs-verify` and their exit
+  `attention`, `review`, `show`, `pending`, `install`, `docs-verify`, `decision`,
+  `inbox idea`, `inbox reject` and their exit
   codes. Source: `parser` in `cplane/cli.py`; rules in [commands.md](commands.md).
 - `chat close` prints the close note; chat list/open results add `closed_sessions`
   with ID, opening/closing times, reason, note and thread message ID. Source:

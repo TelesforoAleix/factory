@@ -466,7 +466,7 @@ def test_board_slice_relationships_include_other_features(monkeypatch):
     assert item['eligibility']['status'] == 'ready'
 
 
-def test_home_includes_acceptance_features():
+def test_home_counts_acceptance_with_orchestrator():
     from factory_ui.home import home_data
     class Store:
         def load(self): return {'slices': []}
@@ -474,8 +474,9 @@ def test_home_includes_acceptance_features():
         def notices(self): return []
         def limit_show(self): return {'waiting_limit': 2}
     board = {'features': [{'id': 'FAC-F1', 'title': 'Checks', 'project': 'FAC', 'stage': 'acceptance'}], 'projects': []}
-    attention = home_data(Store(), board, lambda x: x, None)['attention']
-    assert attention == [{'kind': 'acceptance', 'id': 'FAC-F1', 'since': None, 'project': 'FAC', 'title': 'Checks', 'text': 'Run the checks'}]
+    result = home_data(Store(), board, lambda x: x, None)
+    assert result['attention'] == []
+    assert result['orchestrator_count'] == 1
 
 
 def test_install_check_only_in_detail_and_cleaned():

@@ -9,6 +9,7 @@ import threading
 from uuid import uuid4
 
 from factory_ui.documents import DocumentNotFound
+from .decisions import close_record, get_decision
 from .features import bounded
 from .state import StateError
 from .times import now
@@ -310,15 +311,7 @@ class Workshop:
         """
         identifier = args.get('decision')
         if identifier is not None:
-            bounded(identifier, 'Decision id', 200)
-            row = self.store.connection.execute(
-                "SELECT document FROM cplane_notices WHERE document->>'event' = 'workshop-decision' "
-                "AND document->>'decision' = %s ORDER BY id DESC LIMIT 1", (identifier,)).fetchone()
-            if row is None:
-                raise StateError('Decision not found')
-            record = dict(row[0])
-            if record['status'] == 'closed':
-                raise StateError('Decision is closed')
+            record = get_decision(self.store, identifier)
             if record['holder'] != self.chat_id:
                 raise StateError('Only the holding chat may act on this decision')
         else:
@@ -327,10 +320,7 @@ class Workshop:
         actor = f'chat:{self.chat_id}'
         record.update(at=now().isoformat(), actor=actor)
         if operation == 'answer_decision':
-            bounded(args['text'], 'Answer', 8000)
-            self.store.system_message(record['origin'],
-                f"Decision: {record['decision']}\nAnswer from {chat['title']}: {args['text']}")
-            record.update(status='closed', answer=args['text'])
+            close_record(self.store, record, actor, answer=args['text'], sender=chat['title'])
             result = dict(answered=True, decision=record['decision'])
         else:
             if record['status'] == 'owner':
@@ -366,7 +356,8 @@ class Workshop:
                 self.store.append_notices([dict(at=record['at'], id=actor, event='owner-check',
                     kind='owner-check', chat=record['holder'], actor=actor, text=text)])
             result = dict(raised=True, decision=record['decision'])
-        self.store.append_notices([record])
+        if operation != 'answer_decision':
+            self.store.append_notices([record])
         return result
 
 

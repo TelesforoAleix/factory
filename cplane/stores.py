@@ -169,8 +169,15 @@ class PostgresStore(ModelStore, RoleStore, InboxStore, FeatureStore, RunRecordSt
             return list(self.connection.execute(
                 "SELECT id, document FROM cplane_notices WHERE "
                 "(document->>'event' = 'stuck' AND document->>'id' = ANY(%s)) OR "
-                "(document->>'event' IN ('owner-check', 'chat-paused') AND document->>'chat' = ANY(%s)) "
+                "(document->>'event' IN ('owner-check', 'chat-paused') AND document->>'chat' = ANY(%s)) OR "
+                "document->>'event' = 'workshop-decision' "
                 "ORDER BY id", (stalled, chat_ids)))
+
+    def chat_last_successes(self):
+        with self.locked():
+            return {chat: at.isoformat() for chat, at in self.connection.execute(
+                "SELECT session, max(time) FROM cplane_session_messages "
+                "WHERE role = 'assistant' AND status = 'done' AND NOT automatic GROUP BY session")}
 
     def snapshot(self):
         with self.locked():

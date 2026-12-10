@@ -430,6 +430,12 @@ class FeatureStore:
                 (stage, self._feature_position(stage), source if stage == 'parked' else None, item['feature']))
             if stage == 'building' and source in ('acceptance', 'testing', 'parked'):
                 self.feature_place(identifier, top=True, actor=actor)
+            if stage == 'done':
+                from .decisions import close_record, decision_list
+                origins = {c['id'] for c in self.chats(kind='feature') if c.get('feature') == item['id']}
+                for record in decision_list(self):
+                    if record['origin'] in origins:
+                        close_record(self, record, actor, reason='the feature is done')
             self._feature_chat_stage(item, stage)
             self._feature_event(item['feature'], f'stage {source} to {stage}', actor)
             return self.feature_show(identifier)

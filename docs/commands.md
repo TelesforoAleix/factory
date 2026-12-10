@@ -86,6 +86,19 @@ as reviewed and merges after CI and any owner approval; the class 4 and
 stop-before-merge approvals are still required. Read [the runner protocol](runner.md) for
 the repair loop and retries before you answer one of these escalations.
 
+## Decisions and inbox routing
+
+The owner and `chat:orchestrator` can list decisions with `cplane decision list`
+(`--all` includes closed records), answer with `cplane decision answer ID TEXT`,
+or close without a message with `cplane decision close ID REASON`. An answer is
+sent to the originating chat unless it is archived. Moving a feature to Done
+closes its originating chat's open decisions without messages. Closed decisions
+refuse another change.
+
+The same actors can route a New entry with `cplane inbox idea ENTRY`, or reject
+it with `cplane inbox reject ENTRY REASON`. Routed entries refuse another change.
+Pass `--actor` to record the orchestrator in the audit history.
+
 ## Owner commands
 
 ```sh

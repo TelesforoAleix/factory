@@ -61,3 +61,57 @@ def test_home_endpoint_with_running_chat_postgres(pg_store):
     assert all(key in data for key in ('quick_chats', 'attention', 'projects', 'features', 'orchestrator_count', 'running', 'chats'))
     assert data['running'] == []
     assert data['running_now'] == [dict(kind='chat', id=chat, title='Synthetic chat', project=None, since='2026-01-01T00:01:00+00:00')]
+
+
+def test_owner_decision_survives_read_and_ends_on_close():
+    chat = dict(id=7, kind='project', project='P', title='Planning', feature=None,
+                waiting=False, last_read_at='2026-01-03T00:00:00+00:00')
+    record = dict(event='workshop-decision', decision='d1', status='owner', origin=7,
+                  origin_title='Planning', holder=7, text='Choose?', recommendation='A',
+                  at='2026-01-01T00:00:00+00:00')
+    duplicate = dict(event='owner-check', chat=7, text='Decision: d1\nChoose?', at=record['at'])
+    class Store:
+        def load(self): return dict(slices=[])
+        def chats(self, **kwargs): return [chat]
+        def notices(self): return list(enumerate([duplicate, record]))
+        def limit_show(self): return dict(waiting_limit=3)
+    board = dict(features=[dict(id='F', title='Checks', stage='acceptance', project='P')], projects=[])
+    result = home_data(Store(), board, lambda x: x, None)
+    assert result['attention'] == [dict(kind='decision', id='d1', since=record['at'], project='P',
+                                        chat=7, title='Planning', text='Choose?', recommendation='A')]
+    assert result['orchestrator_count'] == 1
+    record['status'] = 'closed'
+    assert home_data(Store(), board, lambda x: x, None)['attention'] == []
+
+
+def test_plain_owner_check_is_read_and_failed_chat_recovers():
+    chat = dict(id=7, kind='project', project='P', title='Planning', feature=None,
+                waiting=False, last_read_at=None)
+    notices = [dict(event='owner-check', chat=7, text='Please read', at='2026-01-01T00:00:00+00:00'),
+               dict(event='owner-check', chat=7, text='Failed', reason='chat-failed', at='2026-01-02T00:00:00+00:00')]
+    class Store:
+        def load(self): return dict(slices=[])
+        def chats(self, **kwargs): return [chat]
+        def notices(self): return list(enumerate(notices))
+        def chat_last_successes(self): return {7: '2026-01-03T00:00:00+00:00'}
+        def limit_show(self): return dict(waiting_limit=3)
+    board = dict(features=[], projects=[])
+    assert [a['text'] for a in home_data(Store(), board, lambda x: x, None)['attention']] == ['Please read']
+    chat['last_read_at'] = '2026-01-03T00:00:00+00:00'
+    assert home_data(Store(), board, lambda x: x, None)['attention'] == []
+
+
+def test_failed_chat_card_ends_when_later_turn_succeeds(pg_store):
+    from conftest import seed_model_choices
+    from factory_ui import create_app
+    seed_model_choices(pg_store)
+    with pg_store.mutation():
+        pg_store.connection.execute('UPDATE cplane_projects SET repository = NULL')
+    chat = pg_store.create_project_chat('FAC')['id']
+    pg_store.session_messages('factory', chat, 'Start')
+    pg_store.finish_session_turn(pg_store.claim_session_turn(), 'Failed', failed=True)
+    client = create_app(pg_store).test_client()
+    assert any('chat failed' in item['text'] for item in client.get('/api/home').json['attention'])
+    pg_store.session_messages('factory', chat, 'Try again')
+    pg_store.finish_session_turn(pg_store.claim_session_turn(), 'Recovered')
+    assert not any('chat failed' in item['text'] for item in client.get('/api/home').json['attention'])

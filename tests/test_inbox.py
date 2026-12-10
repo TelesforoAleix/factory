@@ -616,3 +616,16 @@ def test_archived_project_refuses_inbox_and_records_system_message(store):
     entry = store.inbox_add("Project feedback")
     with pytest.raises(StateError, match="archived"):
         store.inbox_route(entry["id"], "feedback", 1, project=project["project"])
+
+
+def test_orchestrator_inbox_commands_route_reject_and_refuse(store, capsys):
+    first = store.inbox_add('An idea')['id']
+    second = store.inbox_add('A rejection')['id']
+    assert main(['--actor', 'chat:orchestrator', 'inbox', 'idea', str(first)]) == 0
+    assert store.inbox_show(first)['route'] == 'Idea'
+    assert store.idea_show(store.inbox_show(first)['idea'])['history'][-1]['actor'] == 'chat:orchestrator'
+    assert main(['--actor', 'chat:orchestrator', 'inbox', 'idea', str(first)]) != 0
+    assert main(['--actor', 'chat:orchestrator', 'inbox', 'reject', str(second), 'Settled']) == 0
+    assert store.inbox_show(second)['route'] == 'Rejected'
+    assert store.notices()[-1][1]['actor'] == 'chat:orchestrator'
+    assert main(['--actor', 'owner', 'inbox', 'reject', str(second), 'Again']) != 0
