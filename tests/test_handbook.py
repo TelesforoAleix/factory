@@ -66,8 +66,9 @@ def test_run_goals(kind, role, playbook, tmp_path, monkeypatch):
     job = {'brief': 'SYNTHETIC BRIEF', 'branch': 'slice/example', 'base': 'abc'}
     goal = Runner.review_goal(job) if kind == 'review' else Runner.work_goal(job, kind)
     text, _ = handbook.pack(role)
-    assert goal.startswith(text + instructions(playbook))
-    assert goal.index('SYNTHETIC BRIEF') > len(text + instructions(playbook)) - 1
+    assert goal.startswith(text + f'Follow the `{playbook}` skill.\n')
+    assert instructions(playbook) not in goal
+    assert goal.index('SYNTHETIC BRIEF') > len(text)
     assert 'PRIVATE SUMMARY' not in goal
 
 
@@ -88,6 +89,11 @@ def test_job_records_pack_and_preserves_old_request(tmp_path):
 
     runner = object.__new__(Runner)
     runner.save_job = Mock()
+    from cplane.docs_verify import Snapshot
+    runner.github = Mock()
+    snapshot = Snapshot('a' * 40, lambda path: None)
+    snapshot.paths, snapshot.modes = (), {}
+    runner.github.snapshot.return_value = snapshot
     item = {'id': 'example/one', 'repo': 'owner/example'}
     job = {'requests': {}, 'base': 'a' * 40, 'branch': 'slice/example', 'level': 'low'}
     goal = Runner.work_goal({'brief': 'Brief', **job}, 'slice')

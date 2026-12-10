@@ -191,6 +191,9 @@ def setup(tmp_path, slice_data, make_state, monkeypatch):
     api, github = FakeRuns(), Mock()
     github.is_public.return_value = False
     github.default_tip.return_value = BASE
+    empty = Snapshot(BASE, lambda path: None)
+    empty.paths, empty.modes = (), {}
+    github.snapshot.return_value = empty
     github.branch_tip.return_value = TIP
     github.changes.return_value = (1, [])
     github.open.return_value = 12
@@ -277,7 +280,7 @@ def test_slice_request_and_poll_after_restart(setup):
         "after": [],
     }
     assert request["work"]["goal"].startswith("Handbook ")
-    assert request["work"]["goal"].index("# Task\n") > request["work"]["goal"].index("The brief is a contract.")
+    assert request["work"]["goal"].index("# Task\n") > request["work"]["goal"].index("Follow the `implement` skill.")
     assert "Runner assignment: use branch slice/voice-W1" in request["work"]["goal"]
     assert COMMIT_INSTRUCTION in request["work"]["goal"]
     assert "If blocked before committing, commit nothing and explain why in the PR body; Factory raises that as a question." in request["work"]["goal"]
@@ -1515,6 +1518,8 @@ def merged(setup, reply, files=None, answer_steps=False):
     r, api, gh = setup
     if files is not None:
         gh.snapshot.return_value = Snapshot(SHA, files.get)
+        gh.snapshot.return_value.paths = tuple(files)
+        gh.snapshot.return_value.modes = {path: "100644" for path in files}
     r.run()
     original = current(r)
     api.finish(original, "done", "handover", reply)
@@ -1753,3 +1758,74 @@ def test_reset_retries_failed_github_read(setup):
     assert current(r) == old
     r.run()
     assert current(r) != old
+
+
+@pytest.mark.parametrize('flow', ['cli', 'tickets'])
+@pytest.mark.parametrize('reason', ['Too many skills: 33', 'Skill pack too large: 200001 bytes',
+                                    'Invalid project skill: .factory/skills/bad.md',
+                                    'Skill name taken by the repository: implement'])
+def test_pack_failure_at_start_waits_for_answer(setup, flow, reason):
+    from cplane.runner import SkillPackError
+    r, api, _ = setup
+    edit(r, lambda s: s.update(flow=flow))
+    original = r.skill_pack
+    r.skill_pack = Mock(side_effect=SkillPackError(reason))
+    r.run()
+    assert item(r)['attention']['body'] == reason
+    assert item(r)['attention']['kind'] == 'escalation'
+    assert not api.calls
+    r.run()
+    assert r.skill_pack.call_count == 1
+    edit(r, lambda s: s['attention'].update(answer='Fixed'))
+    r.skill_pack = original
+    r.run()
+    assert len(api.calls) == 1
+
+
+@pytest.mark.parametrize('reason', ['Too many skills: 33', 'Skill pack too large: 200001 bytes',
+                                    'Invalid project skill: .factory/skills/bad.md',
+                                    'Skill name taken by the repository: slice-review'])
+def test_pack_failure_at_review_waits_for_answer(setup, reason):
+    from cplane.runner import SkillPackError
+    r, api, _ = setup
+    r.run()
+    original = r.skill_pack
+    r.skill_pack = Mock(side_effect=SkillPackError(reason))
+    api.finish(current(r), body=pr_reply())
+    r.run()
+    assert item(r)['attention']['body'] == reason
+    assert len(api.calls) == 1
+    r.run()
+    assert r.skill_pack.call_count == 1
+    edit(r, lambda s: s['attention'].update(answer='Fixed'))
+    r.skill_pack = original
+    r.run()
+    assert len(api.calls) == 2
+
+
+def test_non_pack_review_error_still_uses_slice_failure(setup):
+    r, api, _ = setup
+    r.run()
+    r.skill_pack = Mock(side_effect=ValueError('synthetic unrelated failure'))
+    api.finish(current(r), body=pr_reply())
+    r.run()
+    assert item(r)['attention']['body'].startswith('collect/deliver failed: ValueError: synthetic unrelated failure')
+    assert 'raise effect' in item(r)['attention']['body']
+
+
+def test_old_job_file_resumes_with_original_request(setup):
+    r, api, _ = setup
+    r.run()
+    job = r.jobs['voice/W1']
+    entry = job['requests']['slice']
+    entry['request']['work']['goal'] = 'Legacy pasted instructions'
+    entry['request']['assets'] = []
+    entry['run_id'] = None
+    job.pop('pack', None)
+    r.save_job(job)
+    api.requests.clear()
+    api.records.clear()
+    api.calls.clear()
+    r.run()
+    assert api.calls[0]['work']['goal'] == 'Legacy pasted instructions'
+    assert api.calls[0]['assets'] == []

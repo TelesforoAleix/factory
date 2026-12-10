@@ -16,6 +16,13 @@ slice in the same feature.
 
 ## Contracts Factory uses
 
+### `project-skills`
+
+- Version 1 · provider each project repository · user `TelesforoAleix/factory`.
+- Files `.factory/skills/<name>.md` use the `skills/` one-line JSON frontmatter format. Names match their file stem, use lowercase letters, digits and hyphens, and are at most 64 characters. Files must not be symlinks. A project skill replaces a card skill of the same name.
+- Source: `Runner.skill_pack` in `cplane/runner.py`; commit selection and limits are in [runner.md](runner.md).
+- Change safely: update the runner and project files together.
+
 ### `run-api`
 
 - Version 1 · provider `TelesforoAleix/homelab-v2` · users `TelesforoAleix/factory`.

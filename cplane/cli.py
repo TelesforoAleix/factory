@@ -428,6 +428,9 @@ def parser():
                 command.add_argument('id', type=int)
     runs = commands.add_parser('runs', parents=[common])
     runs_commands = runs.add_subparsers(dest='runs_command', required=True, parser_class=Parser)
+    runs_pack = runs_commands.add_parser('pack', parents=[common])
+    runs_pack.add_argument('slice_id')
+    runs_pack.add_argument('--role', choices=('slice', 'cut', 'review'), required=True)
     runs_show = runs_commands.add_parser('show', parents=[common])
     runs_show.add_argument('slice_id')
     runs_export = runs_commands.add_parser('export', parents=[common])
@@ -632,6 +635,25 @@ def main(argv=None):
             from .docs_verify import command
             return command(args)
         if args.command == 'runs':
+            if args.runs_command == 'pack':
+                from .runner import Runner
+                path = Path(getattr(args, 'state', None) or os.environ.get('CPLANE_STATE') or 'slices.json').expanduser()
+                data = state.load(path)
+                item = next((s for s in data['slices'] if s['id'] == args.slice_id), None)
+                if item is None:
+                    raise state.StateError(f'unknown slice: {args.slice_id}')
+                runner = Runner(path)
+                jobs = [json.loads(p.read_text()) for p in runner.runs.glob('*/job.json')]
+                jobs = [j for j in jobs if j.get('id') == item['id'] and not j.get('eval_attempt')]
+                job = max(jobs, key=lambda j: j['started_ns']) if jobs else None
+                base = job['base'] if job else runner.github.default_tip(item['repo'])
+                checkout = (job.get('tip') or runner.github.branch_tip(item['repo'], job['branch'])) if job and args.role == 'review' else base
+                assets, metadata = runner.skill_pack(item, job or {}, args.role, checkout)
+                sources = {s['name']: s['source'] for s in metadata['skills']}
+                result = [dict(name=a['name'], source=sources[a['name']], version=a['version'],
+                               sha256=a['sha256'], bytes=len(a['text'].encode())) for a in assets]
+                print(json.dumps(dict(assets=result, total=len(json.dumps(assets, ensure_ascii=True).encode())), indent=2))
+                return 0
             if not state.postgres():
                 raise state.StateError('run record commands require Postgres (CPLANE_DATABASE_URL)')
             if args.runs_command == 'export':
