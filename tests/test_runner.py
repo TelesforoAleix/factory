@@ -471,7 +471,8 @@ def test_stuck_pending_checks_wait_for_usage_limit():
 def test_stuck_notices_follow_ready_slice(tmp_path, make_state, slice_data, monkeypatch):
     from datetime import timedelta
 
-    from cplane import fence, runner
+    from cplane import digest, fence, runner
+    monkeypatch.setattr(digest, 'LOCAL', timezone.utc)
 
     item = dict(slice_data, slot=(NOW - timedelta(minutes=61)).isoformat(), depends_on=['factory/FAC-F1'])
     path = make_state([item])
@@ -483,8 +484,9 @@ def test_stuck_notices_follow_ready_slice(tmp_path, make_state, slice_data, monk
     notices = [notice for _, notice in store.notices()]
     assert notices[:3] == old
     stuck = notices[3]
-    assert (stuck['event'], stuck['reason'], stuck['rule']) == (
-        'stuck', 'not started: blocked (factory/FAC-F1)', 2)
+    assert stuck == {'at': NOW.isoformat(), 'id': item['id'], 'event': 'stuck',
+                     'text': f'"{item["title"]}" should have started at 16 November 22:59. It waits for "factory/FAC-F1". The Director checks it.',
+                     'since': item['slot'], 'reason': 'not started: blocked (factory/FAC-F1)', 'rule': 2}
     r.run()
     assert len(store.notices()) == 4
     data = state.load(path)
@@ -493,7 +495,7 @@ def test_stuck_notices_follow_ready_slice(tmp_path, make_state, slice_data, monk
     r.run()
     notices = [notice for _, notice in store.notices()]
     assert notices[-1] == {'at': NOW.isoformat(), 'id': item['id'], 'event': 'unstuck',
-                           'text': 'Moving again', 'since': item['slot'], 'rule': 2}
+                           'text': f'"{item["title"]}" is no longer stuck. Nothing to do.', 'since': item['slot'], 'rule': 2}
     r.run()
     assert len(store.notices()) == 5
     folder = tmp_path / 'bot'
@@ -725,3 +727,27 @@ def test_other_moves_and_failed_compare_retire_review(result):
     assert entry['cancel_pending'] is True
     runner.cancel_entry.assert_called_once_with(job, entry)
     assert item['log'] == [{'event': f'review: superseded review-1 on {OLD} by {NEW}'}]
+
+
+@pytest.mark.parametrize(('reason', 'result', 'expected'), [
+    ('no new log activity', None, '"Example" has not moved since 23:40. The Director checks it.'),
+    ('checks pending', None, '"Example" has waited for GitHub\'s tests since 23:40. The Director checks it.'),
+    ('not started: blocked (a, missing)', {'status': 'blocked', 'ids': ['a', 'missing']},
+     '"Example" should have started at 23:40. It waits for "Other", "missing". The Director checks it.'),
+    ('not started: resource busy, overlapping files (a)',
+     {'status': 'resource busy', 'reason': 'overlapping files', 'ids': ['a']},
+     '"Example" should have started at 23:40. "Other" changes the same files and goes first. The Director checks it.'),
+    ('not started: blocked, drain', {'status': 'blocked', 'reason': 'drain'},
+     '"Example" should have started at 23:40 and has not (blocked, drain). The Director checks it.'),
+])
+def test_stuck_text_reasons(reason, result, expected, monkeypatch):
+    from datetime import UTC
+    from zoneinfo import ZoneInfo
+    from cplane import digest, runner
+    monkeypatch.setattr(digest, 'LOCAL', ZoneInfo('Europe/Madrid'))
+    since = datetime(2026, 12, 9, 22, 40, tzinfo=UTC)
+    notice_at = datetime(2026, 12, 9, 22, 50, tzinfo=UTC)
+    assert runner.stuck_text({'title': 'Example'}, since, notice_at, reason, result,
+                             [{'id': 'a', 'title': 'Other'}]) == expected
+    assert runner.stuck_text({'title': 'Example'}, since, notice_at.replace(day=10), reason, result,
+                             [{'id': 'a', 'title': 'Other'}]) == expected.replace('23:40', '9 December 23:40')
