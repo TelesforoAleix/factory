@@ -793,3 +793,63 @@ def test_decision_follows_current_project_after_transfer(context):
     value(call(Workshop(store, project['id'], documents), 'answer_decision', decision=identifier, text='Recorded A'))
     assert store.chat_show(chats['feature']['id'])['feature'] == moved['id']
     assert 'Recorded A' in store.session_messages('factory', chats['feature']['id'])[-1]['text']
+
+
+def test_decision_command_close_and_answer(context):
+    from cplane.decisions import decision_answer, decision_close, decision_list
+    store, workshops, chats, *_ = context
+    identifier = value(call(workshops['feature'], 'raise_decision', text='Question', recommendation='A'))['decision']
+    assert [r['decision'] for r in decision_list(store)] == [identifier]
+    decision_answer(store, identifier, 'Yes', actor='chat:orchestrator')
+    assert 'Yes' in store.session_messages('factory', chats['feature']['id'])[-1]['text']
+    assert decision_list(store) == []
+    assert decision_list(store, all=True)[0]['actor'] == 'chat:orchestrator'
+    with pytest.raises(Exception, match='Decision is closed'):
+        decision_close(store, identifier, 'Again', actor='owner')
+
+
+def test_done_closes_only_open_decisions_from_feature_chat(context):
+    from cplane.decisions import decision_close, decision_list
+    store, workshops, chats, own, *_ = context
+    identifiers = [value(call(workshops['feature'], 'raise_decision', text='Question', recommendation='A'))['decision'] for _ in range(3)]
+    project = value(call(workshops['project'], 'raise_decision', text='Project question', recommendation='A'))['decision']
+    decision_close(store, identifiers[2], 'Settled')
+    messages_before = len(store.session_messages('factory', chats['feature']['id']))
+    with store.mutation():
+        item = store._feature(own)
+        store.connection.execute("UPDATE cplane_features SET stage='acceptance', review_passed=now() WHERE feature=%s", (item['feature'],))
+    store.feature_stage(own, 'done')
+    assert len(store.session_messages('factory', chats['feature']['id'])) == messages_before
+    records = {r['decision']: r for r in decision_list(store, all=True)}
+    assert all(records[i]['reason'] == 'the feature is done' for i in identifiers[:2])
+    assert records[identifiers[2]]['reason'] == 'Settled'
+    assert records[project]['status'] == 'open'
+    assert all(len([n for _, n in store.notices() if n.get('decision') == i and n.get('status') == 'closed']) == 1 for i in identifiers)
+
+
+def test_decision_cli_list_close_answer_and_actor(context, capsys):
+    from cplane.cli import main
+    store, workshops, chats, *_ = context
+    a, b = [value(call(workshops['feature'], 'raise_decision', text='Question', recommendation='A'))['decision'] for _ in range(2)]
+    assert main(['--actor', 'chat:orchestrator', 'decision', 'list']) == 0
+    records = json.loads(capsys.readouterr().out)
+    assert {r['decision'] for r in records} == {a, b}
+    assert all(r['age_seconds'] >= 0 and r['origin'] and r['holder'] for r in records)
+    assert main(['--actor', 'chat:orchestrator', 'decision', 'answer', a, 'Yes']) == 0
+    assert store.notices()[-1][1]['actor'] == 'chat:orchestrator'
+    assert main(['decision', 'close', b, 'Settled']) == 0
+    assert store.notices()[-1][1]['actor'] == 'owner'
+    assert main(['decision', 'close', b, 'Again']) != 0
+    assert main(['decision', 'list', '--all']) == 0
+    assert len(json.loads(capsys.readouterr().out.splitlines()[-1])) == 2
+
+
+def test_answer_to_archived_origin_closes_without_message(context):
+    from cplane.decisions import decision_answer
+    store, workshops, chats, *_ = context
+    identifier = value(call(workshops['feature'], 'raise_decision', text='Question', recommendation='A'))['decision']
+    store.chat_archive(chats['feature']['id'])
+    before = store.session_messages('factory', chats['feature']['id'])
+    decision_answer(store, identifier, 'Yes', actor='owner')
+    assert store.session_messages('factory', chats['feature']['id']) == before
+    assert store.notices()[-1][1]['status'] == 'closed'

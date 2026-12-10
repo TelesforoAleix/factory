@@ -321,3 +321,10 @@ message. Building it after workspace preparation also covers a folder lost after
 claim. The feature record replaces the repeated opening message; resumed CLI
 sessions keep their own memory. This gives short replies their immediate context
 without treating an old request as the new task.
+
+## 2026-12-10 — Home attention follows the record
+
+Owner-held decisions remain visible until closed, even after the chat is read.
+A feature reaching Done closes its own chat's outstanding decisions; the
+orchestrator can also answer or close decisions and route inbox entries.
+Acceptance checks belong with the orchestrator.

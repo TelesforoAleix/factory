@@ -150,9 +150,10 @@ test.each([false, true])('log follows unlinked and starts folded only on phone (
   expect(screen.getByText('Showing the most recent 200 moves.')).toBeTruthy();
 });
 
-test('acceptance links to the feature checks', () => {
-  render(<MemoryRouter><Attention item={{kind:'acceptance',id:'FAC-F1',title:'Checks',text:'Run the checks'}} act={() => {}}/></MemoryRouter>);
-  expect(screen.getByText('Acceptance')).toBeTruthy();
-  expect(screen.getByText('Run the checks')).toBeTruthy();
-  expect(screen.getByRole('link', {name:'Open feature'}).getAttribute('href')).toBe('/pipeline/FAC-F1');
+test('owner decision shows its source, question, recommendation and holding chat', () => {
+  render(<MemoryRouter><Attention item={{kind:'decision', id:'d1', title:'Feature chat', text:'Choose?', recommendation:'Use A', chat:12}} act={() => {}}/></MemoryRouter>);
+  expect(screen.getByText('Feature chat')).toBeTruthy();
+  expect(screen.getByText('Choose?')).toBeTruthy();
+  expect(screen.getByText('Use A', {exact:false}).textContent).toBe('Recommendation: Use A');
+  expect(screen.getByRole('link', {name:'Open chat'}).getAttribute('href')).toBe('/chats/12');
 });

@@ -30,7 +30,7 @@ def home_data(store, board, clean, view):
     allowed = os.environ.get('CPLANE_INSTALL_REPOS', '').split(',')
     installing = {s['id'] for s, _ in pending(data)}
     attention = []
-    orchestrator_count = 0
+    orchestrator_count = sum(f['stage'] == 'acceptance' for f in features)
     owner_waiting = []
 
     def add(kind, identifier, since, **fields):
@@ -73,14 +73,32 @@ def home_data(store, board, clean, view):
             since, reason = stalled
             if (s['id'], since.isoformat(), reason) in stuck_notices:
                 add('stuck', s['id'], since.isoformat(), project=project, title=clean(s['title']), text=reason)
-    by_chat = {c['id']: c for c in chats}
+    by_chat = {c['id']: c for c in public_chat_result(store.chats())}
+    decisions = {n['decision']: n for n in notices if n.get('event') == 'workshop-decision'}
+    for record in decisions.values():
+        if record['status'] != 'owner':
+            continue
+        origin = by_chat.get(record['origin'])
+        holder = by_chat.get(record['holder'])
+        if holder:
+            title = record.get('origin_title', '')
+            if origin and origin.get('feature'):
+                title = f"{origin['feature']} · {title}"
+            add('decision', record['decision'], record['at'], project=origin.get('project') if origin else None,
+                chat=holder['id'], title=clean(title),
+                text=clean(record['text']), recommendation=clean(record['recommendation']))
+    successes = store.chat_last_successes() if hasattr(store, 'chat_last_successes') else {}
     paused_notices = {n.get('chat'): n for n in notices if n.get('event') == 'chat-paused'}
     for n in notices:
         c = by_chat.get(n.get('chat'))
-        unread = (c and n.get('event') in ('owner-check', 'chat-paused')
+        unread = (c and n.get('event') in ('owner-check', 'chat-paused', 'chat-failure')
                   and (not c.get('last_read_at')
                        or datetime.fromisoformat(c['last_read_at']) < datetime.fromisoformat(n['at'])))
-        decision = n.get('event') == 'owner-check' and unread
+        duplicate = any(n.get('text', '').startswith('Decision: ' + identifier + '\n') for identifier in decisions)
+        success = successes.get(n.get('chat'))
+        recovered = (n.get('reason') == 'chat-failed' and success
+                     and datetime.fromisoformat(success) > datetime.fromisoformat(n['at']))
+        decision = n.get('event') in ('owner-check', 'chat-failure') and unread and not duplicate and not recovered
         needs_help = c and c['kind'] in ('project', 'orchestrator')
         paused = (n.get('event') == 'chat-paused' and c and c.get('auto_paused')
                   and (needs_help or unread) and paused_notices[c['id']] is n)
@@ -100,11 +118,7 @@ def home_data(store, board, clean, view):
         add('limit', 'pipeline', since, project=None, text=f"Waiting limit full ({len(waiting)}/{limits['waiting_limit']})")
     if hasattr(store, 'testing_review_waits'):
         attention.extend({**a, 'title': clean(a['title']), 'text': clean(a['text'])} for a in store.testing_review_waits())
-    for feature in features:
-        if feature['stage'] == 'acceptance':
-            add('acceptance', feature['id'], None, project=feature['project'],
-                title=clean(feature['title']), text='Run the checks')
-    order = {k: i for i, k in enumerate(('acceptance', 'failure', 'approval', 'install', 'decision', 'question', 'testing-review', 'stuck', 'limit'))}
+    order = {k: i for i, k in enumerate(('failure', 'approval', 'install', 'decision', 'question', 'testing-review', 'stuck', 'limit'))}
     attention.sort(key=lambda a: (order[a['kind']], a['since'] or ''))
     ordered = store.ordered_slices(slices) if hasattr(store, 'ordered_slices') else slices
     def slice_summary(s):

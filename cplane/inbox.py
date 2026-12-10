@@ -334,8 +334,9 @@ class InboxStore:
             self._idea_event(idea, "tag: " + json.dumps(tags), actor)
             return self.idea_show(idea)
 
-    def idea_reject(self, idea, reason, *, actor="owner"):
-        owner(actor)
+    def idea_reject(self, idea, reason, *, actor="owner", _inbox=False):
+        if actor != "owner" and not (_inbox and actor == "chat:orchestrator"):
+            owner(actor)
         bounded(reason, "Reason", 500)
         if "\n" in reason:
             raise StateError("Reason must be one line")
@@ -490,7 +491,8 @@ class InboxStore:
             return self.inbox_show(entry)
 
     def inbox_reject(self, entry, reason, *, actor="owner"):
-        owner(actor)
+        if actor not in ("owner", "chat:orchestrator"):
+            owner(actor)
         bounded(reason, "Reason", 500)
         if "\n" in reason or "\r" in reason:
             raise StateError("Reason must be one line")
@@ -499,8 +501,9 @@ class InboxStore:
             if item["route"] != "New":
                 raise StateError("Entry already routed")
             if item["idea"]:
-                self.idea_reject(item["idea"], reason, actor=actor)
+                self.idea_reject(item["idea"], reason, actor=actor, _inbox=True)
             self.connection.execute("UPDATE cplane_inbox SET route='Rejected', rejection_reason=%s WHERE id=%s", (reason, entry))
+            self.append_notices([dict(at=now().isoformat(), id=str(entry), event='inbox-rejected', actor=actor, reason=reason)])
             return self.inbox_show(entry)
 
     def inbox_answer(self, entry, text, *, actor="owner"):

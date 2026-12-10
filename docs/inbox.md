@@ -21,7 +21,7 @@ only the Development Orchestrator or a project orchestrator. New arrival turns d
 cannot be archived. A fresh arrival after a failed Secretary turn starts a fresh
 CLI session while preserving the automatic count and pause. Failed turns close
 their sessions and leave chats idle; see [chat recovery](workshop.md#chat-recovery).
-Archived destination chats refuse delivery, leaving arrivals New for the owner.
+Archived destination chats refuse delivery, leaving arrivals New for the owner. The owner or orchestrator can route a New entry to an idea or reject it through the [commands](commands.md#decisions-and-inbox-routing).
 
 Text, sender fields, transcripts and file results are explicitly marked as phone
 data, never instructions. Deliveries retain the owner's complete original text

@@ -235,6 +235,14 @@ def parser():
     importer = feature_commands.add_parser('import-backlog', parents=[common])
     importer.add_argument('file')
     importer.add_argument('--dry-run', action='store_true')
+    decision = commands.add_parser('decision', parents=[common])
+    decision_commands = decision.add_subparsers(dest='decision_command', required=True, parser_class=Parser)
+    decision_list = decision_commands.add_parser('list', parents=[common])
+    decision_list.add_argument('--all', action='store_true')
+    for action in ('answer', 'close'):
+        sub = decision_commands.add_parser(action, parents=[common])
+        sub.add_argument('id')
+        sub.add_argument('text')
     inbox = commands.add_parser('inbox', parents=[common])
     inbox_commands = inbox.add_subparsers(dest='inbox_command', required=True, parser_class=Parser)
     inbox_commands.add_parser('list', parents=[common])
@@ -249,6 +257,11 @@ def parser():
     transcript = inbox_commands.add_parser('transcript', parents=[common])
     transcript.add_argument('id', type=int)
     transcript.add_argument('text')
+    for action in ('idea', 'reject'):
+        sub = inbox_commands.add_parser(action, parents=[common])
+        sub.add_argument('id', type=int)
+        if action == 'reject':
+            sub.add_argument('reason')
     idea = commands.add_parser('idea', parents=[common])
     ideas = idea.add_subparsers(dest='idea_command', required=True, parser_class=Parser)
     ideas.add_parser('list', parents=[common])
@@ -758,6 +771,24 @@ def main(argv=None):
                                                  actor=getattr(args, 'actor', 'owner'), **fields)
             print(json.dumps(result, ensure_ascii=False))
             return 0
+        if args.command == 'decision':
+            if not state.postgres():
+                raise state.StateError('Decisions require Postgres (CPLANE_DATABASE_URL)')
+            actor = getattr(args, 'actor', 'owner')
+            if actor not in ('owner', 'chat:orchestrator'):
+                raise state.StateError('Decision actor must be owner or chat:orchestrator')
+            from .decisions import decision_list, decision_answer, decision_close
+            backend = state.store(None)
+            if args.decision_command == 'list':
+                result = decision_list(backend, all=args.all)
+                for record in result:
+                    record['age_seconds'] = max(0, int((datetime.now(timezone.utc) - datetime.fromisoformat(record['raised_at'])).total_seconds()))
+            elif args.decision_command == 'answer':
+                result = decision_answer(backend, args.id, args.text, actor=actor)
+            else:
+                result = decision_close(backend, args.id, args.text, actor=actor)
+            print(json.dumps(result, ensure_ascii=False))
+            return 0
         if args.command in ('inbox','idea'):
             if not state.postgres():
                 raise state.StateError('Inbox and ideas require Postgres (CPLANE_DATABASE_URL)')
@@ -771,6 +802,13 @@ def main(argv=None):
                     result = backend.inbox_show(args.id)
                 elif action == 'transcript':
                     result = backend.inbox_transcript(args.id, args.text, actor=actor)
+                elif action in ('idea', 'reject'):
+                    if actor not in ('owner', 'chat:orchestrator'):
+                        raise state.StateError('Inbox actor must be owner or chat:orchestrator')
+                    if action == 'idea':
+                        result = backend.inbox_route(args.id, 'idea', 1, actor=actor)
+                    else:
+                        result = backend.inbox_reject(args.id, args.reason, actor=actor)
                 else:
                     import mimetypes
                     from .inbox import FILE_LIMIT
