@@ -6149,15 +6149,15 @@
         {
           "path": "cplane/sessions.py",
           "lines": [
-            430,
-            442
+            432,
+            444
           ]
         },
         {
           "path": "cplane/stores.py",
           "lines": [
-            450,
-            470
+            436,
+            456
           ]
         },
         {
@@ -6165,6 +6165,38 @@
           "lines": [
             104,
             114
+          ]
+        }
+      ]
+    },
+    {
+      "id": "chat-fresh-background",
+      "doc": "ARCHITECTURE.md",
+      "doc_lines": [
+        52,
+        53
+      ],
+      "text": "After workspace preparation, sessions obtains fresh-chat background from the store.",
+      "sources": [
+        {
+          "path": "cplane/sessions.py",
+          "lines": [
+            339,
+            341
+          ]
+        },
+        {
+          "path": "cplane/stores.py",
+          "lines": [
+            364,
+            367
+          ]
+        },
+        {
+          "path": "cplane/chat_context.py",
+          "lines": [
+            140,
+            157
           ]
         }
       ]
@@ -6344,8 +6376,8 @@
         {
           "path": "cplane/sessions.py",
           "lines": [
-            428,
-            428
+            430,
+            430
           ]
         }
       ]

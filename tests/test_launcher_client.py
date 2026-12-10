@@ -309,6 +309,7 @@ def test_session_delivery_io_ownership(boundary, monkeypatch):
     turn = dict(id=7, text='hello', session=dict(id=1, area='homelab', tool='claude',
                 model='synthetic', effort='low', cli_session_id=None))
     store = Mock()
+    store.fresh_session_context.return_value = 'background'
     sessions._execute_turn(turn, store, {})
     assert requests[-1] == dict(op='own', role='run', folder_id='session-turn-7/io')
     store.finish_session_turn.assert_called_once_with(turn, 'hello', 'saved-id')

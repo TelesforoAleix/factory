@@ -49,8 +49,8 @@ launcher. `runner` runs `cplane --actor runner run --every 60`: one locked pass,
 then a wait, repeated. `store` keeps every slice document in Postgres and checks
 each write against `schema/slices.schema.json`.
 Long-lived chats remain in `cplane_sessions`; `cplane_chat_sessions` records their
-working memories and close notes. The store owns this lifecycle; see
-[chat recovery](docs/workshop.md#chat-recovery) for its triggers.
+working memories and close notes. The store owns this lifecycle and builds fresh-chat
+background after workspace preparation; see [chat recovery](docs/workshop.md#chat-recovery).
 `contracts` imports only the standard library and `jsonschema`, so other repositories' CI can install and run it.
 
 ## Flow

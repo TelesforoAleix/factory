@@ -315,6 +315,7 @@ def test_turn_records_pushes_or_delivery_refusal(tmp_path, monkeypatch, notice):
     adapter.deliver.return_value = ['a' * 40]
     monkeypatch.setattr(sessions, 'Planning', lambda _: adapter)
     store = Mock()
+    store.fresh_session_context.return_value = 'background'
     sessions.execute_turn(turn, store)
     args = store.finish_session_turn.call_args
     assert args.args[2] == 'synthetic'

@@ -54,12 +54,19 @@ the harness or model closes the session immediately for a chat override, or at
 the next turn for role defaults; changing effort preserves it. Switching back to
 a previous harness always starts fresh. The owner can also close an idle session
 with [the chat close command](commands.md#closing-a-chat-session).
-Messages are never rewritten or deleted. Fresh CLI sessions receive
-bounded background marked as finished: the chat description, the opening record
-for feature chats, and up to eight recent owner messages and successful assistant
-replies. This also supplies context when a provider switch starts a new CLI session.
-Existing workspaces keep their skill snapshot and pass the same ownership, mode
-and export checks as a resumed session. Owner messages sent from Library use the same recovery path.
+Messages are never rewritten or deleted. After workspace preparation, each fresh
+CLI session receives a marked background followed by the current message. It
+contains the last close note, a current state page and up to ten earlier owner
+messages and finished assistant replies, bounded to 16,000 characters; a failed
+owner turn is marked. The state page is bounded to 8,000 characters and covers
+waiting work, relevant open decisions, open work, changes since the last close
+by other actors, and parked features. Feature chats see their feature and its
+summary, project chats their project, and other kinds all projects. Lower-priority
+sections are shortened first. The feature record replaces the opening message.
+A resumed CLI session receives no background. Provider switches and lost folders
+both use the fresh path. Existing workspaces keep their skill snapshot and pass
+the same ownership, mode and export checks as a resumed session. Owner messages
+sent from Library use the same recovery path.
 
 Chats call `add_slice` with a brief and a required level (`light`, `standard` or
 `strong`). It creates a ready slice with the stored brief and level; the platform

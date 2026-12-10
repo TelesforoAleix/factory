@@ -157,6 +157,7 @@ def test_execute_turn_passes_snapshot_to_record(tmp_path, monkeypatch):
     expected = run_records.chat_context(tmp_path, turn['session'], ['homelab'])
     monkeypatch.setattr(sessions.subprocess, 'run', execute)
     store = Mock()
+    store.fresh_session_context.return_value = 'background'
     sessions.execute_turn(turn, store)
     assert store.run_record_add.call_args.kwargs['context'] == expected
     # Service recovery uses the saved identity after the workspace has changed.
