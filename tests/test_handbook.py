@@ -31,6 +31,12 @@ def test_missing_skill_fails(tmp_path, monkeypatch):
         handbook.pack('executor')
 
 
+def test_reviewer_card_includes_check_after_install():
+    text, skills = handbook.pack('reviewer')
+    assert '# Role card: Reviewer' in text
+    assert [skill['name'] for skill in skills] == ['slice-review', 'check-after-install']
+
+
 @pytest.mark.parametrize(('role', 'expected'), [
     ('director', ['grilling', 'design', 'brief', 'sign-off', 'keep-moving', 'testing-review', 'talk-with-owner', 'diagnose', 'choose-next', 'check-direction', 'keep-handbook', 'research']),
     ('project-orchestrator', ['grilling', 'design', 'brief', 'cut', 'sign-off', 'keep-moving', 'testing-review', 'talk-with-owner', 'diagnose', 'research', 'user-story']),
