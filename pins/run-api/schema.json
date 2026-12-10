@@ -55,6 +55,20 @@
             ],
             "title": "Outcome"
           },
+          "skills_opened": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Skills Opened"
+          },
           "started_at": {
             "anyOf": [
               {
