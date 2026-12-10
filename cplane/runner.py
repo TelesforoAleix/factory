@@ -1770,7 +1770,7 @@ class Runner:
         goal = job["brief"] + Runner.assignment(job, write=True)
         if role == "cut":
             goal = (
-                "Follow the `cut` skill.\n"
+                "You cut this slice into tickets. Before anything else, open the `cut` skill and follow it. The brief below is what the tickets must build; do not build it yourself.\n"
                 + goal
                 + '\nCommit the failing tests. End with kind "handover" and the fenced JSON plan.'
             )
@@ -1797,13 +1797,16 @@ class Runner:
     def review_goal(job):
         from .handbook import pack
         text, _ = pack("reviewer")
-        goal = "Follow the `slice-review` skill.\n" + job["brief"]
+        goal = ("You are the Reviewer of this slice. Before anything else, open the `slice-review` skill and follow it. Change nothing.\n"
+                "The brief and the answers below were written for the executor. Check the work against them; do not carry them out.\n\n"
+                "# The executor's brief\n\n" + job["brief"])
         if job.get("answers"):
-            goal += "\n\nAnswers given during the slice (they replace the brief where they differ):"
+            goal += "\n\n# Answers the executor got during the slice\nThey replace the brief where they differ."
             for answer in job["answers"]:
                 goal += f"\n\nQuestion: {answer['question']}\nAnswer: {answer['answer']}"
-        goal += Runner.assignment(job)
+        goal += "\n\n# Your assignment" + Runner.assignment(job)
         goal += '\nFor this run, end with kind "handover" (superseding the skill final kind). Return the verdict JSON first; prose may follow.'
+        goal += "\nYou are the Reviewer: return a verdict, not a handover of the executor's work."
         return text + goal
 
     @staticmethod
