@@ -595,7 +595,7 @@ def test_failed_turn_notice_rate_limit(pg_store, kind):
         pg_store.session_messages('factory', sid, f'Try {number}')
         turn = pg_store.claim_session_turn()
         assert turn['session']['id'] == sid
-        pg_store.finish_session_turn(turn, 'Synthetic failure', failed=True)
+        pg_store.finish_session_turn(turn, 'Synthetic failure.', failed=True)
         if number == 1:
             with pg_store.mutation():
                 pg_store.connection.execute("UPDATE cplane_notices SET document=jsonb_set(document, '{at}', to_jsonb((clock_timestamp() - interval '61 minutes')::text)) WHERE document->>'event'='owner-check' AND document->>'chat'=%s", (str(sid),))

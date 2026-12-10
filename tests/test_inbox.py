@@ -599,7 +599,8 @@ def test_failed_project_takes_inbox_and_preserves_other_provider(store):
     store.inbox_route(entry["id"], "feedback", 1, project=project["project"])
     chat = store.chat_show(sid)
     assert chat["state"] == "idle" and chat["cli_session_id"] is None
-    saved = store.connection.execute("SELECT tool_sessions FROM cplane_sessions WHERE id=%s", (sid,)).fetchone()[0]
+    with store.mutation():
+        saved = store.connection.execute("SELECT tool_sessions FROM cplane_sessions WHERE id=%s", (sid,)).fetchone()[0]
     assert saved == {("claude" if chat["tool"] == "codex" else "codex"): "other"}
     assert [m["text"] for m in store.session_messages("factory", sid)][-2] == "New session started"
 

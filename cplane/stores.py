@@ -395,7 +395,7 @@ class PostgresStore(ModelStore, RoleStore, InboxStore, FeatureStore, RunRecordSt
                 if not recent:
                     self.append_notices([dict(at=now().isoformat(), id=f"chat:{chat['id']}",
                                               chat=chat['id'], event='owner-check', reason='chat-failed',
-                                              text=f"{chat['title']}: the chat failed: {reply}. The next message starts it again.")])
+                                              text=f"{chat['title']}: the chat failed: {reply.rstrip('.')}. The next message starts it again.")])
             if not failed:
                 self.finish_testing_review(turn)
                 self.finish_inbox_turn(turn, reply)
