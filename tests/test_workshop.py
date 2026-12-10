@@ -814,10 +814,12 @@ def test_done_closes_only_open_decisions_from_feature_chat(context):
     identifiers = [value(call(workshops['feature'], 'raise_decision', text='Question', recommendation='A'))['decision'] for _ in range(3)]
     project = value(call(workshops['project'], 'raise_decision', text='Project question', recommendation='A'))['decision']
     decision_close(store, identifiers[2], 'Settled')
+    messages_before = len(store.session_messages('factory', chats['feature']['id']))
     with store.mutation():
         item = store._feature(own)
         store.connection.execute("UPDATE cplane_features SET stage='acceptance', review_passed=now() WHERE feature=%s", (item['feature'],))
     store.feature_stage(own, 'done')
+    assert len(store.session_messages('factory', chats['feature']['id'])) == messages_before
     records = {r['decision']: r for r in decision_list(store, all=True)}
     assert all(records[i]['reason'] == 'the feature is done' for i in identifiers[:2])
     assert records[identifiers[2]]['reason'] == 'Settled'
