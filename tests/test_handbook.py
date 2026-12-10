@@ -66,10 +66,36 @@ def test_run_goals(kind, role, playbook, tmp_path, monkeypatch):
     job = {'brief': 'SYNTHETIC BRIEF', 'branch': 'slice/example', 'base': 'abc'}
     goal = Runner.review_goal(job) if kind == 'review' else Runner.work_goal(job, kind)
     text, _ = handbook.pack(role)
-    assert goal.startswith(text + f'Follow the `{playbook}` skill.\n')
+    openings = {
+        'slice': 'Follow the `implement` skill.\n',
+        'cut': 'You cut this slice into tickets. Before anything else, open the `cut` skill and follow it. The brief below is what the tickets must build; do not build it yourself.\n',
+        'review': 'You are the Reviewer of this slice. Before anything else, open the `slice-review` skill and follow it. Change nothing.\nThe brief and the answers below were written for the executor. Check the work against them; do not carry them out.\n',
+    }
+    assert goal.startswith(text + openings[kind])
     assert instructions(playbook) not in goal
     assert goal.index('SYNTHETIC BRIEF') > len(text)
     assert 'PRIVATE SUMMARY' not in goal
+
+
+def test_slice_goal_unchanged():
+    from cplane.runner import Runner
+
+    job = {'brief': 'Brief', 'branch': 'slice/example', 'base': 'abc'}
+    text, _ = handbook.pack('executor')
+    assert Runner.work_goal(job, 'slice') == text + (
+        'Follow the `implement` skill.\nBrief\n\n'
+        'Runner assignment: use branch slice/example. This assigned branch overrides any branch named in the brief. '
+        'The pinned base commit is abc. Commit all of your work on this branch, in one or more commits with plain messages, before you end. '
+        'Do not push and do not open a PR: the platform delivers your commits, and Factory opens the PR.\n'
+        'For this run, end with kind "handover" (superseding any brief final kind). Begin the body with a fenced JSON object '
+        'with branch, title, body (PR description), node_steps (text or null) and contract_changes. '
+        'Set contract_changes to null, or, when the PR changes the shape or meaning of a contract listed in '
+        'docs/contracts.md, to a non-empty list of {"name": contract, "version": new version, '
+        '"users": ["owner/name", ...]} with every user repository named. '
+        'Factory opens the PR, checks CI, obtains required approval, and merges it. '
+        'If blocked before committing, commit nothing and explain why in the PR body; Factory raises that as a question. '
+        'A message "merged as <sha>" asks you for your final handover.'
+    )
 
 
 def test_harness_files(tmp_path):

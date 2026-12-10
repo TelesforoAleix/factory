@@ -1038,8 +1038,9 @@ def test_review_goal_includes_delivered_answers_in_order(setup, flow):
         r.run()
     job = r.jobs["voice/W1"]
     goal = job["requests"]["review-1"]["request"]["work"]["goal"]
-    section = "Answers given during the slice (they replace the brief where they differ):"
-    assert goal.index(job["brief"]) < goal.index(section) < goal.index("Runner assignment:")
+    section = "# Answers the executor got during the slice\nThey replace the brief where they differ."
+    assert goal.index("# The executor's brief") < goal.index(job["brief"]) < goal.index(section) < goal.index("# Your assignment") < goal.index("Runner assignment:")
+    assert goal.endswith("You are the Reviewer: return a verdict, not a handover of the executor's work.")
     assert "Question: Pause?\nAnswer: Continue\n\nQuestion: Which rule?\nAnswer: Use B" in goal
 
 
@@ -1049,7 +1050,9 @@ def test_review_goal_omits_answers_section_when_empty(setup):
     api.finish(current(r), body=pr_reply())
     r.run()
     goal = r.jobs["voice/W1"]["requests"]["review-1"]["request"]["work"]["goal"]
-    assert "Answers given during the slice" not in goal
+    assert "# Answers the executor got during the slice" not in goal
+    assert goal.index("# The executor's brief") < goal.index(r.jobs["voice/W1"]["brief"]) < goal.index("# Your assignment") < goal.index("Runner assignment:")
+    assert goal.endswith("You are the Reviewer: return a verdict, not a handover of the executor's work.")
 
 
 def test_no_slice_process_or_usage_call_is_possible(setup, monkeypatch):
