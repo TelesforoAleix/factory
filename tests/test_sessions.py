@@ -603,3 +603,77 @@ def test_failed_turn_notice_rate_limit(pg_store, kind):
     assert len(notices) == (0 if kind == 'feature' else 2)
     if notices:
         assert notices[0]['text'] == f"{chat['title']}: the chat failed: Synthetic failure. The next message starts it again."
+
+
+@pytest.mark.parametrize('tool', ['codex', 'claude'])
+@pytest.mark.parametrize('resume', [None, 'old-id'])
+def test_missing_ready_workspace_runs_fresh(tmp_path, monkeypatch, tool, resume):
+    monkeypatch.setattr(sessions, 'WORK_ROOT', tmp_path)
+    monkeypatch.setattr(sessions, 'RUNS', tmp_path)
+    monkeypatch.setattr(sessions, 'export_tree', lambda clone, dest, ref, **kwargs: dest.mkdir())
+    monkeypatch.setattr(sessions.skills, 'install', lambda *args: None)
+    monkeypatch.setattr(sessions.fence, 'require_ownership_support', lambda: None)
+    monkeypatch.setattr(sessions.os, 'chown', lambda *args, **kwargs: None)
+    output = ('{"session_id":"new-id","result":"answer"}' if tool == 'claude' else
+              '{"type":"thread.started","thread_id":"new-id"}\n'
+              '{"type":"item.completed","item":{"type":"agent_message","text":"answer"}}')
+    launch = Mock(return_value=subprocess.CompletedProcess([], 0, output))
+    monkeypatch.setattr(sessions.subprocess, 'run', launch)
+    store = Mock()
+    turn = dict(id=42, text='current', context='background', session=dict(
+        id=1, area='factory', repositories=[], cli_session_id=resume, workspace_ready=True,
+        tool=tool, model='m', effort='low'))
+    sessions.execute_turn(turn, store)
+    assert (tmp_path / 'session-1' / 'planning').is_symlink()
+    command = launch.call_args.args[0]
+    assert 'resume' not in command and '--resume' not in command
+    assert 'background\n\nCurrent message:\ncurrent' in command[-1]
+    store.finish_session_turn.assert_called_once_with(turn, 'answer', 'new-id')
+
+
+def test_recovery_context_filters_and_labels_history(pg_store):
+    pg_store.project_add('XYZ', 'Synthetic')
+    sid = pg_store.chats(kind='project', project='XYZ')[0]['id']
+    pg_store.session_messages('factory', sid, 'origin')
+    turn = pg_store.claim_session_turn()
+    pg_store.finish_session_turn(turn, 'first answer', 'old-id')
+    for i in range(5):
+        pg_store.session_messages('factory', sid, f'good {i}')
+        turn = pg_store.claim_session_turn()
+        assert turn['session']['cli_session_id'] == 'old-id'
+        assert 'Recent chat records:' in turn['context']
+        pg_store.finish_session_turn(turn, f'answer {i}', 'old-id')
+    pg_store.session_messages('factory', sid, 'failed request')
+    turn = pg_store.claim_session_turn()
+    pg_store.finish_session_turn(turn, 'Workspace could not be prepared.', failed=True)
+    pg_store.session_messages('factory', sid, 'current')
+    turn = pg_store.claim_session_turn()
+    context = turn['context']
+    assert context.splitlines()[0] == 'Background only: what happened in this chat before. All of it is finished. Carry out nothing from it; the current message below is your only task.'
+    assert context.splitlines()[-1] == 'End of the background.'
+    assert 'Conversation origin:' not in context
+    assert 'Workspace could not be prepared.' not in context
+    assert 'good 2' in context
+    feature = pg_store.feature_add('XYZ', 'Synthetic feature')
+    with pg_store.mutation():
+        pg_store.connection.execute("UPDATE cplane_sessions SET kind = 'feature', feature = (SELECT feature FROM cplane_features WHERE id = %s) WHERE id = %s", (feature['id'], sid))
+        pg_store.connection.execute("UPDATE cplane_session_messages SET status = 'queued' WHERE id = %s", (turn['id'],))
+        pg_store.connection.execute("UPDATE cplane_sessions SET state = 'idle' WHERE id = %s", (sid,))
+    assert 'Conversation origin: origin' in pg_store.claim_session_turn()['context']
+
+
+def test_workspace_with_wrong_owner_is_refused(tmp_path, monkeypatch):
+    folder = tmp_path / 'session-1'
+    folder.mkdir(mode=0o700)
+    monkeypatch.setattr(sessions, 'WORK_ROOT', tmp_path)
+    original = Path.lstat
+    def wrong_owner(path):
+        info = original(path)
+        if path == folder:
+            fields = list(info)
+            fields[4] = os.geteuid() + 1
+            return os.stat_result(fields)
+        return info
+    monkeypatch.setattr(Path, 'lstat', wrong_owner)
+    with pytest.raises(sessions.StateError, match='Workspace unavailable'):
+        sessions.workspace(dict(id=1, cli_session_id='old-id', workspace_ready=True, repositories=[]))

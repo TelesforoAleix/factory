@@ -335,24 +335,29 @@ class PostgresStore(ModelStore, RoleStore, InboxStore, FeatureStore, RunRecordSt
             owner_message = self.connection.execute(
                 "SELECT max(id) FROM cplane_session_messages WHERE session = %s AND role = 'owner'",
                 (row[1],)).fetchone()[0]
+            session['_restart'] = self.connection.execute(
+                "SELECT EXISTS (SELECT 1 FROM cplane_session_messages WHERE session = %s "
+                "AND role = 'system' AND text = 'New session started' AND id < %s)",
+                (row[1], row[0])).fetchone()[0]
+            from .text_bounds import cut
+            records = self.connection.execute(
+                'SELECT role, text FROM cplane_session_messages WHERE session = %s AND id < %s '
+                "AND (role = 'owner' OR (role = 'assistant' AND status = 'done')) ORDER BY id DESC LIMIT 8",
+                (row[1], row[0])).fetchall()
+            opening = self.connection.execute(
+                'SELECT text FROM cplane_session_messages WHERE session = %s AND id < %s ORDER BY id LIMIT 1',
+                (row[1], row[0])).fetchone()
             context = ''
-            if not session['cli_session_id']:
-                session['_restart'] = self.connection.execute(
-                    "SELECT EXISTS (SELECT 1 FROM cplane_session_messages WHERE session = %s "
-                    "AND role = 'system' AND text = 'New session started' AND id < %s)",
-                    (row[1], row[0])).fetchone()[0]
-                from .text_bounds import cut
-                records = self.connection.execute(
-                    'SELECT role, text FROM cplane_session_messages WHERE session = %s AND id < %s '
-                    "AND role IN ('owner', 'assistant') ORDER BY id DESC LIMIT 8", (row[1], row[0])).fetchall()
-                opening = self.connection.execute(
-                    'SELECT text FROM cplane_session_messages WHERE session = %s AND id < %s ORDER BY id LIMIT 1',
-                    (row[1], row[0])).fetchone()
-                if opening:
-                    context = (f"Chat: {session['title']}\nProject: {session['project'] or '(none)'}\n"
-                               f"Feature: {session['feature'] or '(none)'}\n"
-                               f"Conversation origin: {cut(opening[0], 1200)}\n\nRecent chat records:\n" +
-                               '\n\n'.join(f'{role}: {cut(text, 1600)}' for role, text in reversed(records)))
+            if opening:
+                origin = (f"Conversation origin: {cut(opening[0], 1200)}\n\n"
+                          if session['kind'] == 'feature' else '')
+                context = ("Background only: what happened in this chat before. All of it is finished. "
+                           "Carry out nothing from it; the current message below is your only task.\n"
+                           f"Chat: {session['title']}\nProject: {session['project'] or '(none)'}\n"
+                           f"Feature: {session['feature'] or '(none)'}\n"
+                           f"{origin}Recent chat records:\n" +
+                           '\n\n'.join(f'{role}: {cut(text, 1600)}' for role, text in reversed(records)) +
+                           '\nEnd of the background.')
             return dict(id=row[0], session=session, text=row[2], context=context, role=row[4], automatic=row[5],
                         owner_message=owner_message)
 
