@@ -433,6 +433,17 @@ class BranchConflict(state.StateError):
     pass
 
 
+class SkillPackError(state.StateError):
+    pass
+
+
+def pack_attention(item):
+    attention = item.get("attention") or {}
+    return (attention.get("kind") == "escalation" and any(
+        entry.get("event") == "skill pack failure" and entry.get("at") == attention.get("since")
+        for entry in item.get("log", [])))
+
+
 class GitHubReadError(state.StateError):
     pass
 
@@ -526,7 +537,8 @@ class GitHub:
                 return None
 
         snapshot = Snapshot(sha, fetch)
-        snapshot.paths = tuple(blobs)
+        snapshot.paths = tuple(e["path"] for e in tree["tree"])
+        snapshot.modes = {e["path"]: e.get("mode") for e in tree["tree"]}
         return snapshot
 
     def compare_files(self, repo, base, tip):
@@ -956,6 +968,10 @@ class Runner:
         first_line = body.partition("\n")[0]
         self.log(item, f"{kind}: {first_line}", True)
 
+    def pack_failure(self, item, error):
+        self.attention(item, "escalation", str(error))
+        self.log(item, "skill pack failure")
+
     def slice_failure(self, item, stage):
         if isinstance(sys.exception(), fence.deny.Denied):
             self.attention(item, "escalation", str(sys.exception()))
@@ -1135,6 +1151,14 @@ class Runner:
 
     def deliver(self, item):
         job = self.jobs.get(item["id"])
+        if pack_attention(item):
+            if item["attention"]["answer"] is None:
+                return
+            item["attention"] = None
+            item["state"] = "issued" if job else "ready"
+            if not job:
+                self.start(item)
+            return
         if item["state"] == "ready" and job and self.restartable(job, item):
             return
         run_records.owner_wait(self, item, job)
@@ -1337,6 +1361,8 @@ class Runner:
             self.defer(item, "deferred: platform run API unavailable")
         except GitHubReadError:
             self.defer(item, "deferred: GitHub read unavailable")
+        except SkillPackError as error:
+            self.pack_failure(item, error)
         except state.StateError as error:
             self.attention(item, "escalation", str(error))
         except Exception:
@@ -1490,6 +1516,48 @@ class Runner:
             + purpose
         )
 
+    def skill_pack(self, item, job, role, checkout):
+        from . import handbook, skills
+
+        card = {"slice": "executor", "cut": "project-orchestrator", "review": "reviewer"}[role]
+        text, selected = handbook.pack(card)
+        revision = text.splitlines()[0][9:]
+        commit = self.github.default_tip(item["repo"]) if role == "review" else checkout
+        snap = self.github.snapshot(item["repo"], commit)
+        entries = {s["name"]: (skills.render(s["name"]), "handbook", revision) for s in selected}
+        for path in sorted(snap.paths):
+            if not path.startswith('.factory/skills/') or not path.endswith('.md') or '/' in path[len('.factory/skills/'):]:
+                continue
+            name = path[len('.factory/skills/'):-3]
+            raw = snap.read(path)
+            try:
+                if (not re.fullmatch(r'[a-z0-9]+(?:-[a-z0-9]+)*', name) or len(name) > 64
+                        or snap.modes.get(path) not in ('100644', '100755') or raw is None):
+                    raise ValueError()
+                first = raw.splitlines()[0]
+                meta = json.loads(first[4:]) if first.startswith('--- ') else None
+                if meta['name'] != name or not isinstance(meta['description'], str) or not meta['description'].strip():
+                    raise ValueError()
+            except (ValueError, KeyError, TypeError, IndexError):
+                raise SkillPackError('Invalid project skill: ' + path) from None
+            entries[name] = (skills.render(name, text=raw, description=meta['description']), 'project', commit)
+        if len(entries) > 32:
+            raise SkillPackError(f'Too many skills: {len(entries)}')
+        checked = snap if checkout == commit else self.github.snapshot(item["repo"], checkout)
+        for name in entries:
+            prefix = '.agents/skills/' + name
+            if any(path == prefix or path.startswith(prefix + '/') for path in checked.paths):
+                raise SkillPackError('Skill name taken by the repository: ' + name)
+        assets, records = [], []
+        for name, (content, source, version) in entries.items():
+            digest = hashlib.sha256(content.encode()).hexdigest()
+            assets.append(dict(name=name, type='skill', version=version, sha256=digest, text=content))
+            records.append(dict(name=name, sha256=digest, source=source, version=version))
+        size = len(json.dumps(assets, ensure_ascii=True).encode())
+        if size > 200000:
+            raise SkillPackError(f'Skill pack too large: {size} bytes')
+        return assets, dict(role=card, handbook=revision, skills=records)
+
     def new_request(
         self,
         item,
@@ -1503,14 +1571,12 @@ class Runner:
         allowed_files=None,
         pinned_paths=(),
         check_command=None,
+        persist=True,
     ):
         if purpose not in job["requests"]:
+            assets, pack_record = [], None
             if role in ("slice", "cut", "review"):
-                from .handbook import pack
-                card = {"slice": "executor", "cut": "project-orchestrator", "review": "reviewer"}[role]
-                text, selected = pack(card)
-                job["pack"] = {"role": card, "handbook": text.splitlines()[0][9:],
-                               "skills": [{"name": skill["name"], "sha256": skill["sha256"]} for skill in selected]}
+                assets, pack_record = self.skill_pack(item, job, role, base or job["base"])
             body = {
                 "request_id": self.request_id(item, job, purpose),
                 "attribution": {"slice": item["id"][:120]},
@@ -1526,18 +1592,13 @@ class Runner:
                     "pinned_paths": platform_paths(pinned_paths),
                     "check_command": check_command,
                 },
-                "assets": [],
+                "assets": assets,
                 "after": list(after),
                 "priority": 0,
             }
-            context = []
-            if role in ("cut", "review"):
-                from .skills import ROOT
-
-                name = "cut" if role == "cut" else "slice-review"
-                context = run_records.context(
-                    skill_files=[(name, ROOT / (name + ".md"))]
-                )
+            context = [dict(kind='skill', name=a['name'], sha256=a['sha256']) for a in assets]
+            if pack_record is not None:
+                job["pack"] = pack_record
             if role == "review":
                 body["work"]["history"] = "full"
             job["requests"][purpose] = {
@@ -1547,7 +1608,8 @@ class Runner:
                 "turn": 0,
                 "context": context,
             }
-            self.save_job(job)
+            if persist:
+                self.save_job(job)
         return job["requests"][purpose]
 
     def send_request(self, job, entry):
@@ -1680,11 +1742,17 @@ class Runner:
         """Submit the initial slice or cut using a durable job ledger."""
         role = job["active"]
         goal = self.work_goal(job, role)
-        entry = self.new_request(
-            item, job, role, role, goal,
-            allowed_files=(self.slice_allowed_files(item, job["brief"])
-                           if role == "slice" else item.get("allowed_files")),
-        )
+        try:
+            entry = self.new_request(
+                item, job, role, role, goal,
+                allowed_files=(self.slice_allowed_files(item, job["brief"])
+                               if role == "slice" else item.get("allowed_files")),
+            )
+        except SkillPackError as error:
+            if not job.get("eval_attempt"):
+                raise
+            self.attention(item, "escalation", str(error))
+            return False
         self.jobs[item["id"]] = job
         item["state"], item["attention"] = "issued", None
         item["pr"] = None
@@ -1698,13 +1766,11 @@ class Runner:
     @staticmethod
     def work_goal(job, role):
         from .handbook import pack
-        from .skills import instructions
-
         text, _ = pack("project-orchestrator" if role == "cut" else "executor")
         goal = job["brief"] + Runner.assignment(job, write=True)
         if role == "cut":
             goal = (
-                instructions("cut")
+                "Follow the `cut` skill.\n"
                 + goal
                 + '\nCommit the failing tests. End with kind "handover" and the fenced JSON plan.'
             )
@@ -1725,15 +1791,13 @@ class Runner:
                 goal += "\n\nThe branch already holds commits from the previous attempt. Keep them and continue."
             goal += "\n\n## What stopped the previous attempt\n\n" + job["restart_question"]
             goal += "\n\n## Answer to your question\n\n" + job["restart_answer"]
-        return text + (instructions("implement") if role != "cut" else "") + goal
+        return text + ("Follow the `implement` skill.\n" if role != "cut" else "") + goal
 
     @staticmethod
     def review_goal(job):
         from .handbook import pack
-        from .skills import instructions
-
         text, _ = pack("reviewer")
-        goal = instructions("slice-review") + job["brief"]
+        goal = "Follow the `slice-review` skill.\n" + job["brief"]
         if job.get("answers"):
             goal += "\n\nAnswers given during the slice (they replace the brief where they differ):"
             for answer in job["answers"]:
@@ -2177,21 +2241,20 @@ class Runner:
             if record_only
             else (2 if job.get("repair") else 1)
         )
-        job["review_number"] = number
-        job["review_tip"] = job["tip"]
         purpose = "review-" + str(number)
         goal = self.review_goal(job)
         previous = job["requests"][job["active"]]["request"]["request_id"]
-        after = (
-            [job["ticket_purposes"][-1]] if job.get("ticket_purposes") else [previous]
-        )
+        after = [job["ticket_purposes"][-1]] if job.get("ticket_purposes") else [previous]
+        draft = {**job, "requests": dict(job["requests"])}
+        entry = self.new_request(item, draft, purpose, "review", goal,
+                                 base=job["tip"], after=after, persist=False)
+        job.update(draft)
+        job["review_number"] = number
+        job["review_tip"] = job["tip"]
         if record_only:
             job["pr_review"] = purpose
         else:
             job["active"], job["phase"] = purpose, "running"
-        entry = self.new_request(
-            item, job, purpose, "review", goal, base=job["tip"], after=after
-        )
         self.save_job(job)
         self.send_request(job, entry)
 
@@ -2267,7 +2330,6 @@ class Runner:
         requested = job.setdefault("review_requested_at", self.instant.timestamp())
         timeout = max(1, int(os.environ.get("CPLANE_REVIEW_TIMEOUT_SECONDS", "1200")))
         if "pr_review" not in job:
-            self.save_job(job)
             self.launch_review(item, job, record_only=True)
             return False
         entry = job["requests"][job["pr_review"]]
@@ -2614,6 +2676,11 @@ class Runner:
                     continue
                 if item["state"] == "in review":
                     continue
+                if pack_attention(item):
+                    if item["attention"]["answer"] is None:
+                        continue
+                    item["attention"] = None
+                    item["state"] = "issued"
                 if item["state"] in ("accepted", "dropped"):
                     try:
                         self.abandon(job)
@@ -2657,6 +2724,8 @@ class Runner:
                             self.cancel_entry(job, entry)
                 except run_platform.Unavailable:
                     self.defer(item, "deferred: platform run API unavailable")
+                except SkillPackError as error:
+                    self.pack_failure(item, error)
                 except GitHubReadError:
                     read_failures.add(item["id"])
                 except github_app.GitHubAppTransientError:
@@ -2697,6 +2766,8 @@ class Runner:
                         else:
                             read_failures.add(item["id"])
                             login_failures.add(item["id"])
+                    except SkillPackError as error:
+                        self.pack_failure(item, error)
                     except GitHubReadError:
                         read_failures.add(item["id"])
                     except Exception:

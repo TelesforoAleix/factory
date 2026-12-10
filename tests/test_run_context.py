@@ -136,12 +136,10 @@ def test_slice_launch_records_only_loaded_files(setup, role):
     job = runner.jobs['voice/W1']
     purpose = 'review-1' if role == 'review' else role
     saved = job['requests'][purpose]
-    if role == 'slice':
-        assert saved['context'] == []
-    else:
-        name = 'cut' if role == 'cut' else 'slice-review'
-        assert skills.instructions(name) in saved['request']['work']['goal']
-        assert saved['context'] == [entry('skill', name, (skills.ROOT / (name + '.md')).read_bytes())]
+    name = {'slice': 'implement', 'cut': 'cut', 'review': 'slice-review'}[role]
+    assert f'Follow the `{name}` skill.' in saved['request']['work']['goal']
+    assert skills.instructions(name) not in saved['request']['work']['goal']
+    assert saved['context'] == [dict(kind='skill', name=a['name'], sha256=a['sha256']) for a in saved['request']['assets']]
 
 
 

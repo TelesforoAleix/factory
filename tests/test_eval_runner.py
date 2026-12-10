@@ -80,6 +80,11 @@ def execution(pg_store, cases, tmp_path):
     evals.set_create(pg_store, 's', title='Synthetic set', filters={'size': 'S'})
     api, github = Runs(), Mock(spec=GitHub)
     github.branch_tip.return_value = 'b' * 40
+    github.default_tip.return_value = 'a' * 40
+    from cplane.docs_verify import Snapshot
+    empty = Snapshot('a' * 40, lambda path: None)
+    empty.paths, empty.modes = (), {}
+    github.snapshot.return_value = empty
     github.eval_diff.return_value = 'diff --git a/small.py b/small.py\n+synthetic\n'
     parent = Runner(tmp_path / 'state', runs=tmp_path / 'runs', run_client=api, github=github)
     parent.instant, parent.at = NOW, NOW.isoformat()

@@ -44,6 +44,13 @@ def instructions(name):
     return content(name).split('\n', 1)[1]
 
 
+def render(name, *, text=None, description=None):
+    if text is None:
+        text = content(name)
+        description = next(skill['description'] for skill in catalog() if skill['name'] == name)
+    return '---\nname: ' + name + '\ndescription: ' + json.dumps(description) + '\n---\n' + text.partition('\n')[2]
+
+
 def install(folder, names, pack_text=""):
     """Only called on a new service-owned workspace, before ownership transfer."""
     available = {skill['name']: skill for skill in catalog()}
@@ -57,8 +64,7 @@ def install(folder, names, pack_text=""):
             target.parent.mkdir(parents=True, exist_ok=True)
             for directory in (folder / harness, folder / harness / 'skills', target.parent):
                 directory.chmod(0o755)
-            target.write_text('---\nname: ' + name + '\ndescription: ' +
-                              json.dumps(metadata['description']) + '\n---\n' + instructions(name))
+            target.write_text(render(name))
             target.chmod(0o644)
         lines.append(f"- {name}: {metadata['description']} (.claude/skills/{name}/SKILL.md)")
     instruction = pack_text + '\n'.join(lines) + '\n'
