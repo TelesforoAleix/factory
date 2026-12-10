@@ -152,6 +152,8 @@ def workspace(session):
     # Older first-turn failures may have a complete workspace but no resume ID.
     # Reuse only through the same ownership/mode/export checks as provider rollover.
     exists = os.path.lexists(folder)
+    if not exists:
+        session.update(cli_session_id=None, workspace_ready=False)
     retry_workspace = session.get('_restart') and exists
     if exists and not session.get('cli_session_id'):
         info = folder.lstat()
@@ -269,7 +271,7 @@ def turn_command(turn, folder, paths, run, *, accounting=None):
         if session['cli_session_id']:
             command += ['--resume', session['cli_session_id']]
     prompt = ('Workshop event: ' if turn.get('role') == 'system' else '') + turn['text']
-    if turn.get('context'):
+    if turn.get('context') and not session.get('cli_session_id'):
         prompt = turn['context'] + '\n\nCurrent message:\n' + prompt
     loaded_prompts = []
     if session.get('kind') in WORKSHOP_KINDS:
@@ -322,14 +324,14 @@ def _execute_turn(turn, store, accounting):
     reason = 'Workspace could not be prepared.'
     try:
         session = turn['session']
-        if session.get('cli_session_id'):
+        if session.get('cli_session_id') or session.get('workspace_ready'):
             trusted_directory(WORK_ROOT)
             folder = WORK_ROOT / f'session-{session["id"]}'
             try:
                 valid = session_directory(folder.lstat())
             except FileNotFoundError:
                 valid = False
-            if not valid:
+            if not valid and (session.get('cli_session_id') or not os.path.lexists(folder)):
                 if os.path.lexists(folder):
                     fence.remove(folder, 'work')
                 store.reset_session_context(session['id'])

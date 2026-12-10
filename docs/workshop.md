@@ -45,11 +45,13 @@ automatic-turn limit after recovery; repeated failures eventually pause the chat
 A failed project or Secretary turn sends an owner-check notice, at most once per
 chat per hour.
 Previous messages and failed or queued records remain. Provider IDs for other
-providers are kept. Fresh CLI sessions receive a bounded description of the chat,
-its opening record and its last eight owner/assistant records, which also supplies
-context when a provider switch starts a new CLI session. Existing workspaces keep
-their skill snapshot and pass the same ownership, mode and export checks as a
-resumed session. Owner messages sent from Library use the same recovery path.
+providers are kept unless the workspace is missing. A missing workspace is rebuilt
+as a new session and its old provider IDs are cleared. Fresh CLI sessions receive
+bounded background marked as finished: the chat description, the opening record
+for feature chats, and up to eight recent owner messages and successful assistant
+replies. This also supplies context when a provider switch starts a new CLI session.
+Existing workspaces keep their skill snapshot and pass the same ownership, mode
+and export checks as a resumed session. Owner messages sent from Library use the same recovery path.
 
 Chats call `add_slice` with a brief and a required level (`light`, `standard` or
 `strong`). It creates a ready slice with the stored brief and level; the platform
