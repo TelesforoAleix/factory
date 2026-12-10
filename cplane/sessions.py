@@ -207,6 +207,8 @@ def workspace(session):
         os.chown(folder, -1, fence.CLI_GID)
         folder.chmod(0o1770)
     chat_workspace.refresh(session, folder)
+    if not session_directory(folder.lstat()):
+        raise StateError('Workspace unavailable')
     paths = []
     for repository in session['repositories']:
         path = folder / 'repos' / repository.split('/')[1]

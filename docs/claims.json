@@ -6163,8 +6163,8 @@
         {
           "path": "cplane/sessions.py",
           "lines": [
-            411,
-            423
+            413,
+            425
           ]
         },
         {
@@ -6195,8 +6195,8 @@
         {
           "path": "cplane/sessions.py",
           "lines": [
-            318,
-            320
+            320,
+            322
           ]
         },
         {
@@ -6384,14 +6384,14 @@
           "path": "cplane/sessions.py",
           "lines": [
             209,
-            225
+            227
           ]
         },
         {
           "path": "cplane/sessions.py",
           "lines": [
-            318,
-            318
+            320,
+            320
           ]
         },
         {
@@ -6628,8 +6628,8 @@
         {
           "path": "tests/test_sessions.py",
           "lines": [
-            418,
-            441
+            427,
+            450
           ]
         }
       ]
@@ -6809,8 +6809,8 @@
         {
           "path": "cplane/sessions.py",
           "lines": [
-            409,
-            409
+            411,
+            411
           ]
         }
       ]

@@ -106,6 +106,15 @@ def choices(request):
 @pytest.fixture(autouse=True)
 def synthetic_root(monkeypatch):
     monkeypatch.setattr('cplane.fence.ROOT_UID', os.getuid())
+    original = Path.lstat
+    def grouped(path):
+        info = original(path)
+        if path.parent == sessions.WORK_ROOT and path.name.removeprefix('session-').isdigit():
+            fields = list(info)
+            fields[5] = sessions.fence.CLI_GID
+            return os.stat_result(fields)
+        return info
+    monkeypatch.setattr(Path, 'lstat', grouped)
 
 
 def create(store, area='factory'):

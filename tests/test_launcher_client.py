@@ -406,6 +406,8 @@ def service_identity(request, monkeypatch):
         if info.st_uid == actual and not (info.st_uid == 0 and info.st_mode & 0o1000):
             fields = list(info)
             fields[4] = euid
+            if path.name.removeprefix('session-').isdigit():
+                fields[5] = fence.CLI_GID
             return os.stat_result(fields)
         return info
 

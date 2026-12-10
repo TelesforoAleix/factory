@@ -435,3 +435,16 @@ def test_planning_changed_paths_preserve_whitespace(chat):
     commit(chat['origins']['briefs'], **{' leading.md': 'new', 'line\nname.md': 'new'})
     sessions.workspace(chat['session'])
     assert 'Changed files:  leading.md, "line\\nname.md"' in prompt(chat)
+
+
+def test_folder_checked_again_after_refresh(chat, monkeypatch):
+    folder, _ = prepare(chat)
+    commit(chat['origins']['repo'], content='second')
+    export = sessions.export_tree
+    def replaced(*args, **kwargs):
+        result = export(*args, **kwargs)
+        folder.chmod(0o1777)
+        return result
+    monkeypatch.setattr(sessions, 'export_tree', replaced)
+    with pytest.raises(sessions.StateError, match='Workspace unavailable'):
+        sessions.workspace(chat['session'])

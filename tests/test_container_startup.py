@@ -78,7 +78,9 @@ def synthetic_owners(monkeypatch, overrides):
         values = list(result)
         values[4] = 0
         if path in overrides:
-            uid, mode = overrides[path]
+            uid, mode, *group = overrides[path]
+            if group:
+                values[5] = group[0]
             values[4] = uid
             values[0] = stat.S_IFMT(result.st_mode) | mode
         return os.stat_result(values)
@@ -205,7 +207,7 @@ def test_factory_workspace_briefs_owner(tmp_path, monkeypatch, setting, uid, mod
         monkeypatch.delenv("CPLANE_BRIEFS_OWNER_UID", raising=False)
     else:
         monkeypatch.setenv("CPLANE_BRIEFS_OWNER_UID", setting)
-    synthetic_owners(monkeypatch, {clone: (uid, mode)})
+    synthetic_owners(monkeypatch, {clone: (uid, mode), work / "session-1": (21011, 0o1770, fence.CLI_GID)})
     environment = sessions.host_environment
     monkeypatch.setattr(sessions, "host_environment",
                         lambda: {**environment(), "GIT_TEST_ASSUME_DIFFERENT_OWNER": "1"})
