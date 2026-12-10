@@ -91,14 +91,14 @@ def home_data(store, board, clean, view):
     paused_notices = {n.get('chat'): n for n in notices if n.get('event') == 'chat-paused'}
     for n in notices:
         c = by_chat.get(n.get('chat'))
-        unread = (c and n.get('event') in ('owner-check', 'chat-paused')
+        unread = (c and n.get('event') in ('owner-check', 'chat-paused', 'chat-failure')
                   and (not c.get('last_read_at')
                        or datetime.fromisoformat(c['last_read_at']) < datetime.fromisoformat(n['at'])))
         duplicate = any(n.get('text', '').startswith('Decision: ' + identifier + '\n') for identifier in decisions)
         success = successes.get(n.get('chat'))
         recovered = (n.get('reason') == 'chat-failed' and success
                      and datetime.fromisoformat(success) > datetime.fromisoformat(n['at']))
-        decision = n.get('event') == 'owner-check' and unread and not duplicate and not recovered
+        decision = n.get('event') in ('owner-check', 'chat-failure') and unread and not duplicate and not recovered
         needs_help = c and c['kind'] in ('project', 'orchestrator')
         paused = (n.get('event') == 'chat-paused' and c and c.get('auto_paused')
                   and (needs_help or unread) and paused_notices[c['id']] is n)

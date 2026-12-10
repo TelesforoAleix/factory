@@ -115,3 +115,8 @@ def test_failed_chat_card_ends_when_later_turn_succeeds(pg_store):
     pg_store.session_messages('factory', chat, 'Try again')
     pg_store.finish_session_turn(pg_store.claim_session_turn(), 'Recovered')
     assert not any('chat failed' in item['text'] for item in client.get('/api/home').json['attention'])
+    pg_store.session_messages('factory', chat, 'Try again later')
+    pg_store.finish_session_turn(pg_store.claim_session_turn(), 'Failed again', failed=True)
+    assert any('chat failed' in item['text'] for item in client.get('/api/home').json['attention'])
+    failures = [n for _, n in pg_store.notices() if n.get('reason') == 'chat-failed']
+    assert [n['event'] for n in failures] == ['owner-check', 'chat-failure']

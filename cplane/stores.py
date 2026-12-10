@@ -169,7 +169,7 @@ class PostgresStore(ModelStore, RoleStore, InboxStore, FeatureStore, RunRecordSt
             return list(self.connection.execute(
                 "SELECT id, document FROM cplane_notices WHERE "
                 "(document->>'event' = 'stuck' AND document->>'id' = ANY(%s)) OR "
-                "(document->>'event' IN ('owner-check', 'chat-paused') AND document->>'chat' = ANY(%s)) OR "
+                "(document->>'event' IN ('owner-check', 'chat-paused', 'chat-failure') AND document->>'chat' = ANY(%s)) OR "
                 "document->>'event' = 'workshop-decision' "
                 "ORDER BY id", (stalled, chat_ids)))
 
@@ -469,9 +469,21 @@ class PostgresStore(ModelStore, RoleStore, InboxStore, FeatureStore, RunRecordSt
                     "AND document->>'reason' = 'chat-failed' AND document->>'chat' = %s "
                     "AND (document->>'at')::timestamptz > clock_timestamp() - interval '1 hour' LIMIT 1",
                     (str(chat['id']),)).fetchone()
-                if not recent:
+                event = 'owner-check' if not recent else None
+                if recent:
+                    latest = self.connection.execute(
+                        "SELECT document->>'at' FROM cplane_notices "
+                        "WHERE document->>'reason' = 'chat-failed' AND document->>'chat' = %s "
+                        "ORDER BY id DESC LIMIT 1", (str(chat['id']),)).fetchone()
+                    recovered = self.connection.execute(
+                        "SELECT EXISTS (SELECT 1 FROM cplane_session_messages WHERE session = %s "
+                        "AND role = 'assistant' AND status = 'done' AND NOT automatic AND time > %s::timestamptz)",
+                        (chat['id'], latest[0])).fetchone()[0]
+                    if recovered:
+                        event = 'chat-failure'
+                if event:
                     self.append_notices([dict(at=now().isoformat(), id=f"chat:{chat['id']}",
-                                              chat=chat['id'], event='owner-check', reason='chat-failed',
+                                              chat=chat['id'], event=event, reason='chat-failed',
                                               text=f"{chat['title']}: the chat failed: {reply.rstrip('.')}. The next message starts a fresh session.")])
             if not failed:
                 self.finish_testing_review(turn)

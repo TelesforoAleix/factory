@@ -304,7 +304,7 @@ class Workshop:
             return select(result, FEATURE_FIELDS) if isinstance(result, dict) and 'stage' in result else result
 
     def _decision(self, chat, operation, args):
-        """Only these two tools may deliver decisions across chat boundaries.
+        """Apply the holding chat's decision tool.
 
         The caller holds the mutation lock: delivery and append-only snapshots
         commit together, so a concurrent answer/pass cannot use a stale holder.

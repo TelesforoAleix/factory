@@ -22,7 +22,7 @@ store lock instead of validating every stored slice again. Scheduler loads,
 save/import validation and the atomic mutation paths still validate. A regression
 test compares the projected responses with the validated-load responses.
 
-Home shows one card for each decision held by the owner, using its latest decision record. Reading the holding chat does not close it; closing the decision removes the card. Plain owner messages stop showing when read. A failed-chat card also ends after a later successful turn. Features in Acceptance count as work with the orchestrator.
+Home shows one card for each decision held by the owner, using its latest decision record. Reading the holding chat does not close it; closing the decision removes the card. Plain owner messages stop showing when read. A failed-chat card also ends after a later successful turn. A later failure can create a new Home card without bypassing the phone notice throttle. Features in Acceptance count as work with the orchestrator.
 
 Visible tabs poll Home every 30 seconds and open-chat messages every five seconds.
 The chat and project lists refresh every 30 seconds; usage refreshes when an
