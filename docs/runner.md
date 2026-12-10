@@ -253,6 +253,8 @@ after any `node-step` is answered. Neither blocks the merge or the install.
 
 ## Check after install
 
+The verdict is pass when everything visible is right, fail when a page shows something wrong, and inconclusive only when a page did not load or a tool failed; behaviours no page can show are listed as not checked without changing the verdict.
+
 After a pass, the runner best-effort checks the installed Factory commit with a
 read-only `inspect` run. It records the first observed commit without a run, then
 compares later commits and groups the covered merged slices into one check. A
