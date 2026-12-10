@@ -1348,7 +1348,7 @@
         64,
         65
       ],
-      "text": "After a merge the runner queues `contract-change` attention for declared contract changes and `docs-graph` attention for a failing graph check.",
+      "text": "After a merge the runner queues `contract-change` attention for declared contract changes with users other than the merged repository, and `docs-graph` attention for a failing graph check.",
       "sources": [
         {
           "path": "cplane/runner.py",
@@ -1658,7 +1658,7 @@
         13,
         14
       ],
-      "text": "After a merge with declared contract changes, the runner raises `contract-change` attention saying each user repository needs an adapting slice in the same feature.",
+      "text": "After a merge with declared contract changes, the runner raises `contract-change` attention only for users other than the merged repository, saying each listed repository needs an adapting slice in the same feature.",
       "sources": [
         {
           "path": "cplane/runner.py",

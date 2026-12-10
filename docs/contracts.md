@@ -10,8 +10,9 @@ lives in the linked document; this file is the index and the version record.
 A format without a version field in its own data has version 1 here; raise it on
 any change of shape or meaning. A PR that changes a contract below declares it in
 the PR request's `contract_changes` (see [`pr-request`](#pr-request)); after the
-merge the runner raises a `contract-change` attention item, and each user
-repository needs an adapting slice in the same feature.
+merge the runner raises a `contract-change` attention item for users other than
+the merged repository itself, and each listed repository needs an adapting
+slice in the same feature.
 
 ## Contracts Factory uses
 
