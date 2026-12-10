@@ -153,3 +153,8 @@ sudo launchctl bootstrap system "$D"
 Remove it with `sudo launchctl bootout system "$D"` and `sudo rm "$D"`. As a
 backstop, `sudo pmset repeat wake MTWRFSU 05:59:00` wakes the Mac before the first
 run; undo it with `sudo pmset repeat cancel`.
+
+After an install, the runner's best-effort browser check can report a verdict on
+covered slices in Workshop. The first observed installed revision is a baseline;
+the check does not gate the install. See [runner operation](runner.md#check-after-install)
+for recovery and the saved check file.

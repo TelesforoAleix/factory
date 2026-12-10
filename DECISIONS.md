@@ -293,3 +293,9 @@ A slice does not rebase: the platform checks the complete base-to-tip diff again
 its allowed files and does not force-push rewritten branches. A branch behind main
 cannot safely take a new base, so an answered conflict starts a fresh attempt on a
 new branch and closes the old PR. The new PR then covers only the new attempt.
+
+## 2026-12-10 — Check each installed commit in a browser
+
+One best-effort check covers the slices included in each installed commit. It
+never gates an install, merge or acceptance. A read-only Workshop copy lets the
+check observe installed pages without giving it mutation access.

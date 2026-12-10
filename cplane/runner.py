@@ -2563,6 +2563,9 @@ class Runner:
         from . import contract_drain
 
         contract_drain.findings(self)
+        from . import install_check
+
+        install_check.run(self)
         export_bot(self.path)
 
     def _run_pass(self):

@@ -476,3 +476,15 @@ def test_home_includes_acceptance_features():
     board = {'features': [{'id': 'FAC-F1', 'title': 'Checks', 'project': 'FAC', 'stage': 'acceptance'}], 'projects': []}
     attention = home_data(Store(), board, lambda x: x, None)['attention']
     assert attention == [{'kind': 'acceptance', 'id': 'FAC-F1', 'since': None, 'project': 'FAC', 'title': 'Checks', 'text': 'Run the checks'}]
+
+
+def test_install_check_only_in_detail_and_cleaned():
+    class CheckedStore(Store):
+        def install_check(self, identifier):
+            return {'verdict': 'fail', 'body': 'see /private/report',
+                    'at': '2026-01-01T00:00:00Z', 'commit': 'a' * 40}
+    client = create_app(CheckedStore()).test_client()
+    assert 'install_check' not in client.get('/api/slices').get_json()[0]
+    result = client.get('/api/slices/demo/one').get_json()['install_check']
+    assert result['body'] == 'see [path]'
+    assert result['verdict'] == 'fail'

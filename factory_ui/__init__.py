@@ -288,7 +288,11 @@ def create_app(store=None):
                 return jsonify(error='Slice not found'), 404
             store = backend()
             policy = store.slice_policy(slice_id)
-            return jsonify({**view(item), 'level': policy['level'] if policy else None, 'runs': runs(item, store)})
+            result = store.install_check(slice_id) if hasattr(store, 'install_check') else None
+            detail = {**view(item), 'level': policy['level'] if policy else None, 'runs': runs(item, store)}
+            if result is not None:
+                detail['install_check'] = {**result, 'verdict': clean(result['verdict']), 'body': clean(result['body'])}
+            return jsonify(detail)
         except Exception:
             return jsonify(error='State unavailable'), 503
 
