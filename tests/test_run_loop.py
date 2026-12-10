@@ -252,16 +252,18 @@ def test_fifth_failure_alerts_once_and_exports():
     notices = alert_loop([RuntimeError] * 7, export=export)
     assert notices == [{'at': datetime(2026, 11, 12, 2).isoformat(), 'id': 'runner',
                         'event': 'runner-failing',
-                        'text': 'Runner passes are failing: 5 in a row since '
-                                '2026-11-12T02:00:00. Last error: RuntimeError.'}]
+                        'text': "Factory's scheduler has not worked since 02:00: no slice starts or moves on. "
+                                "It keeps trying by itself. If no message says that it works again within 30 minutes, "
+                                "tell the Director. Error: RuntimeError."}]
     export.assert_called_once_with('p')
 
 
 def test_recovery_after_alert_only():
     notices = alert_loop([RuntimeError] * 5 + [None, None])
     assert [n['event'] for n in notices] == ['runner-failing', 'runner-recovered']
-    assert notices[1]['text'] == 'Runner passes succeed again after 5 failures.'
-    assert notices[1]['id'] == 'runner'
+    assert notices[1] == {'at': datetime(2026, 11, 12, 2).isoformat(), 'id': 'runner',
+                          'event': 'runner-recovered',
+                          'text': "Factory's scheduler works again. It had stopped at 02:00. Nothing to do."}
     assert alert_loop([RuntimeError] * 4 + [None]) == []
 
 
@@ -290,3 +292,35 @@ def test_write_heartbeat_is_atomic_file(tmp_path):
     runner.write_heartbeat(target, datetime(2026, 11, 12, 2))
     assert target.read_text() == '2026-11-12T02:00:00\n'
     assert list(tmp_path.iterdir()) == [target]
+
+
+def test_alert_times_use_local_date(monkeypatch):
+    from datetime import UTC
+    from zoneinfo import ZoneInfo
+    from cplane import digest
+
+    monkeypatch.setattr(digest, 'LOCAL', ZoneInfo('Europe/Madrid'))
+    times = iter([datetime(2026, 12, 9, 22, 40, tzinfo=UTC),
+                  datetime(2026, 12, 10, 0, 5, tzinfo=UTC)])
+    current = [next(times)]
+    notices = []
+    count = []
+    def run():
+        count.append(1)
+        if len(count) <= 5:
+            if len(count) == 5:
+                current[0] = next(times)
+            raise ValueError('private')
+    def wait(seconds):
+        if len(count) == 6:
+            stop()
+    runner.run_loop('p', 1, pass_once=run, wait=wait, clock=lambda: current[0],
+                    daily=Mock(), hourly=Mock(), notify=notices.append, export=Mock(), heartbeat=Mock())
+    assert notices == [
+        {'at': current[0].isoformat(), 'id': 'runner', 'event': 'runner-failing',
+         'text': "Factory's scheduler has not worked since 9 December 23:40: no slice starts or moves on. "
+                 "It keeps trying by itself. If no message says that it works again within 30 minutes, "
+                 "tell the Director. Error: ValueError."},
+        {'at': current[0].isoformat(), 'id': 'runner', 'event': 'runner-recovered',
+         'text': "Factory's scheduler works again. It had stopped at 9 December 23:40. Nothing to do."},
+    ]

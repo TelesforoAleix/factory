@@ -121,10 +121,10 @@ the sessions service and launcher. The deny-list mount still protects PR metadat
 `run_loop` prints `cplane: run failed: <ExceptionClass>` for a failed pass, never the
 message or a traceback, because a message can carry private data. It counts
 consecutive failures. On the 5th it appends one `runner-failing` notice (id
-`runner`, the count, the first failure's time and the last class) and calls
+`runner`, the first failure's time and the last error class in its text) and calls
 `export_bot` itself, because a failed pass never reaches its own export. No more
 notices follow while the failures continue. The first successful pass after an alert
-appends `runner-recovered`, which that pass's next export carries. When the alert
+appends `runner-recovered`, which reports when the first failure occurred and which that pass's next export carries. Notice times use the owner's local time, including the date when it differs from the notice date. When the alert
 cannot be written, the loop prints `cplane: runner alert failed: <ExceptionClass>` and
 goes on; the healthcheck covers that case. Both events are in `BOT_EVENTS`.
 
@@ -137,11 +137,11 @@ have remained pending for 30 minutes. A usage-limit wait or open question,
 escalation, node step, or unapproved merge suppresses the notice. A logged
 usage-limit wait also suppresses Home's stuck card until its resume time. A ready,
 unpaused slice is stuck one hour after its slot if it has not started, except
-while waiting for a usage window or a usage-limit run. Its notice includes the
-eligibility status and any reason and IDs. Home shows issued slices only.
+while waiting for a usage window or a usage-limit run. Its notice describes the cause, naming blocking or overlapping slices by title (or ID when missing); its `reason` retains the eligibility status and any reason and IDs. Home shows issued slices only.
 
 The runner sends one `stuck` notice per interval, marked `rule: 2`, even if the reason changes.
-When that interval ends it sends one `unstuck` notice, "Moving again". Older
+The notice names the slice and describes its inactivity, pending tests, or delayed start.
+When that interval ends it sends one `unstuck` notice naming the slice and saying it is no longer stuck. Older
 notices without the rule marker do not produce recovery notices.
 
 The loop writes the time to `/tmp/cplane-last-pass` at start and after each

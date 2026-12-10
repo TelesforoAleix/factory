@@ -96,6 +96,34 @@ def brief_allowed_files(brief):
     return paths
 
 
+def notice_time(since, at):
+    from . import digest
+
+    local = since.astimezone(digest.LOCAL)
+    notice_local = at.astimezone(digest.LOCAL)
+    clock = local.strftime("%H:%M")
+    return clock if local.date() == notice_local.date() else f"{local.day} {local:%B} {clock}"
+
+
+def stuck_text(item, since, at, reason, result, slices):
+    title = f'"{item["title"]}"'
+    when = notice_time(since, at)
+    if reason == "no new log activity":
+        return f"{title} has not moved since {when}. The Director checks it."
+    if reason == "checks pending":
+        return f"{title} has waited for GitHub's tests since {when}. The Director checks it."
+    start = f"{title} should have started at {when}"
+    result = result or {}
+    ids = result.get("ids", [])
+    if ids and (result.get("status") == "blocked" or result.get("reason") == "overlapping files"):
+        titles = {slice_["id"]: slice_["title"] for slice_ in slices}
+        others = ", ".join(f'"{titles.get(id_, id_)}"' for id_ in ids)
+        if result.get("status") == "blocked":
+            return f"{start}. It waits for {others}. The Director checks it."
+        return f"{start}. {others} changes the same files and goes first. The Director checks it."
+    return f"{start} and has not ({reason.removeprefix('not started: ')}). The Director checks it."
+
+
 def stuck_since(item, instant, *, resume_at=None, eligibility_result=None, usage_wait=False):
     """Return the start and reason of a current stalled interval, if any."""
     if usage_wait:
@@ -333,11 +361,12 @@ def run_loop(
                     try:
                         notify(
                             {
-                                "at": clock().isoformat(),
+                                "at": (notice_at := clock()).isoformat(),
                                 "id": "runner",
                                 "event": "runner-failing",
-                                "text": f"Runner passes are failing: {failures} in a row "
-                                f"since {first_failure}. Last error: {last_error}.",
+                                "text": f"Factory's scheduler has not worked since {notice_time(datetime.fromisoformat(first_failure), notice_at)}: "
+                                "no slice starts or moves on. It keeps trying by itself. If no message says that it works "
+                                f"again within 30 minutes, tell the Director. Error: {last_error}.",
                             }
                         )
                         alerted = True
@@ -352,10 +381,11 @@ def run_loop(
                     try:
                         notify(
                             {
-                                "at": clock().isoformat(),
+                                "at": (notice_at := clock()).isoformat(),
                                 "id": "runner",
                                 "event": "runner-recovered",
-                                "text": f"Runner passes succeed again after {failures} failures.",
+                                "text": f"Factory's scheduler works again. It had stopped at "
+                                f"{notice_time(datetime.fromisoformat(first_failure), notice_at)}. Nothing to do.",
                             }
                         )
                         alerted = False
@@ -2891,7 +2921,7 @@ class Runner:
                                 "at": self.at,
                                 "id": item["id"],
                                 "event": "stuck",
-                                "text": f"Stuck: {reason}",
+                                "text": stuck_text(item, since, self.instant, reason, result, self.data["slices"]),
                                 "since": key[1],
                                 "reason": reason,
                                 "rule": 2,
@@ -2907,7 +2937,8 @@ class Runner:
             for period in unresolved:
                 if current.get(period[0], ())[:2] != period:
                     self.notices.append({"at": self.at, "id": period[0], "event": "unstuck",
-                                         "text": "Moving again", "since": period[1], "rule": 2})
+                                         "text": f'"{next((item["title"] for item in self.data["slices"] if item["id"] == period[0]), period[0])}" is no longer stuck. Nothing to do.',
+                                         "since": period[1], "rule": 2})
             from . import digest
 
             local = self.instant.astimezone(digest.LOCAL)
