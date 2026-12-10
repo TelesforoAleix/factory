@@ -72,7 +72,10 @@ Read (task context):
   Write exact paths separated by commas, in one paragraph; the runner sends this list to the platform.
   Before you set it, search
   for what pins or cites each file you change: line citations in a claims file, a test that pins
-  a file's digest, the documents `AGENTS.md` maps to that area; each goes on the list. End the
+  a file's digest, the documents `AGENTS.md` maps to that area; each goes on the list. Search also
+  for each old value the slice changes (a role, a name, a list, a flag) in code, SQL and tests, and
+  list every file that holds a copy. Name the tests that are skipped in the fence and run only in
+  CI. End the
   section with: "A run is refused at delivery when a changed file is not on this list, and the
   refusal does not name the file."
 - **Do not** always includes: "Reformat existing lines, or fix lint findings that predate this
