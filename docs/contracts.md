@@ -414,8 +414,10 @@ check that an entry matches the schemas; the provider's CI does that with
 
 ### `install-check-state`
 
-- Version 1 · provider and user `TelesforoAleix/factory`.
+- Version 2 · provider and user `TelesforoAleix/factory`.
 - `install-check.json` beside the state anchor holds `checked` and `current`;
   the current value holds the commit, covered slice IDs, exact request, run ID and
-  start time. The runner retries the saved request unchanged after a lost response.
+  start time. Optional `waiting` holds the commit and `since` timestamp of its first
+  start failure. The runner retries the saved request unchanged after a lost response;
+  success clears `waiting` and a newer commit replaces it.
 - Source: `cplane/install_check.py`; behavior in [runner.md](runner.md#check-after-install).

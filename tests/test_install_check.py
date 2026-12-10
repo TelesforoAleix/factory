@@ -196,3 +196,106 @@ def test_job_failure_does_not_stop_pass(monkeypatch, capsys):
     runner.run()
     runner._run_pass.assert_called_once()
     assert capsys.readouterr().err == 'cplane: install check failed: RuntimeError\n'
+
+
+def test_refused_request_expires_and_next_commit_starts(active, monkeypatch):
+    from datetime import timedelta
+    runner, store, _ = active
+    runner.client.submit.side_effect = OSError('refused')
+    install_check.run(runner)
+    runner.instant += timedelta(hours=2)
+    install_check.run(runner)
+    saved = json.loads((runner.path.parent / 'install-check.json').read_text())
+    assert saved['checked'] == 'b' * 40 and saved['current'] is None
+    assert store.install_check_record.call_args.args[1]['body'] == 'could not start: OSError'
+    monkeypatch.setenv('CPLANE_REVISION', 'd' * 40)
+    runner.client.submit.side_effect = None
+    install_check.run(runner)
+    assert runner.client.submit.call_args.args[0]['base_commit'] == 'd' * 40
+
+
+def test_comparison_failure_expires_with_notice(active):
+    from datetime import timedelta
+    runner, _, _ = active
+    comparison = json.loads(runner.github.call.return_value)
+    comparison['total_commits'] = 2
+    runner.github.call.return_value = json.dumps(comparison)
+    install_check.run(runner)
+    runner.instant += timedelta(hours=2)
+    install_check.run(runner)
+    saved = json.loads((runner.path.parent / 'install-check.json').read_text())
+    assert saved['checked'] == 'b' * 40
+    assert install_check.state.save.call_args.args[2][0]['text'] == 'install check: could not start at bbbbbbb'
+
+
+def test_success_clears_waiting(active):
+    runner, _, _ = active
+    runner.client.submit.side_effect = [OSError('refused'), 'run-1']
+    install_check.run(runner)
+    assert 'waiting' in json.loads((runner.path.parent / 'install-check.json').read_text())
+    install_check.run(runner)
+    assert 'waiting' not in json.loads((runner.path.parent / 'install-check.json').read_text())
+
+
+def test_large_comparison_starts(active):
+    runner, _, _ = active
+    comparison = json.loads(runner.github.call.return_value)
+    comparison['files'] = [{'filename': f'docs/{i}'} for i in range(300)]
+    runner.github.call.return_value = json.dumps(comparison)
+    install_check.run(runner)
+    assert '(more files changed than GitHub lists)' in runner.client.submit.call_args.args[0]['work']['goal']
+
+
+def test_superseded_unsubmitted_request_is_found_not_sent(active, monkeypatch):
+    runner, _, _ = active
+    runner.client.submit.side_effect = OSError('lost')
+    install_check.run(runner)
+    runner.client.submit.reset_mock(side_effect=True)
+    runner.client.find.return_value = None
+    monkeypatch.setenv('CPLANE_REVISION', 'd' * 40)
+    install_check.run(runner)
+    runner.client.find.assert_called_once_with('install-check-' + 'b' * 40)
+    assert runner.client.submit.call_count == 1
+    assert runner.client.submit.call_args.args[0]['base_commit'] == 'd' * 40
+
+
+def test_failed_cancel_does_not_stop_new_check(active, monkeypatch):
+    runner, _, _ = active
+    install_check.run(runner)
+    runner.client.get.return_value = {'status': 'running'}
+    runner.client.cancel.side_effect = OSError('failed')
+    monkeypatch.setenv('CPLANE_REVISION', 'd' * 40)
+    install_check.run(runner)
+    assert runner.client.submit.call_count == 2
+
+
+def test_question_is_cancelled_after_record(active):
+    runner, store, _ = active
+    install_check.run(runner)
+    runner.client.get.return_value = {'status': 'question'}
+    runner.client.cancel.side_effect = lambda identity: assert_recorded(store)
+    install_check.run(runner)
+    runner.client.cancel.assert_called_once_with('run-1')
+
+
+def assert_recorded(store):
+    assert store.install_check_record.called
+
+
+def test_old_state_without_waiting_is_read(active):
+    runner, _, _ = active
+    install_check.run(runner)
+    assert runner.client.submit.call_count == 1
+
+
+def test_superseded_lost_response_cancels_found_run(active, monkeypatch):
+    runner, _, _ = active
+    runner.client.submit.side_effect = OSError('lost')
+    install_check.run(runner)
+    runner.client.submit.reset_mock(side_effect=True)
+    runner.client.find.return_value = 'old-run'
+    runner.client.get.return_value = {'status': 'running'}
+    monkeypatch.setenv('CPLANE_REVISION', 'd' * 40)
+    install_check.run(runner)
+    runner.client.cancel.assert_called_once_with('old-run')
+    assert runner.client.submit.call_args.args[0]['base_commit'] == 'd' * 40

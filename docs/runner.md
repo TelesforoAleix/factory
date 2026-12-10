@@ -258,11 +258,17 @@ read-only `inspect` run. It records the first observed commit without a run, the
 compares later commits and groups the covered merged slices into one check. A
 rollback, no covered slices, or a change without running code needs no run. A
 newer install cancels an outstanding check and compares again from the last
-checked commit. The request is saved before submission for idempotent recovery;
-the check times out after two hours. Its verdict and bounded report are stored
+checked commit. A superseded request without a run ID is looked up, not resubmitted;
+a cancellation failure does not prevent the new check. The request is saved before
+submission for idempotent recovery; the check times out after two hours. A question
+result is recorded as inconclusive and the run is cancelled. A comparison listing
+300 or more files is treated as running code and notes that the list is incomplete. Its verdict and bounded report are stored
 beside slice review outcomes, with a log entry on each slice and a notice without
 report text on the first slice for a failure or inconclusive result. It does not
 change slice state, attention or acceptance, and is disabled without Postgres.
 `install-check.json` beside the state anchor contains the checked commit and any
-current request, slices, run ID and start time. Errors are best effort and do not
-gate passes, merges or installs.
+current request, slices, run ID and start time. Start failures retry for two hours
+from the first failure for that commit, then become inconclusive for known slices
+or produce a single install-check notice when slices are unknown. Success clears
+the wait; a newer commit replaces it. Errors are best effort and do not gate passes,
+merges or installs.

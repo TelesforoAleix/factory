@@ -6003,8 +6003,15 @@
         {
           "path": "cplane/install_check.py",
           "lines": [
-            22,
-            43
+            21,
+            29
+          ]
+        },
+        {
+          "path": "cplane/install_check.py",
+          "lines": [
+            61,
+            72
           ]
         },
         {
@@ -6021,22 +6028,29 @@
       "doc": "docs/contracts.md",
       "doc_lines": [
         417,
-        421
+        423
       ],
-      "text": "The install check saves the checked and current revision and retries the saved request.",
+      "text": "The install check saves the checked and current revision, tracks start failures, and retries the saved request.",
       "sources": [
         {
           "path": "cplane/install_check.py",
           "lines": [
-            35,
-            44
+            33,
+            58
           ]
         },
         {
           "path": "cplane/install_check.py",
           "lines": [
-            150,
-            160
+            69,
+            89
+          ]
+        },
+        {
+          "path": "cplane/install_check.py",
+          "lines": [
+            172,
+            181
           ]
         }
       ]
@@ -7151,7 +7165,7 @@
     },
     {
       "name": "install-check-state",
-      "version": "1",
+      "version": "2",
       "provider": "TelesforoAleix/factory",
       "users": [
         "TelesforoAleix/factory"
@@ -7159,7 +7173,7 @@
       "doc": "docs/contracts.md",
       "doc_lines": [
         415,
-        421
+        423
       ]
     }
   ]
