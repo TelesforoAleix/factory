@@ -21,6 +21,41 @@ def run(runner):
         _run(runner)
     except Exception as error:  # noqa: BLE001
         print(f'cplane: install check failed: {type(error).__name__}', file=sys.stderr)
+        try:
+            _start_failure(runner, error)
+        except Exception:  # noqa: BLE001, S110
+            pass
+
+
+def _start_failure(runner, error):
+    revision = os.environ.get('CPLANE_REVISION')
+    path = state_dir({'state_path': runner.path}) / 'install-check.json'
+    if not revision or not path.exists():
+        return
+    saved = json.loads(path.read_text())
+    current = saved['current']
+    if saved['checked'] == revision or (current and (current['commit'] != revision or current['run_id'])):
+        return
+    waiting = saved.get('waiting')
+    if not waiting or waiting['commit'] != revision:
+        saved['waiting'] = {'commit': revision, 'since': runner.instant.isoformat()}
+    elif runner.instant - datetime.fromisoformat(waiting['since']) >= timedelta(hours=2):
+        if current:
+            _record_result(runner, current, revision, 'inconclusive', f'could not start: {type(error).__name__}')
+        else:
+            with state.locked(runner.path):
+                data = state.load(runner.path)
+                notice = {'at': runner.at, 'id': 'install-check', 'event': 'install check',
+                          'text': f'install check: could not start at {revision[:7]}'}
+                state.save(runner.path, data, [notice])
+        saved.update(checked=revision, current=None)
+        saved.pop('waiting', None)
+    atomic_json(path, saved)
+
+
+def _clear_waiting(path, saved):
+    if saved.pop('waiting', None) is not None:
+        atomic_json(path, saved)
 
 
 def _run(runner):
@@ -37,25 +72,21 @@ def _run(runner):
         return
     saved = json.loads(path.read_text())
     current = saved['current']
+    if saved.get('waiting', {}).get('commit') != revision:
+        _clear_waiting(path, saved)
     if current and current['commit'] != revision:
-        identity = current['run_id'] or client.submit(current['request'])
-        record = client.get(identity)
-        if record['status'] in ('queued', 'running', 'waiting', 'question'):
-            client.cancel(identity)
-            record = {**record, 'status': 'cancelled'}
-        with state.locked(runner.path):
-            store = state.store(runner.path)
-            item = next((s for s in state.load(runner.path)['slices'] if s['id'] == current['slices'][0]), None)
-            if item:
-                entry = {'request': current['request'], 'run_id': identity,
-                         'record': record, 'turn': 0}
-                job = {'run': 'install-check', 'requests': {'check': entry}, 'active': 'check'}
-                run_records.platform_record(store, item, job, entry)
-        saved['current'] = current = None
-        atomic_json(path, saved)
+        identity = current['run_id'] or client.find(current['request']['request_id'])
+        if identity is None:
+            saved['current'] = current = None
+            atomic_json(path, saved)
+        else:
+            _supersede(runner, client, current, identity)
+            saved['current'] = current = None
+            atomic_json(path, saved)
     if current:
         if current['run_id'] is None:
             current['run_id'] = client.submit(current['request'])
+            _clear_waiting(path, saved)
             atomic_json(path, saved)
         record = client.get(current['run_id'])
         if record['status'] in ('queued', 'running', 'waiting'):
@@ -72,26 +103,10 @@ def _run(runner):
                     verdict, body = answer['verdict'], final['body']
             except (state.StateError, TypeError, KeyError):
                 pass
-        with state.locked(runner.path):
-            store = state.store(runner.path)
-            data = state.load(runner.path)
-            notices = []
-            for i, identifier in enumerate(current['slices']):
-                item = next((s for s in data['slices'] if s['id'] == identifier), None)
-                if item is None:
-                    continue
-                event = f'install check: {verdict} at {revision[:7]}'
-                if not any(row['event'] == event for row in item['log']):
-                    item['log'].append({'at': runner.at, 'actor': 'runner', 'event': event})
-                    if i == 0 and verdict != 'pass':
-                        notices.append({'at': runner.at, 'id': identifier, 'event': 'install check', 'text': event})
-                store.install_check_record(identifier, {'verdict': verdict, 'body': cut(body, ATTENTION_LIMIT), 'at': runner.at, 'commit': revision})
-            state.save(runner.path, data, notices)
-            item = next((s for s in data['slices'] if s['id'] == current['slices'][0]), None)
-            if item:
-                entry = {'request': current['request'], 'run_id': current['run_id'], 'record': record, 'turn': 0}
-                job = {'run': 'install-check', 'requests': {'check': entry}, 'active': 'check'}
-                run_records.platform_record(store, item, job, entry)
+        _record_result(runner, current, revision, verdict, body)
+        _record_platform(runner, current, current['run_id'], record)
+        if record['status'] == 'question':
+            client.cancel(current['run_id'])
         saved.update(checked=revision, current=None)
         atomic_json(path, saved)
         return
@@ -100,11 +115,12 @@ def _run(runner):
     comparison = json.loads(runner.github.call(REPO, 'api', f"repos/{REPO}/compare/{saved['checked']}...{revision}"))
     if comparison['status'] != 'ahead':
         saved['checked'] = revision
+        saved.pop('waiting', None)
         atomic_json(path, saved)
         return
     commits = {entry['sha'] for entry in comparison['commits']}
     files = comparison['files']
-    if len(files) >= 300 or len(commits) != comparison['total_commits']:
+    if len(commits) != comparison['total_commits']:
         raise ValueError('incomplete comparison')
     with state.locked(runner.path):
         data = state.load(runner.path)
@@ -118,22 +134,25 @@ def _run(runner):
         covered = list(unique.values())
         if not covered:
             saved['checked'] = revision
+            saved.pop('waiting', None)
             atomic_json(path, saved)
             return
         names = list(dict.fromkeys(name for entry in files for name in (entry['filename'], entry.get('previous_filename')) if name))
         def running(name):
             return (name in ('Dockerfile', 'compose.yaml') or name.startswith(('cplane/', 'factory_ui/', 'ui/'))) and not name.startswith('ui/evidence/') and not re.search(r'(^|/)(tests?/|__tests__/|test_[^/]*|[^/]*_test\.py$|[^/]*\.(test|spec)\.)', name)
-        if not any(map(running, names)):
+        if len(files) < 300 and not any(map(running, names)):
             for item, _ in covered:
                 event = f'install check: not needed at {revision[:7]} (no running code changed)'
                 if not any(row['event'] == event for row in item['log']):
                     item['log'].append({'at': runner.at, 'actor': 'runner', 'event': event})
             state.save(runner.path, data)
             saved['checked'] = revision
+            saved.pop('waiting', None)
             atomic_json(path, saved)
             return
         prefix = pack('reviewer')[0] + instructions('check-after-install') + '\n\n'
-        suffix = '\nChanged files:\n' + '\n'.join(names) + '\n\n' + ASSIGNMENT.format(sha=revision)
+        more = '\n(more files changed than GitHub lists)' if len(files) >= 300 else ''
+        suffix = '\nChanged files:\n' + '\n'.join(names) + more + '\n\n' + ASSIGNMENT.format(sha=revision)
         headers = [f"\nSlice: {item['title']} ({item['id']})\nMerge commit: {sha}\nBrief:\n" for item, sha in covered]
         budget = 149999 - len(prefix) - len(suffix) - sum(map(len, headers)) - len(headers)
         if budget < 0:
@@ -157,4 +176,44 @@ def _run(runner):
                             'request': request, 'run_id': None, 'started': runner.at}
         atomic_json(path, saved)
     saved['current']['run_id'] = client.submit(request)
+    _clear_waiting(path, saved)
     atomic_json(path, saved)
+
+
+def _record_result(runner, current, revision, verdict, body):
+    with state.locked(runner.path):
+        store = state.store(runner.path)
+        data = state.load(runner.path)
+        notices = []
+        for i, identifier in enumerate(current['slices']):
+            item = next((s for s in data['slices'] if s['id'] == identifier), None)
+            if item is None:
+                continue
+            event = f'install check: {verdict} at {revision[:7]}'
+            if not any(row['event'] == event for row in item['log']):
+                item['log'].append({'at': runner.at, 'actor': 'runner', 'event': event})
+                if i == 0 and verdict != 'pass':
+                    notices.append({'at': runner.at, 'id': identifier, 'event': 'install check', 'text': event})
+            store.install_check_record(identifier, {'verdict': verdict, 'body': cut(body, ATTENTION_LIMIT), 'at': runner.at, 'commit': revision})
+        state.save(runner.path, data, notices)
+
+
+def _record_platform(runner, current, identity, record):
+    with state.locked(runner.path):
+        store = state.store(runner.path)
+        item = next((s for s in state.load(runner.path)['slices'] if s['id'] == current['slices'][0]), None)
+        if item:
+            entry = {'request': current['request'], 'run_id': identity, 'record': record, 'turn': 0}
+            job = {'run': 'install-check', 'requests': {'check': entry}, 'active': 'check'}
+            run_records.platform_record(store, item, job, entry)
+
+
+def _supersede(runner, client, current, identity):
+    record = client.get(identity)
+    if record['status'] in ('queued', 'running', 'waiting', 'question'):
+        try:
+            client.cancel(identity)
+            record = {**record, 'status': 'cancelled'}
+        except Exception as error:  # noqa: BLE001
+            print(f'cplane: install check failed: {type(error).__name__}', file=sys.stderr)
+    _record_platform(runner, current, identity, record)
