@@ -285,3 +285,11 @@ the old shape was last used, configurable with `quiet_requests`. If the old
 shape was never seen, requests since the counter began count. Same-day requests
 after old-shape use cannot be ordered and do not count. A quiet number of days
 was not evidence that callers had moved: a week may contain no work.
+
+
+## 2026-12-10 — Restart conflicting slices on a new branch
+
+A slice does not rebase: the platform checks the complete base-to-tip diff against
+its allowed files and does not force-push rewritten branches. A branch behind main
+cannot safely take a new base, so an answered conflict starts a fresh attempt on a
+new branch and closes the old PR. The new PR then covers only the new attempt.

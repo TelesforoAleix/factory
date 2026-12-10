@@ -1300,8 +1300,8 @@ def test_pending_checks_use_mergeability(setup, mergeable):
     if mergeable == "CONFLICTING":
         assert item(r)["attention"]["kind"] == "escalation"
         assert item(r)["attention"]["body"] == (
-            "PR #12 conflicts with main; rebase the branch onto origin/main, "
-            "resolve, run the suite and push."
+            "PR #12 conflicts with main. Your answer restarts the slice "
+            "from the current main on a new branch."
         )
     else:
         assert item(r)["attention"] is None
@@ -1595,3 +1595,146 @@ def test_old_job_request_reads_as_null(setup):
     job.pop("pending_attention")
     r.after_merge(item(r), job)
     assert job["pending_attention"] == []
+
+
+def test_nonresumable_answer_restarts_with_context(setup):
+    r, api, gh = setup
+    gh.branch_contains_base.return_value = True
+    r.run()
+    original = current(r)
+    api.finish(original, kind="question", body="What now?", resumable=False)
+    r.run()
+    edit(r, lambda s: s["attention"].update(answer="Continue."))
+    r.run()
+    assert current(r) != original
+    assert not api.messages
+    goal = api.requests[current(r)]["work"]["goal"]
+    assert "## What stopped the previous attempt\n\nWhat now?\n\n## Answer to your question\n\nContinue." in goal
+    assert any(e["event"] == "restart: the old run cannot resume" for e in item(r)["log"])
+
+
+def test_restart_behind_closes_pr_and_uses_new_branch(setup):
+    r, api, gh = setup
+    gh.branch_contains_base.return_value = False
+    r.run()
+    original = current(r)
+    api.finish(original, kind="question", body="What now?")
+    r.run()
+    (r.path.parent / "briefs/W1.md").write_text("## Allowed changes\n\nsrc, tests.\n")
+    edit(r, lambda s: s["attention"].update(answer="Continue."))
+    r.run()
+    request = api.requests[current(r)]
+    assert request["branch"] == "slice/voice-W1-attempt-2"
+    assert request["branch"] in request["work"]["goal"]
+    gh.close_superseded.assert_called_once_with("example/repo", "slice/voice-W1")
+
+
+def test_failed_pr_close_retries_without_new_job(setup):
+    r, api, gh = setup
+    gh.branch_contains_base.return_value = False
+    gh.close_superseded.side_effect = [state.StateError("close failed"), None]
+    r.run()
+    old = current(r)
+    api.finish(old, kind="question", body="Choose")
+    r.run()
+    (r.path.parent / "briefs/W1.md").write_text("## Allowed changes\n\nsrc.\n")
+    edit(r, lambda s: s["attention"].update(answer="Continue"))
+    r.run()
+    assert current(r) == old and len(list(r.runs.glob("*/job.json"))) == 1
+    assert item(r)["attention"]["answer"] == "Continue"
+    r.run()
+    assert current(r) != old and len(api.requests) == 2
+    assert len(list(r.runs.glob("*/job.json"))) == 2
+    assert gh.close_superseded.call_count == 2
+
+
+@pytest.mark.parametrize("source", ["checks", "update"])
+def test_conflict_answer_restarts(setup, source):
+    from cplane.runner import BranchConflict
+
+    r, api, gh = setup
+    gh.branch_contains_base.return_value = False
+    r.run()
+    old = current(r)
+    api.finish(old, body=pr_reply())
+    if source == "checks":
+        gh.check_info = {"state": "OPEN", "headRefOid": TIP, "mergeable": "CONFLICTING"}
+    else:
+        gh.merge_info.return_value = {"state": "OPEN", "headRefOid": TIP,
+                                      "mergeStateStatus": "BEHIND", "mergeable": "MERGEABLE"}
+        gh.update_branch.side_effect = BranchConflict("conflict")
+    r.run()
+    assert item(r)["attention"]["body"] == ("PR #12 conflicts with main. Your answer restarts the slice "
+                                             "from the current main on a new branch.")
+    edit(r, lambda s: s["attention"].update(answer="Proceed"))
+    r.run()
+    assert current(r) != old and not api.messages
+    assert any(e["event"] == "restart: PR conflicts with main" for e in item(r)["log"])
+
+
+def test_github_close_superseded_comment():
+    from cplane.runner import GitHub
+
+    gh = GitHub()
+    gh.call = Mock(return_value='[{"number":12}]')
+    gh.close_superseded("example/repo", "slice/x")
+    assert gh.call.call_args.args == ("example/repo", "pr", "close", "12", "--comment",
+                                     "Superseded: this slice restarted from the current main on a new branch.")
+
+
+@pytest.mark.parametrize("contains", [True, None])
+def test_restart_keeps_branch_when_safe_or_absent(setup, contains):
+    r, api, gh = setup
+    gh.branch_contains_base.return_value = contains
+    r.run()
+    old = current(r)
+    api.finish(old, kind="question", body="Choose", resumable=False)
+    r.run()
+    edit(r, lambda s: s["attention"].update(answer="Proceed"))
+    r.run()
+    request = api.requests[current(r)]
+    assert request["branch"] == "slice/voice-W1"
+    gh.close_superseded.assert_not_called()
+    text = "The branch already holds commits from the previous attempt. Keep them and continue."
+    assert (text in request["work"]["goal"]) is (contains is True)
+
+
+def test_post_merge_nonresumable_answer_does_not_restart(setup):
+    r, api, original = merged(setup, pr_reply("Install it"))
+    api.records[original]["resumable"] = False
+    r.jobs["voice/W1"]["requests"]["slice"]["record"]["resumable"] = False
+    r.save_job(r.jobs["voice/W1"])
+    edit(r, lambda s: s["attention"].update(kind="question", body="What next?", answer="Proceed"))
+    before = len(api.requests)
+    r.run()
+    assert len(api.requests) == before
+    assert any(e["event"] == "deferred: platform run is not resumable" for e in item(r)["log"])
+
+
+def test_ticket_conflict_escalation_does_not_mark_restart(setup):
+    r, _, _ = setup
+    r.run()
+    job = r.jobs["voice/W1"]
+    data = state.load(r.path)["slices"][0]
+    data.update(flow="tickets", pr=12)
+    r.conflict(data, job)
+    assert data["attention"]["body"] == "PR conflicts with main; needs a new slice from main"
+    assert not job.get("conflict_restart")
+
+
+def test_reset_retries_failed_github_read(setup):
+    from cplane.runner import GitHubReadError
+
+    r, api, gh = setup
+    r.run()
+    old = current(r)
+    api.finish(old, status="failed", resumable=False)
+    r.run()
+    reset_ready(r)
+    gh.branch_contains_base.side_effect = [GitHubReadError("read failed"), None]
+    r.run()
+    assert item(r)["state"] == "ready"
+    assert item(r)["attention"] is None
+    assert current(r) == old
+    r.run()
+    assert current(r) != old
