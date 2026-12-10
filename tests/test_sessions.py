@@ -464,11 +464,11 @@ def test_failed_message_rolls_over_once_with_bounded_records(pg_store, tmp_path,
     assert client.post(url, json={'text':'Retry'}, headers={'X-Factory-UI':'1'}).status_code == 200
     rows = pg_store.session_messages(area, sid)
     assert rows[:len(before)] == before
-    assert rows[-2]['role'] == 'system' and rows[-2]['text'] == 'New session started'
+    assert rows[-2]['role'] == 'system' and rows[-2]['text'] == 'Session closed: the turn failed (Failed reply).'
     assert rows[-2]['status'] == 'done' and rows[-1]['status'] == 'queued'
     assert pg_store.chat_show(sid)['state'] == 'idle'
     pg_store.session_messages(area, sid, 'Next queued message')
-    assert sum(m['text'] == 'New session started' for m in pg_store.session_messages(area, sid)) == 1
+    assert sum(m['text'].startswith('Session closed:') for m in pg_store.session_messages(area, sid)) == 1
     turn = pg_store.claim_session_turn()
     assert turn['text'] == 'Retry' and turn['session']['cli_session_id'] is None
     assert 'Prior owner decision' in turn['context'] and 'Prior answer' in turn['context']
@@ -547,7 +547,7 @@ def test_old_resume_workspace_resets_context(tmp_path, monkeypatch):
     launch = Mock(return_value=subprocess.CompletedProcess([], 1, ''))
     monkeypatch.setattr(sessions.subprocess, 'run', launch)
     sessions.execute_turn(turn, store)
-    store.reset_session_context.assert_called_once_with(1)
+    store.restart_session_workspace.assert_called_once_with(turn)
     assert turn['session']['cli_session_id'] is None
     assert not (old / 'old-file').exists()
     assert (old / 'planning').is_symlink()
@@ -567,19 +567,25 @@ def test_supervisor_reaps_failed_turn_and_continues():
     store.finish_session_turn.assert_called_once_with(turn, 'Turn failed unexpectedly.', failed=True)
 
 
-def test_reset_context_preserves_messages(pg_store):
+def test_workspace_close_during_turn_preserves_messages(pg_store):
     sid = pg_store.create_session('factory', 'Example', 'codex', 'synthetic', [])
     pg_store.session_messages('factory', sid, 'Original message')
     turn = pg_store.claim_session_turn()
     pg_store.finish_session_turn(turn, 'Original answer', 'saved-id')
-    pg_store.reset_session_context(sid)
+    pg_store.session_messages('factory', sid, 'Next message')
+    turn = pg_store.claim_session_turn()
+    pg_store.restart_session_workspace(turn)
     chat = pg_store.sessions('factory', sid)[0]
     assert chat['cli_session_id'] is None
     messages = pg_store.session_messages('factory', sid)
-    assert [m['text'] for m in messages] == ['Original message', 'Original answer', 'Earlier tool context was reset.']
+    assert [m['text'] for m in messages] == ['Original message', 'Original answer', 'Next message', 'Session closed: its folder was gone.']
+    assert chat['state'] == 'running'
+    assert len(chat['closed_sessions']) == 1
+    with pg_store.locked():
+        assert pg_store.connection.execute('SELECT count(*) FROM cplane_chat_sessions WHERE chat = %s AND closed_at IS NULL', (sid,)).fetchone()[0] == 1
 
 
-@pytest.mark.parametrize('kind', ['project', 'secretary', 'feature'])
+@pytest.mark.parametrize('kind', ['project', 'secretary', 'feature', 'orchestrator', 'legacy'])
 def test_failed_turn_notice_rate_limit(pg_store, kind):
     with pg_store.mutation():
         pg_store.connection.execute('UPDATE cplane_projects SET repository = NULL')
@@ -588,11 +594,13 @@ def test_failed_turn_notice_rate_limit(pg_store, kind):
         chat = pg_store.chats(kind='feature')[0]
     elif kind == 'project':
         chat = pg_store.create_project_chat('FAC')
+    elif kind == 'legacy':
+        chat = pg_store.chat_show(create(pg_store))
     else:
         chat = pg_store.chats(kind=kind)[0]
     sid = chat['id']
     for number in range(3):
-        pg_store.session_messages('factory', sid, f'Try {number}')
+        pg_store.session_messages(chat['area'], sid, f'Try {number}')
         turn = pg_store.claim_session_turn()
         assert turn['session']['id'] == sid
         pg_store.finish_session_turn(turn, 'Synthetic failure.', failed=True)
@@ -600,9 +608,9 @@ def test_failed_turn_notice_rate_limit(pg_store, kind):
             with pg_store.mutation():
                 pg_store.connection.execute("UPDATE cplane_notices SET document=jsonb_set(document, '{at}', to_jsonb((clock_timestamp() - interval '61 minutes')::text)) WHERE document->>'event'='owner-check' AND document->>'chat'=%s", (str(sid),))
     notices = [n for _, n in pg_store.notices() if n['event'] == 'owner-check' and n.get('chat') == sid]
-    assert len(notices) == (0 if kind == 'feature' else 2)
+    assert len(notices) == (0 if kind == 'legacy' else 2)
     if notices:
-        assert notices[0]['text'] == f"{chat['title']}: the chat failed: Synthetic failure. The next message starts it again."
+        assert notices[0]['text'] == f"{chat['title']}: the chat failed: Synthetic failure. The next message starts a fresh session."
 
 
 @pytest.mark.parametrize('tool', ['codex', 'claude'])

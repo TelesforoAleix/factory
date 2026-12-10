@@ -36,17 +36,25 @@ cleared to the role default; planned and ready slices can select an executor lev
 
 ## Chat recovery
 
-An owner message, or a system message to a project chat, atomically changes a
-failed, unarchived chat to idle, clears the failed provider's resume ID, appends
-`New session started`, and queues the new message. A Secretary wake uses the same
-reset without adding the restart record. Archived chats never restart. Failed
-feature chats still refuse system messages. Project events follow the same
-automatic-turn limit after recovery; repeated failures eventually pause the chat.
-A failed project or Secretary turn sends an owner-check notice, at most once per
-chat per hour.
-Previous messages and failed or queued records remain. Provider IDs for other
-providers are kept unless the workspace is missing. A missing workspace is rebuilt
-as a new session and its old provider IDs are cleared. Fresh CLI sessions receive
+The chat is the long-lived thread; each session records one CLI working memory.
+Claiming a turn opens a session if needed. Closing records its times, reason, a
+bounded note assembled from messages and changes by that chat, and the ID of its
+`Session closed: …` thread message. The chat list and open-chat API and CLI include
+these records as `closed_sessions`, without provider resume IDs.
+
+A failed turn closes its session and leaves the chat idle. Queued messages stay
+queued, including automatic messages to every unarchived chat kind. Recovery after
+a service restart closes interrupted turns through the same path. Every kind
+except legacy sends an owner-check notice on failure, at most once per chat per
+hour. Automatic-turn counts and pauses still apply; owner messages reset them.
+
+Closing clears all provider resume IDs. A missing workspace closes the session,
+clears workspace readiness and opens a new session for the running turn. Changing
+the harness or model closes the session immediately for a chat override, or at
+the next turn for role defaults; changing effort preserves it. Switching back to
+a previous harness always starts fresh. The owner can also close an idle session
+with [the chat close command](commands.md#closing-a-chat-session).
+Messages are never rewritten or deleted. Fresh CLI sessions receive
 bounded background marked as finished: the chat description, the opening record
 for feature chats, and up to eight recent owner messages and successful assistant
 replies. This also supplies context when a provider switch starts a new CLI session.

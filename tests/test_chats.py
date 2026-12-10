@@ -316,7 +316,7 @@ def test_invalid_project_repository_does_not_create_chat(pg_store):
     assert not any(p['key'] == 'XYZ' for p in pg_store.library_projects())
 
 
-def test_tool_switch_keeps_separate_resume_ids_and_original_skill_snapshot(pg_store, tmp_path):
+def test_tool_switch_always_starts_fresh_and_keeps_original_skill_snapshot(pg_store, tmp_path):
     sid = pg_store.create_session('factory', 'Switch providers', 'codex', 'synthetic', [])
     pg_store.session_messages('factory', sid, 'First')
     first = pg_store.claim_session_turn()
@@ -329,15 +329,15 @@ def test_tool_switch_keeps_separate_resume_ids_and_original_skill_snapshot(pg_st
     assert '--resume' not in turn_command(second, tmp_path, [], tmp_path)
     assert second['session']['skill_version'] == first['session']['skill_version']
     pg_store.finish_session_turn(second, 'Claude reply', 'claude-saved')
-    # Another store instance must recover both provider IDs after a restart.
+    # Another store instance must never recover a saved provider ID.
     store = PostgresStore(pg_store._url)
-    assert store.chat_configure(sid, tool='codex', model='synthetic-codex')['cli_session_id'] == 'codex-saved'
+    assert store.chat_configure(sid, tool='codex', model='synthetic-codex')['cli_session_id'] is None
     store.session_messages('factory', sid, 'Codex again')
     third = store.claim_session_turn()
     args = turn_command(third, tmp_path, [], tmp_path)
-    assert args[args.index('resume') + 1] == 'codex-saved'
+    assert 'resume' not in args and '--resume' not in args
     store.finish_session_turn(third, 'Reply', 'codex-saved')
-    assert store.chat_configure(sid, tool='claude', model='synthetic-claude')['cli_session_id'] == 'claude-saved'
+    assert store.chat_configure(sid, tool='claude', model='synthetic-claude')['cli_session_id'] is None
     response = create_app(store).test_client().get(f'/api/chats/{sid}')
     for private in ('tool_sessions', 'cli_session_id', 'workspace_ready', 'codex-saved', 'claude-saved'):
         assert private not in response.get_data(as_text=True)
@@ -357,7 +357,7 @@ def test_existing_resumed_chat_upgrades_without_resnapshotting_skills(pg_store):
     assert turn['session']['skill_names'] is None
     assert turn['session']['skill_version'] is None
     pg_store.finish_session_turn(turn, 'Reply', 'new-claude')
-    assert pg_store.chat_configure(sid, tool='codex')['cli_session_id'] == 'old-codex'
+    assert pg_store.chat_configure(sid, tool='codex')['cli_session_id'] is None
 
 
 @pytest.mark.parametrize('installable', [True, False])

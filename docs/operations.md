@@ -101,6 +101,8 @@ platform runs are not started twice.
   reuses the result in an existing receipt; check the slice before sending a
   replacement order.
 - **Installs.** See step 3 above; inspect the run folder's `installs/` before asking again.
+- **Chat turns.** The sessions service closes interrupted turns as failed sessions
+  and preserves queued work; see [chat recovery](workshop.md#chat-recovery).
 - **Backups.** The platform's `homelab-dump` dumps every database, including
   `factory`, daily, and the platform's restore rehearsal is the restore proof for it.
 

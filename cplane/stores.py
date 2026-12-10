@@ -34,6 +34,31 @@ class Store(Protocol):
 LOCK_KEY = 0x43504C414E45
 
 
+def chat_session_note(opened, closed, words, owner, reply, changes):
+    from .times import LOCAL
+    def stamp(value):
+        value = value.astimezone(LOCAL)
+        return f'{value.day} {value:%B %H:%M}'
+    note = f'Session from {stamp(opened)} to {stamp(closed)}, local time. Closed because {words[:1000]}.\n'
+    if owner is not None:
+        note += f'The owner\'s last message: "{owner[:600]}"\n'
+    if reply is not None:
+        note += f'The last reply: "{reply[:1000]}"\n'
+    if not changes:
+        return note + 'Changed in this session: nothing.'
+    note += 'Changed in this session:\n'
+    # Keep complete changes, reserving room to count any omitted records.
+    lines = []
+    for identifier, title, event in changes[:30]:
+        candidate = [*lines, f'- {identifier} {title}: {event}']
+        extra = [f'and {len(changes) - len(candidate)} more'] if len(candidate) < len(changes) else []
+        if len(note + '\n'.join(candidate + extra)) > 4000:
+            break
+        lines = candidate
+    tail = [f'and {len(changes) - len(lines)} more'] if len(lines) < len(changes) else []
+    return note + '\n'.join(lines + tail)
+
+
 class PostgresStore(ModelStore, RoleStore, InboxStore, FeatureStore, RunRecordStore, SkillStore, ChatStore, LibraryStore):
     def __init__(self, url):
         if not url:
@@ -186,14 +211,19 @@ class PostgresStore(ModelStore, RoleStore, InboxStore, FeatureStore, RunRecordSt
                 'skill_names, skill_version, kind, project, (SELECT f.id FROM cplane_features f WHERE f.feature = s.feature) AS feature, archived, last_read_at, workspace_ready, auto_turns, auto_paused, '
                 "EXISTS (SELECT 1 FROM cplane_session_messages m WHERE m.session = s.id AND m.role = 'assistant' "
                 'AND (s.last_read_at IS NULL OR m.time > s.last_read_at)) AS waiting '
-                ', effort, role_overrides, tool_sessions FROM cplane_sessions s WHERE (%s::text IS NULL OR area = %s) '
+                ', effort, role_overrides FROM cplane_sessions s WHERE (%s::text IS NULL OR area = %s) '
                 'AND (%s::bigint IS NULL OR s.id = %s) ORDER BY s.id',
                 (area, area, session_id, session_id))
             keys = ('id', 'area', 'title', 'tool', 'model', 'state', 'cli_session_id', 'repositories', 'skill_names', 'skill_version',
-                    'kind', 'project', 'feature', 'archived', 'last_read_at', 'workspace_ready', 'auto_turns', 'auto_paused', 'waiting', 'effort', 'role_overrides', 'tool_sessions')
+                    'kind', 'project', 'feature', 'archived', 'last_read_at', 'workspace_ready', 'auto_turns', 'auto_paused', 'waiting', 'effort', 'role_overrides')
             result = [dict(zip(keys, row)) for row in rows]
             for chat in result:
                 self.resolve_chat(chat)
+                closed = self.connection.execute(
+                    'SELECT id, opened_at, closed_at, reason, note, message FROM cplane_chat_sessions '
+                    'WHERE chat = %s AND closed_at IS NOT NULL ORDER BY id', (chat['id'],)).fetchall()
+                chat['closed_sessions'] = [dict(id=r[0], opened_at=r[1].isoformat(), closed_at=r[2].isoformat(),
+                                                reason=r[3], note=r[4], message=r[5]) for r in closed]
                 if chat['last_read_at'] is not None:
                     chat['last_read_at'] = chat['last_read_at'].isoformat()
             return result
@@ -212,17 +242,69 @@ class PostgresStore(ModelStore, RoleStore, InboxStore, FeatureStore, RunRecordSt
                 'VALUES (%s, %s, %s, %s, %s, %s) RETURNING id',
                 (area, title, tool, model, Jsonb(repositories), Jsonb(overrides))).fetchone()[0]
 
-    def restart_failed_chat(self, chat, *, log=True):
-        """Restart a failed, active chat under the caller's mutation lock."""
-        if chat['state'] != 'failed' or chat['archived']:
+    def close_chat_session(self, chat_id, reason, *, cause=None):
+        """Close one working memory under the caller's mutation."""
+        words = dict(owner='you closed it', failed=f'the turn failed ({cause})',
+                     workspace='its folder was gone', settings='its model settings changed',
+                     handbook='the Handbook changed', quiet='it was quiet')
+        if reason not in words:
+            raise state.StateError('Unknown session close reason')
+        running = self.connection.execute(
+            "SELECT id FROM cplane_session_messages WHERE session = %s AND status = 'running'", (chat_id,)).fetchone()
+        if running and running[0] != getattr(self, '_closing_turn', None):
+            raise state.StateError('Chat has a running turn')
+        row = self.connection.execute(
+            'SELECT id, opened_at, clock_timestamp() FROM cplane_chat_sessions '
+            'WHERE chat = %s AND closed_at IS NULL', (chat_id,)).fetchone()
+        if row is None:
             return
+        session_id, opened, closed = row
+        messages = dict(self.connection.execute(
+            "SELECT DISTINCT ON (role) role, text FROM cplane_session_messages "
+            "WHERE session = %s AND time >= %s AND time <= %s AND role IN ('owner', 'assistant') "
+            'ORDER BY role, id DESC', (chat_id, opened, closed)).fetchall())
+        changes = self.connection.execute(
+            'SELECT time, f.id, f.title, e.event FROM cplane_feature_events e '
+            'JOIN cplane_features f ON f.feature = e.feature '
+            'WHERE e.actor = %s AND e.time >= %s AND e.time <= %s ORDER BY e.time, e.id',
+            (f'chat:{chat_id}', opened, closed)).fetchall()
+        from datetime import datetime
+        for (item,) in self.connection.execute('SELECT document FROM cplane_slices ORDER BY position'):
+            for entry in item['log']:
+                at = datetime.fromisoformat(entry['at'])
+                if entry['actor'] == f'chat:{chat_id}' and opened <= at <= closed:
+                    changes.append((at, item['id'], item['title'], entry['event']))
+        changes.sort(key=lambda change: change[0])
+        note = chat_session_note(opened, closed, words[reason], messages.get('owner'), messages.get('assistant'),
+                                 [(identifier, title, event) for _, identifier, title, event in changes])
+        message = self.connection.execute(
+            "INSERT INTO cplane_session_messages (session, role, text, status, automatic) "
+            "VALUES (%s, 'system', %s, 'done', true) RETURNING id",
+            (chat_id, f'Session closed: {words[reason]}.')).fetchone()[0]
+        self.connection.execute(
+            'UPDATE cplane_chat_sessions SET closed_at = %s, reason = %s, note = %s, message = %s WHERE id = %s',
+            (closed, reason, note, message, session_id))
         self.connection.execute(
             "UPDATE cplane_sessions SET state = 'idle', cli_session_id = NULL, "
-            "tool_sessions = tool_sessions - tool WHERE id = %s", (chat['id'],))
-        if log:
-            self.connection.execute(
-                "INSERT INTO cplane_session_messages (session, role, text, status, automatic) "
-                "VALUES (%s, 'system', 'New session started', 'done', true)", (chat['id'],))
+            "tool_sessions = '{}'::jsonb, workspace_ready = workspace_ready AND %s WHERE id = %s",
+            (reason != 'workspace', chat_id))
+        return note
+
+    def _open_chat_session(self, chat_id):
+        self.connection.execute(
+            'INSERT INTO cplane_chat_sessions (chat) SELECT %s WHERE NOT EXISTS '
+            '(SELECT 1 FROM cplane_chat_sessions WHERE chat = %s AND closed_at IS NULL)', (chat_id, chat_id))
+
+    def restart_session_workspace(self, turn):
+        with self.mutation():
+            self._closing_turn = turn['id']
+            try:
+                self.close_chat_session(turn['session']['id'], 'workspace')
+                self._open_chat_session(turn['session']['id'])
+                self.connection.execute("UPDATE cplane_sessions SET state = 'running' WHERE id = %s",
+                                        (turn['session']['id'],))
+            finally:
+                del self._closing_turn
 
     def session_messages(self, area, session_id, text=None):
         with self.mutation():
@@ -232,7 +314,6 @@ class PostgresStore(ModelStore, RoleStore, InboxStore, FeatureStore, RunRecordSt
             if text is not None:
                 from .features import bounded
                 bounded(text, 'Message', 32000)
-                self.restart_failed_chat(sessions[0])
                 self.connection.execute(
                     "INSERT INTO cplane_session_messages (session, role, text, status) VALUES (%s, 'owner', %s, 'queued')",
                     (session_id, text))
@@ -317,6 +398,12 @@ class PostgresStore(ModelStore, RoleStore, InboxStore, FeatureStore, RunRecordSt
                 break
             else:
                 return None
+            previous = self.connection.execute(
+                'SELECT tool, model FROM cplane_sessions WHERE id = %s', (session['id'],)).fetchone()
+            if previous != (session['tool'], session['model']):
+                self.close_chat_session(session['id'], 'settings')
+                session['cli_session_id'] = None
+            self._open_chat_session(session['id'])
             self.connection.execute(
                 'UPDATE cplane_sessions SET tool = %s, model = %s, effort = %s, cli_session_id = %s WHERE id = %s',
                 (session['tool'], session['model'], session['effort'], session['cli_session_id'], session['id']))
@@ -336,9 +423,8 @@ class PostgresStore(ModelStore, RoleStore, InboxStore, FeatureStore, RunRecordSt
                 "SELECT max(id) FROM cplane_session_messages WHERE session = %s AND role = 'owner'",
                 (row[1],)).fetchone()[0]
             session['_restart'] = self.connection.execute(
-                "SELECT EXISTS (SELECT 1 FROM cplane_session_messages WHERE session = %s "
-                "AND role = 'system' AND text = 'New session started' AND id < %s)",
-                (row[1], row[0])).fetchone()[0]
+                'SELECT EXISTS (SELECT 1 FROM cplane_chat_sessions WHERE chat = %s AND closed_at IS NOT NULL)',
+                (row[1],)).fetchone()[0]
             from .text_bounds import cut
             records = self.connection.execute(
                 'SELECT role, text FROM cplane_session_messages WHERE session = %s AND id < %s '
@@ -361,15 +447,6 @@ class PostgresStore(ModelStore, RoleStore, InboxStore, FeatureStore, RunRecordSt
             return dict(id=row[0], session=session, text=row[2], context=context, role=row[4], automatic=row[5],
                         owner_message=owner_message)
 
-    def reset_session_context(self, session_id):
-        with self.mutation():
-            self.connection.execute(
-                "UPDATE cplane_sessions SET cli_session_id = NULL, tool_sessions = '{}'::jsonb, "
-                "workspace_ready = false WHERE id = %s", (session_id,))
-            self.connection.execute(
-                "INSERT INTO cplane_session_messages (session, role, text, status, automatic) "
-                "VALUES (%s, 'system', 'Earlier tool context was reset.', 'done', true)", (session_id,))
-
     def finish_session_turn(self, turn, reply, cli_id=None, failed=False, *,
                             planning_commits=(), delivery_notice=None):
         with self.mutation():
@@ -388,8 +465,10 @@ class PostgresStore(ModelStore, RoleStore, InboxStore, FeatureStore, RunRecordSt
                 'workspace_ready = workspace_ready OR %s::text IS NOT NULL, '
                 'tool_sessions = CASE WHEN %s::text IS NULL THEN tool_sessions '
                 'ELSE jsonb_set(tool_sessions, ARRAY[tool], to_jsonb(%s::text)) END WHERE id = %s',
-                ('failed' if failed else 'idle', cli_id, cli_id, cli_id, cli_id, turn['session']['id']))
-            if failed and turn['session']['kind'] in ('project', 'secretary'):
+                ('idle', cli_id, cli_id, cli_id, cli_id, turn['session']['id']))
+            if failed:
+                self.close_chat_session(turn['session']['id'], 'failed', cause=reply)
+            if failed and turn['session']['kind'] != 'legacy':
                 from .times import now
                 chat = turn['session']
                 recent = self.connection.execute(
@@ -400,14 +479,11 @@ class PostgresStore(ModelStore, RoleStore, InboxStore, FeatureStore, RunRecordSt
                 if not recent:
                     self.append_notices([dict(at=now().isoformat(), id=f"chat:{chat['id']}",
                                               chat=chat['id'], event='owner-check', reason='chat-failed',
-                                              text=f"{chat['title']}: the chat failed: {reply.rstrip('.')}. The next message starts it again.")])
+                                              text=f"{chat['title']}: the chat failed: {reply.rstrip('.')}. The next message starts a fresh session.")])
             if not failed:
                 self.finish_testing_review(turn)
                 self.finish_inbox_turn(turn, reply)
             self.chat_can_take(turn['session']['id'])
-            if failed:
-                self.connection.execute("UPDATE cplane_session_messages SET status = 'failed' WHERE session = %s AND status = 'queued'",
-                                        (turn['session']['id'],))
 
     def interrupted_session_turns(self):
         with self.locked():

@@ -446,8 +446,8 @@
         {
           "path": "cplane/cli.py",
           "lines": [
-            795,
-            797
+            804,
+            806
           ]
         },
         {
@@ -807,15 +807,15 @@
         {
           "path": "cplane/stores.py",
           "lines": [
-            37,
-            46
+            62,
+            71
           ]
         },
         {
           "path": "cplane/stores.py",
           "lines": [
-            160,
-            171
+            185,
+            196
           ]
         }
       ]
@@ -1060,8 +1060,8 @@
         {
           "path": "cplane/stores.py",
           "lines": [
-            101,
-            102
+            126,
+            127
           ]
         }
       ]
@@ -1070,8 +1070,8 @@
       "id": "arch-flow-inbox",
       "doc": "ARCHITECTURE.md",
       "doc_lines": [
-        55,
-        56
+        58,
+        59
       ],
       "text": "Inbox arrivals enter the store through the `intake` socket handler and Workshop's `POST /api/inbox`, which both call `inbox_add`.",
       "sources": [
@@ -1095,8 +1095,8 @@
       "id": "arch-flow-chat",
       "doc": "ARCHITECTURE.md",
       "doc_lines": [
-        55,
-        56
+        58,
+        59
       ],
       "text": "Chats add features and slices through their Workshop tools: `add_feature` calls `feature_add` and `add_slice` calls `feature_add_slice` on the store.",
       "sources": [
@@ -1113,8 +1113,8 @@
       "id": "arch-flow-pass",
       "doc": "ARCHITECTURE.md",
       "doc_lines": [
-        57,
-        59
+        60,
+        62
       ],
       "text": "A runner pass holds the database lock while it collects owner orders, steps the pipeline, routes chat events, collects and delivers each slice, and `run` then writes the bot export.",
       "sources": [
@@ -1128,8 +1128,8 @@
         {
           "path": "cplane/stores.py",
           "lines": [
-            32,
-            35
+            87,
+            93
           ]
         },
         {
@@ -1159,8 +1159,8 @@
       "id": "arch-flow-pr",
       "doc": "ARCHITECTURE.md",
       "doc_lines": [
-        62,
-        62
+        65,
+        65
       ],
       "text": "The runner opens the PR with `self.github.open`.",
       "sources": [
@@ -1177,8 +1177,8 @@
       "id": "arch-flow-ci",
       "doc": "ARCHITECTURE.md",
       "doc_lines": [
-        62,
-        62
+        65,
+        65
       ],
       "text": "The runner reads checks with `self.github.checks`.",
       "sources": [
@@ -1195,8 +1195,8 @@
       "id": "arch-flow-approval",
       "doc": "ARCHITECTURE.md",
       "doc_lines": [
-        62,
-        62
+        65,
+        65
       ],
       "text": "The runner raises merge attention when `guards` are present.",
       "sources": [
@@ -1213,8 +1213,8 @@
       "id": "arch-flow-squash",
       "doc": "ARCHITECTURE.md",
       "doc_lines": [
-        62,
-        62
+        65,
+        65
       ],
       "text": "The runner merges pull requests with `--squash`.",
       "sources": [
@@ -1231,8 +1231,8 @@
       "id": "arch-flow-node-step",
       "doc": "ARCHITECTURE.md",
       "doc_lines": [
-        63,
-        63
+        66,
+        66
       ],
       "text": "The runner raises `node-step` attention when `node_steps` is not `None`.",
       "sources": [
@@ -1249,8 +1249,8 @@
       "id": "arch-flow-roles",
       "doc": "ARCHITECTURE.md",
       "doc_lines": [
-        60,
-        61
+        63,
+        64
       ],
       "text": "The runner submits run requests with `mode` `read` for the review role and `write` for the others.",
       "sources": [
@@ -1267,8 +1267,8 @@
       "id": "arch-flow-merge",
       "doc": "ARCHITECTURE.md",
       "doc_lines": [
-        62,
-        63
+        65,
+        66
       ],
       "text": "The runner classifies the PR's changes, requires approval for guard paths, merges, and raises node-step attention when the PR request has node steps.",
       "sources": [
@@ -1292,8 +1292,8 @@
       "id": "arch-flow-install",
       "doc": "ARCHITECTURE.md",
       "doc_lines": [
-        63,
-        63
+        66,
+        66
       ],
       "text": "An owner install request in a slice's log makes the runner start a detached `cplane.deployer` client, which sends an `install` operation to the deployer socket.",
       "sources": [
@@ -1345,8 +1345,8 @@
       "id": "arch-flow-after-merge",
       "doc": "ARCHITECTURE.md",
       "doc_lines": [
-        64,
-        65
+        67,
+        68
       ],
       "text": "After a merge the runner queues `contract-change` attention for declared contract changes with users other than the merged repository, and `docs-graph` attention for a failing graph check.",
       "sources": [
@@ -1363,8 +1363,8 @@
       "id": "arch-one-image",
       "doc": "ARCHITECTURE.md",
       "doc_lines": [
-        69,
-        70
+        72,
+        73
       ],
       "text": "All five services in `compose.yaml` use the same deployer-built image tagged by the deploy commit.",
       "sources": [
@@ -1409,8 +1409,8 @@
       "id": "arch-network",
       "doc": "ARCHITECTURE.md",
       "doc_lines": [
-        70,
-        71
+        73,
+        74
       ],
       "text": "The `ui` service joins `homelab_default`; `ui-readonly` joins both `homelab_default` and `homelab-browse`.",
       "sources": [
@@ -1441,8 +1441,8 @@
       "id": "arch-cli-wrapper",
       "doc": "ARCHITECTURE.md",
       "doc_lines": [
-        71,
-        72
+        74,
+        75
       ],
       "text": "`node/bin/factory-cplane` runs `cplane` inside the runner container, or the sessions container when the runner is not running.",
       "sources": [
@@ -1459,8 +1459,8 @@
       "id": "arch-repo-run-api",
       "doc": "ARCHITECTURE.md",
       "doc_lines": [
-        80,
-        80
+        83,
+        83
       ],
       "text": "The run client submits a run with `/v1/runs`.",
       "sources": [
@@ -1477,8 +1477,8 @@
       "id": "arch-repo-run-poll",
       "doc": "ARCHITECTURE.md",
       "doc_lines": [
-        80,
-        80
+        83,
+        83
       ],
       "text": "The runner polls runs with `GET /v1/runs/<id>`.",
       "sources": [
@@ -1516,8 +1516,8 @@
       "id": "arch-repo-decisions",
       "doc": "ARCHITECTURE.md",
       "doc_lines": [
-        81,
-        81
+        84,
+        84
       ],
       "text": "`docs-verify` asks the platform decisions API for claim verdicts.",
       "sources": [
@@ -1534,8 +1534,8 @@
       "id": "arch-repo-deployer",
       "doc": "ARCHITECTURE.md",
       "doc_lines": [
-        82,
-        82
+        85,
+        85
       ],
       "text": "The runner requests installs from the platform deployer by starting `cplane.deployer`, which sends an `install` operation over the deployer socket.",
       "sources": [
@@ -1566,8 +1566,8 @@
       "id": "arch-repo-launcher",
       "doc": "ARCHITECTURE.md",
       "doc_lines": [
-        83,
-        83
+        86,
+        86
       ],
       "text": "`cplane.launcher` is a one-request UNIX socket client.",
       "sources": [
@@ -1584,8 +1584,8 @@
       "id": "arch-repo-manage",
       "doc": "ARCHITECTURE.md",
       "doc_lines": [
-        84,
-        84
+        87,
+        87
       ],
       "text": "Workshop reads the platform's `/v1/manage/routes` and `/v1/manage/providers`.",
       "sources": [
@@ -1602,8 +1602,8 @@
       "id": "arch-repo-compose",
       "doc": "ARCHITECTURE.md",
       "doc_lines": [
-        85,
-        85
+        88,
+        88
       ],
       "text": "Every service of the root `compose.yaml` uses the image `homelab-deployer-factory:${HOMELAB_DEPLOY_TAG}`, and the deployer passes only `HOMELAB_DEPLOY_TAG`.",
       "sources": [
@@ -2420,8 +2420,8 @@
       "id": "change-classes-format",
       "doc": "docs/contracts.md",
       "doc_lines": [
-        154,
-        155
+        157,
+        158
       ],
       "text": "`.github/change-classes` lines are `<class> <pattern>`, gitignore-style from the root; the highest matching class wins and no match is class 1.",
       "sources": [
@@ -2438,8 +2438,8 @@
       "id": "change-classes-readers",
       "doc": "docs/contracts.md",
       "doc_lines": [
-        155,
-        156
+        158,
+        159
       ],
       "text": "`.github/change-classes` is read by the runner before a merge and by the deployer before an install.",
       "sources": [
@@ -2456,8 +2456,8 @@
       "id": "change-classes-base",
       "doc": "docs/contracts.md",
       "doc_lines": [
-        157,
-        157
+        160,
+        160
       ],
       "text": "The runner reads `.github/change-classes` from the PR's pinned base commit.",
       "sources": [
@@ -2481,8 +2481,8 @@
       "id": "planning-export-paths",
       "doc": "docs/contracts.md",
       "doc_lines": [
-        163,
-        164
+        166,
+        167
       ],
       "text": "The feature export writes only `features/<ID>.md`, `features/<ID>/<ID>-S<n>.md` and, when generated, `backlog.md`; generation is on when `CPLANE_BACKLOG_GENERATED=1`.",
       "sources": [
@@ -2506,8 +2506,8 @@
       "id": "planning-export-remote",
       "doc": "docs/contracts.md",
       "doc_lines": [
-        164,
-        164
+        167,
+        167
       ],
       "text": "Feature export reads `CPLANE_PLANNING_REMOTE` as its remote.",
       "sources": [
@@ -2524,8 +2524,8 @@
       "id": "planning-export-hourly",
       "doc": "docs/contracts.md",
       "doc_lines": [
-        163,
-        163
+        166,
+        166
       ],
       "text": "The runner loop runs the feature export at most once per local hour.",
       "sources": [
@@ -2570,8 +2570,8 @@
       "id": "planning-export-refuse",
       "doc": "docs/contracts.md",
       "doc_lines": [
-        166,
-        166
+        169,
+        169
       ],
       "text": "The feature export refuses a change to any path its `allowed` method rejects.",
       "sources": [
@@ -2588,8 +2588,8 @@
       "id": "bot-export-files",
       "doc": "docs/contracts.md",
       "doc_lines": [
-        171,
-        173
+        174,
+        176
       ],
       "text": "After each pass the bot export writes `slices.json` and `slices.json.outbox.jsonl` to `CPLANE_BOT_EXPORT`, mode 0640 with the folder's group, keeping only `BOT_ACCEPTED_FIELDS` for accepted and dropped slices and only `BOT_EVENTS` notices, including `unstuck`.",
       "sources": [
@@ -2655,8 +2655,8 @@
       "id": "bot-export-append",
       "doc": "docs/contracts.md",
       "doc_lines": [
-        174,
-        174
+        177,
+        177
       ],
       "text": "The bot export fails when the new outbox does not start with the outbox already written.",
       "sources": [
@@ -2673,8 +2673,8 @@
       "id": "intake-protocol",
       "doc": "docs/contracts.md",
       "doc_lines": [
-        179,
-        180
+        182,
+        183
       ],
       "text": "The intake socket at `/run/factory-intake/intake.sock` reads one JSON arrival with `text` and optional `fields` and `files` per connection, and replies with `{\"id\": N}` or an `error` object.",
       "sources": [
@@ -2705,8 +2705,8 @@
       "id": "intake-unknown",
       "doc": "docs/contracts.md",
       "doc_lines": [
-        182,
-        182
+        185,
+        185
       ],
       "text": "The intake server refuses an arrival with any key other than `text`, `fields` and `files`.",
       "sources": [
@@ -2723,8 +2723,8 @@
       "id": "service-env-files",
       "doc": "docs/contracts.md",
       "doc_lines": [
-        187,
-        188
+        190,
+        191
       ],
       "text": "In `compose.yaml` the `ui`, `sessions` and `runner` services each require an env file named after them (`ui.env`, `sessions.env`, `runner.env`).",
       "sources": [
@@ -2776,8 +2776,8 @@
       "id": "service-env-guard",
       "doc": "docs/contracts.md",
       "doc_lines": [
-        190,
-        190
+        193,
+        193
       ],
       "text": "`compose.yaml` is a change class 4 guard path.",
       "sources": [
@@ -2802,8 +2802,8 @@
         {
           "path": "cplane/stores.py",
           "lines": [
-            46,
-            46
+            71,
+            71
           ]
         }
       ]
@@ -3006,15 +3006,15 @@
         {
           "path": "cplane/stores.py",
           "lines": [
-            40,
-            40
+            65,
+            65
           ]
         },
         {
           "path": "cplane/stores.py",
           "lines": [
-            56,
-            56
+            81,
+            81
           ]
         }
       ]
@@ -3038,15 +3038,15 @@
         {
           "path": "cplane/stores.py",
           "lines": [
-            84,
-            89
+            109,
+            114
           ]
         },
         {
           "path": "cplane/stores.py",
           "lines": [
-            101,
-            103
+            126,
+            128
           ]
         }
       ]
@@ -3063,8 +3063,8 @@
         {
           "path": "cplane/stores.py",
           "lines": [
-            67,
-            67
+            92,
+            92
           ]
         }
       ]
@@ -3081,8 +3081,8 @@
         {
           "path": "cplane/stores.py",
           "lines": [
-            160,
-            170
+            185,
+            195
           ]
         }
       ]
@@ -3099,15 +3099,15 @@
         {
           "path": "cplane/stores.py",
           "lines": [
-            172,
-            175
+            197,
+            200
           ]
         },
         {
           "path": "cplane/stores.py",
           "lines": [
-            179,
-            179
+            204,
+            204
           ]
         }
       ]
@@ -3421,8 +3421,8 @@
         {
           "path": "cplane/stores.py",
           "lines": [
-            160,
-            171
+            185,
+            196
           ]
         },
         {
@@ -3446,8 +3446,8 @@
         {
           "path": "cplane/cli.py",
           "lines": [
-            1009,
-            1015
+            1018,
+            1024
           ]
         }
       ]
@@ -3684,8 +3684,8 @@
       "id": "ops-dump",
       "doc": "docs/operations.md",
       "doc_lines": [
-        104,
-        105
+        106,
+        107
       ],
       "text": "The platform's `homelab-dump` dumps every database daily, including `factory`.",
       "sources": [
@@ -3702,8 +3702,8 @@
       "id": "ops-loop",
       "doc": "docs/operations.md",
       "doc_lines": [
-        109,
-        111
+        111,
+        113
       ],
       "text": "The loop runs a pass, prints `cplane: run failed: <ExceptionClass>` on a failure, waits `--every` seconds, and stops on SIGTERM or SIGINT.",
       "sources": [
@@ -3727,16 +3727,16 @@
       "id": "ops-run-once",
       "doc": "docs/operations.md",
       "doc_lines": [
-        111,
-        112
+        113,
+        114
       ],
       "text": "Without `--every`, `run` makes one runner pass.",
       "sources": [
         {
           "path": "cplane/cli.py",
           "lines": [
-            863,
-            866
+            872,
+            875
           ]
         }
       ]
@@ -3745,8 +3745,8 @@
       "id": "ops-bot-export",
       "doc": "docs/operations.md",
       "doc_lines": [
-        116,
-        117
+        118,
+        119
       ],
       "text": "After every pass the runner writes `slices.json` and `slices.json.outbox.jsonl` of the bot export to the directory in `CPLANE_BOT_EXPORT`.",
       "sources": [
@@ -3777,8 +3777,8 @@
       "id": "ops-daily-export",
       "doc": "docs/operations.md",
       "doc_lines": [
-        118,
-        120
+        120,
+        122
       ],
       "text": "The first loop pass after 03:45 local time each day exports `factory-YYYY-MM-DD.json` and its outbox to `CPLANE_EXPORT_DIR` with mode 0600, keeping the seven newest.",
       "sources": [
@@ -3823,8 +3823,8 @@
       "id": "ops-hourly-export",
       "doc": "docs/operations.md",
       "doc_lines": [
-        121,
-        122
+        123,
+        124
       ],
       "text": "The runner checks whether an export is due when the local hour changes.",
       "sources": [
@@ -3841,8 +3841,8 @@
       "id": "ops-hourly-trigger",
       "doc": "docs/operations.md",
       "doc_lines": [
-        121,
-        121
+        123,
+        123
       ],
       "text": "When the local hour changes, the loop calls hourly(path), which is hourly_export.",
       "sources": [
@@ -3873,8 +3873,8 @@
       "id": "ops-hourly-publish",
       "doc": "docs/operations.md",
       "doc_lines": [
-        121,
-        122
+        123,
+        124
       ],
       "text": "The feature export renders features and their briefs and pushes the commit to the remote in CPLANE_PLANNING_REMOTE.",
       "sources": [
@@ -3905,8 +3905,8 @@
       "id": "ops-export-process",
       "doc": "docs/operations.md",
       "doc_lines": [
-        124,
-        125
+        126,
+        127
       ],
       "text": "The loop keeps `last_day` and `last_hour` only in local variables that start as `None`, so a restart exports again in the same day or hour.",
       "sources": [
@@ -3930,8 +3930,8 @@
       "id": "ops-orders-first",
       "doc": "docs/operations.md",
       "doc_lines": [
-        129,
-        131
+        131,
+        133
       ],
       "text": "Each pass collects orders right after pulling state, and an empty `CPLANE_ORDERS_URL` skips collection.",
       "sources": [
@@ -3955,8 +3955,8 @@
       "id": "ops-orders-match",
       "doc": "docs/operations.md",
       "doc_lines": [
-        129,
-        130
+        131,
+        132
       ],
       "text": "An order is dropped with a notice unless the slice exists with the expected state, pause flag and attention kind and time.",
       "sources": [
@@ -3980,8 +3980,8 @@
       "id": "ops-orders-actor",
       "doc": "docs/operations.md",
       "doc_lines": [
-        130,
-        131
+        132,
+        133
       ],
       "text": "Orders are applied through `state.update_locked` with actor `frontline`.",
       "sources": [
@@ -3998,8 +3998,8 @@
       "id": "ops-orders-tmux",
       "doc": "docs/operations.md",
       "doc_lines": [
-        132,
-        133
+        134,
+        135
       ],
       "text": "An `orchestrator` order opens a tmux window, and is refused when `CPLANE_FENCE=1`.",
       "sources": [
@@ -4030,8 +4030,8 @@
       "id": "ops-orders-timeout",
       "doc": "docs/operations.md",
       "doc_lines": [
-        135,
-        135
+        137,
+        137
       ],
       "text": "Order requests use a ten-second timeout.",
       "sources": [
@@ -4048,8 +4048,8 @@
       "id": "ops-prime",
       "doc": "docs/operations.md",
       "doc_lines": [
-        137,
-        138
+        139,
+        140
       ],
       "text": "`prime` sends one minimal `Reply with: ok` request to Claude and then to Codex.",
       "sources": [
@@ -4080,8 +4080,8 @@
       "id": "ops-primer-times",
       "doc": "docs/operations.md",
       "doc_lines": [
-        138,
-        140
+        140,
+        142
       ],
       "text": "`install-primer` installs a launchd job for 06:00, 11:00, 16:00 and 21:00, and `uninstall-primer` removes it.",
       "sources": [
@@ -4098,8 +4098,8 @@
       "id": "ops-wake-times",
       "doc": "docs/operations.md",
       "doc_lines": [
-        142,
-        143
+        144,
+        145
       ],
       "text": "The wake daemon schedules wakes at 05:59, 10:59, 15:59 and 20:59.",
       "sources": [
@@ -4124,8 +4124,8 @@
         {
           "path": "cplane/stores.py",
           "lines": [
-            160,
-            170
+            185,
+            195
           ]
         }
       ]
@@ -4142,8 +4142,8 @@
         {
           "path": "cplane/stores.py",
           "lines": [
-            160,
-            171
+            185,
+            196
           ]
         }
       ]
@@ -4453,8 +4453,8 @@
       "id": "arch-contracts-imports",
       "doc": "ARCHITECTURE.md",
       "doc_lines": [
-        51,
-        51
+        54,
+        54
       ],
       "text": "A test requires every module of `contracts/` to import only the standard library and `jsonschema`, and runs the command with `cplane`, `factory_ui`, Flask, psycopg and waitress unavailable.",
       "sources": [
@@ -4471,8 +4471,8 @@
       "id": "contract-tool-exit",
       "doc": "docs/contracts.md",
       "doc_lines": [
-        196,
-        197
+        199,
+        200
       ],
       "text": "`factory-contracts` exits 1 when a check fails and 2 on a usage or input error.",
       "sources": [
@@ -4496,8 +4496,8 @@
       "id": "contract-tool-practices",
       "doc": "docs/contracts.md",
       "doc_lines": [
-        222,
-        223
+        225,
+        226
       ],
       "text": "Every check command is registered with the `expand-contract` skill, a test requires each named skill file to exist, and `practices` prints the registry.",
       "sources": [
@@ -4528,8 +4528,8 @@
       "id": "contract-tool-canonical",
       "doc": "docs/contracts.md",
       "doc_lines": [
-        225,
-        227
+        228,
+        230
       ],
       "text": "The tool writes and compares JSON as `json.dumps(value, indent=2, sort_keys=True, ensure_ascii=False)` plus a newline.",
       "sources": [
@@ -4546,8 +4546,8 @@
       "id": "contract-tool-generated",
       "doc": "docs/contracts.md",
       "doc_lines": [
-        228,
-        229
+        231,
+        232
       ],
       "text": "`generated` runs the generator command and prints a unified diff and exits 1 when the committed file differs from its canonical output.",
       "sources": [
@@ -4564,8 +4564,8 @@
       "id": "contract-tool-compat",
       "doc": "docs/contracts.md",
       "doc_lines": [
-        230,
-        237
+        233,
+        240
       ],
       "text": "`compat` runs `oasdiff breaking --fail-on ERR` from base to revision and from revision to base, fails when either direction reports a level 3 finding outside a fixed set of tolerated additions (a new operation, revision against base; a new response enum value, base against revision), and reports each direction with each rule id, listing tolerated findings as `tolerated`.",
       "sources": [
@@ -4603,8 +4603,8 @@
       "id": "contract-tool-git-base",
       "doc": "docs/contracts.md",
       "doc_lines": [
-        237,
-        238
+        240,
+        241
       ],
       "text": "A `git:REF:PATH` base is read with `git show`.",
       "sources": [
@@ -4621,8 +4621,8 @@
       "id": "contract-tool-oasdiff",
       "doc": "docs/contracts.md",
       "doc_lines": [
-        238,
-        241
+        241,
+        244
       ],
       "text": "The tool finds `oasdiff` from `--oasdiff`, `OASDIFF`, then `PATH`, names v1.37.0 when it is missing, and runs it with `--allow-external-refs=false` in a temporary folder without `OASDIFF_CONFIG`.",
       "sources": [
@@ -4660,8 +4660,8 @@
       "id": "contract-tool-pin",
       "doc": "docs/contracts.md",
       "doc_lines": [
-        247,
-        250
+        250,
+        253
       ],
       "text": "A pin folder holds canonical `schema.json` and `pin.json` with exactly `contract`, `provider`, `commit` and `sha256`; verify fails on a wrong key, form or hash.",
       "sources": [
@@ -4685,8 +4685,8 @@
       "id": "contract-tool-sender",
       "doc": "docs/contracts.md",
       "doc_lines": [
-        251,
-        255
+        254,
+        258
       ],
       "text": "The sender check reports fields the JSON request schema does not define, following local `$ref`s and composition, and validates types with `jsonschema`; `contracts.sender.check` returns the errors.",
       "sources": [
@@ -4756,8 +4756,8 @@
       "id": "catalog-command",
       "doc": "docs/contracts.md",
       "doc_lines": [
-        207,
-        212
+        210,
+        215
       ],
       "text": "The version 1 catalog is printed by `cplane contracts catalog` and saved as `contracts-catalog.json` beside the runner state anchor.",
       "sources": [
@@ -4781,8 +4781,8 @@
       "id": "catalog-projects",
       "doc": "docs/contracts.md",
       "doc_lines": [
-        260,
-        263
+        263,
+        266
       ],
       "text": "The job reads active project repositories from library_projects, qualifies short names with TelesforoAleix, and skips projects without a repository.",
       "sources": [
@@ -4806,8 +4806,8 @@
       "id": "catalog-pins",
       "doc": "docs/contracts.md",
       "doc_lines": [
-        260,
-        265
+        263,
+        268
       ],
       "text": "Catalog discovery reads pins at repository default tips and groups them by contract and provider.",
       "sources": [
@@ -4831,8 +4831,8 @@
       "id": "catalog-provider",
       "doc": "docs/contracts.md",
       "doc_lines": [
-        263,
-        265
+        266,
+        268
       ],
       "text": "Each named provider schema is read at its default tip and hashed after canonical serialization.",
       "sources": [
@@ -4856,8 +4856,8 @@
       "id": "catalog-fields",
       "doc": "docs/contracts.md",
       "doc_lines": [
-        267,
-        284
+        270,
+        287
       ],
       "text": "A catalog entry has contract, provider, provider_commit, sha256 and users; each user has repository, the pinned provider commit, pinned sha256 and current.",
       "sources": [
@@ -4874,8 +4874,8 @@
       "id": "catalog-equal-hashes",
       "doc": "docs/contracts.md",
       "doc_lines": [
-        286,
-        287
+        289,
+        290
       ],
       "text": "Current compares schema hashes; a provider commit with the pinned hash needs no PR.",
       "sources": [
@@ -4899,8 +4899,8 @@
       "id": "catalog-unreadable",
       "doc": "docs/contracts.md",
       "doc_lines": [
-        287,
-        289
+        290,
+        292
       ],
       "text": "Unreadable providers retain null provider_commit and sha256 and raise no update PR; unreadable user repositories contribute no discovered pins.",
       "sources": [
@@ -4931,8 +4931,8 @@
       "id": "catalog-live-saved",
       "doc": "docs/contracts.md",
       "doc_lines": [
-        289,
-        290
+        292,
+        293
       ],
       "text": "The CLI builds a live catalog and each full runner scan saves it beside the state anchor.",
       "sources": [
@@ -4956,8 +4956,8 @@
       "id": "pin-check-every-pass",
       "doc": "docs/contracts.md",
       "doc_lines": [
-        292,
-        292
+        295,
+        295
       ],
       "text": "Runner.run invokes the job after its scheduling pass; the job enumerates and checks open contracts/* PRs in each active repository.",
       "sources": [
@@ -4981,8 +4981,8 @@
       "id": "pin-scan-schedule",
       "doc": "docs/contracts.md",
       "doc_lines": [
-        293,
-        297
+        296,
+        300
       ],
       "text": "A full scan runs once daily after 03:45 in FACTORY_TIME_ZONE and after newly observed runner merges change a provider schema, with dates and observed merges saved across restarts.",
       "sources": [
@@ -5013,8 +5013,8 @@
       "id": "pin-scan-early",
       "doc": "docs/contracts.md",
       "doc_lines": [
-        296,
-        297
+        299,
+        300
       ],
       "text": "Schema-triggered scans before 03:45 do not consume the daily scan.",
       "sources": [
@@ -5031,8 +5031,8 @@
       "id": "pin-job-best-effort",
       "doc": "docs/contracts.md",
       "doc_lines": [
-        297,
-        298
+        300,
+        301
       ],
       "text": "A contract-update exception prints one content-free line and does not prevent the runner pass or bot export.",
       "sources": [
@@ -5049,8 +5049,8 @@
       "id": "pin-update-format",
       "doc": "docs/contracts.md",
       "doc_lines": [
-        304,
-        306
+        307,
+        309
       ],
       "text": "An outdated use gets one commit on its default tip, with exactly the two pin files produced by pins.write and the full provider tip recorded.",
       "sources": [
@@ -5088,8 +5088,8 @@
       "id": "pin-update-git-data",
       "doc": "docs/contracts.md",
       "doc_lines": [
-        306,
-        308
+        309,
+        311
       ],
       "text": "The Git Data adapter writes blobs, a tree based on the default tip tree, a commit, and only contracts/<contract> refs; it keeps no checkout.",
       "sources": [
@@ -5113,8 +5113,8 @@
       "id": "pin-update-current-branch",
       "doc": "docs/contracts.md",
       "doc_lines": [
-        308,
-        309
+        311,
+        312
       ],
       "text": "An existing branch with the requested provider commit, hash and provider is left unchanged.",
       "sources": [
@@ -5131,8 +5131,8 @@
       "id": "pin-update-pr",
       "doc": "docs/contracts.md",
       "doc_lines": [
-        309,
-        312
+        312,
+        315
       ],
       "text": "Commit and PR titles use Update the <contract> pin to <provider-name>@<short commit>; the body names the provider commit and both hashes and opening/editing goes through Runner.open_pr and its public deny check.",
       "sources": [
@@ -5163,8 +5163,8 @@
       "id": "pin-merge-guards",
       "doc": "docs/contracts.md",
       "doc_lines": [
-        314,
-        317
+        317,
+        320
       ],
       "text": "Green CI merges without a review only after validating the contract branch, Factory App bot login as author, exact two changed paths and live branch head, and rechecking the evidence after CI; the merge matches the expected head.",
       "sources": [
@@ -5188,8 +5188,8 @@
       "id": "pin-guard-attention",
       "doc": "docs/contracts.md",
       "doc_lines": [
-        317,
-        319
+        320,
+        322
       ],
       "text": "Invalid pins, forks, renames, other files and changed guard evidence raise contract-change planner attention and leave the PR alone; pending CI waits.",
       "sources": [
@@ -5227,8 +5227,8 @@
       "id": "pin-red-slice",
       "doc": "docs/contracts.md",
       "doc_lines": [
-        321,
-        324
+        324,
+        327
       ],
       "text": "Red CI creates a planned slice in the user repository with the pin-based id, adaptation title, PR link and no brief.",
       "sources": [
@@ -5266,8 +5266,8 @@
       "id": "pin-red-attention",
       "doc": "docs/contracts.md",
       "doc_lines": [
-        324,
-        327
+        327,
+        330
       ],
       "text": "Red CI records planner-addressed contract-change attention naming the PR and failing checks; per-head log deduplication persists without replacing existing planner work, through the locked validated store path.",
       "sources": [
@@ -5305,8 +5305,8 @@
       "id": "pin-old-notice",
       "doc": "docs/contracts.md",
       "doc_lines": [
-        328,
-        329
+        331,
+        332
       ],
       "text": "The existing after_merge declared-contract notice stays alongside pin updates.",
       "sources": [
@@ -5323,8 +5323,8 @@
       "id": "pin-job-prerequisites",
       "doc": "docs/contracts.md",
       "doc_lines": [
-        300,
-        302
+        303,
+        305
       ],
       "text": "The contract update job silently returns without a GitHub call when no active project has a repository or either GitHub App id or installation id is missing; App configuration is checked before opening the store.",
       "sources": [
@@ -5387,8 +5387,8 @@
       "id": "drain-step-field",
       "doc": "docs/contracts.md",
       "doc_lines": [
-        333,
-        339
+        336,
+        342
       ],
       "text": "A contract step slice carries an optional `contract_step` object with contract, shape, expand and quiet_requests (whole number from 1, default 50), set by `cplane add` or `cplane edit --contract-step`; the schema refuses other keys.",
       "sources": [
@@ -5440,8 +5440,8 @@
       "id": "drain-eligibility",
       "doc": "docs/contracts.md",
       "doc_lines": [
-        341,
-        342
+        344,
+        345
       ],
       "text": "Eligibility blocks a slice with `contract_step` with reason `drain` and a detail until the drain check passes.",
       "sources": [
@@ -5458,8 +5458,8 @@
       "id": "drain-expand-time",
       "doc": "docs/contracts.md",
       "doc_lines": [
-        344,
-        344
+        347,
+        347
       ],
       "text": "The expand time is the latest `merged:` log event of the expand slice; without one the check fails.",
       "sources": [
@@ -5483,8 +5483,8 @@
       "id": "drain-quiet",
       "doc": "docs/contracts.md",
       "doc_lines": [
-        345,
-        349
+        348,
+        352
       ],
       "text": "The usage answer must be for the same contract and count at least quiet_requests in other shapes on UTC days after the last positive old-shape count, or since the counter began if the old shape was never seen.",
       "sources": [
@@ -5501,8 +5501,8 @@
       "id": "drain-open-slices",
       "doc": "docs/contracts.md",
       "doc_lines": [
-        350,
-        353
+        353,
+        356
       ],
       "text": "Open slices other than the step and expand slice, in catalog user or provider repositories, created before the expand time, block the step.",
       "sources": [
@@ -5533,8 +5533,8 @@
       "id": "drain-open-jobs",
       "doc": "docs/contracts.md",
       "doc_lines": [
-        354,
-        356
+        357,
+        359
       ],
       "text": "A run job started before the expand time that is running, or has a queued, running, waiting or question request, blocks the step.",
       "sources": [
@@ -5565,8 +5565,8 @@
       "id": "drain-fails-closed",
       "doc": "docs/contracts.md",
       "doc_lines": [
-        358,
-        360
+        361,
+        363
       ],
       "text": "An unconfigured platform, unreachable endpoint, non-200 answer, unreadable answer or unreadable catalog fails the check.",
       "sources": [
@@ -5597,8 +5597,8 @@
       "id": "drain-once-per-pass",
       "doc": "docs/contracts.md",
       "doc_lines": [
-        360,
-        362
+        363,
+        365
       ],
       "text": "The runner reads the usage endpoint at most once per pass, and an observed snapshot at most once, only when a contract step reaches the check.",
       "sources": [
@@ -5643,8 +5643,8 @@
       "id": "drain-command",
       "doc": "docs/contracts.md",
       "doc_lines": [
-        362,
-        364
+        365,
+        367
       ],
       "text": "`cplane contracts drain <slice id>` prints passed, expand_merged_at, shape_last_seen, requests_since, open_work and reason.",
       "sources": [
@@ -5668,8 +5668,8 @@
       "id": "drain-findings",
       "doc": "docs/contracts.md",
       "doc_lines": [
-        366,
-        373
+        369,
+        376
       ],
       "text": "After the pin update job, each pass raises one planner `contract-change` attention per new unknown field, recorded in `contracts-usage-state.json`; the first read only records rows, and errors log one line.",
       "sources": [
@@ -5757,8 +5757,8 @@
       "id": "contract-tool-breaks-option",
       "doc": "docs/contracts.md",
       "doc_lines": [
-        242,
-        246
+        245,
+        249
       ],
       "text": "`compat --breaks` loads the break file and passes its entries to `compare`; without the option `compare` receives no entries and behaves as before.",
       "sources": [
@@ -5789,8 +5789,8 @@
       "id": "breaks-format",
       "doc": "docs/contracts.md",
       "doc_lines": [
-        377,
-        390
+        380,
+        393
       ],
       "text": "A break file is a canonical JSON array whose entries have exactly base and revision (sha256 hex), findings (a non-empty list of direction and oasdiff id, without repeats), slice (a slice id) and reason (one line of at most 200 characters); no two entries share base and revision, and errors name positions and keys only.",
       "sources": [
@@ -5814,8 +5814,8 @@
       "id": "breaks-hash",
       "doc": "docs/contracts.md",
       "doc_lines": [
-        382,
-        383
+        385,
+        386
       ],
       "text": "An entry's base and revision are the sha256 of the schema's canonical form, the same hash `pins.write` records.",
       "sources": [
@@ -5839,8 +5839,8 @@
       "id": "breaks-compat",
       "doc": "docs/contracts.md",
       "doc_lines": [
-        392,
-        398
+        395,
+        401
       ],
       "text": "`compat --breaks` exits 2 for a missing, invalid or non-canonical file, uses only entries matching both schema hashes, reports listed level 3 findings as `declared` with the slice, and fails on a listed finding that oasdiff does not report at level 3.",
       "sources": [
@@ -5878,8 +5878,8 @@
       "id": "breaks-declare",
       "doc": "docs/contracts.md",
       "doc_lines": [
-        400,
-        405
+        403,
+        408
       ],
       "text": "`declare-break` appends one entry listing every untolerated level 3 finding in both directions, creates a missing file, writes canonically and atomically, prints the entry, and exits 2 when nothing would be declared, an entry for the same hashes exists, or the file is invalid.",
       "sources": [
@@ -5924,8 +5924,8 @@
       "id": "breaks-gate",
       "doc": "docs/contracts.md",
       "doc_lines": [
-        407,
-        419
+        410,
+        422
       ],
       "text": "Before merging, the runner reads each changed `contracts/<name>/breaks.json` at the merge base and the expected head through the GitHub API, requires an append-only valid head whose new entries name the slice and are backed by `contract_changes` naming the contract or a drained `contract_step` for it, and otherwise, or on a failed read, raises one escalation without file content and does not merge.",
       "sources": [
@@ -5995,8 +5995,8 @@
       "id": "operations-install-check",
       "doc": "docs/operations.md",
       "doc_lines": [
-        157,
-        160
+        159,
+        162
       ],
       "text": "The runner checks installed revisions best effort, records a baseline, and does not gate installs.",
       "sources": [
@@ -6027,8 +6027,8 @@
       "id": "contracts-install-check-state",
       "doc": "docs/contracts.md",
       "doc_lines": [
-        424,
-        430
+        427,
+        433
       ],
       "text": "The install check saves the checked and current revision, tracks start failures, and retries the saved request.",
       "sources": [
@@ -6072,6 +6072,102 @@
           ]
         }
       ]
+    },
+    {
+      "id": "chat-session-records",
+      "doc": "ARCHITECTURE.md",
+      "doc_lines": [
+        51,
+        53
+      ],
+      "text": "Chats remain in cplane_sessions; cplane_chat_sessions records their working memories, closed times, reasons and code-written close notes, managed by the store.",
+      "sources": [
+        {
+          "path": "cplane/migrations/035_chat_sessions.sql",
+          "lines": [
+            2,
+            14
+          ]
+        },
+        {
+          "path": "cplane/stores.py",
+          "lines": [
+            278,
+            291
+          ]
+        },
+        {
+          "path": "cplane/stores.py",
+          "lines": [
+            37,
+            59
+          ]
+        }
+      ]
+    },
+    {
+      "id": "chat-cli-close-history",
+      "doc": "docs/contracts.md",
+      "doc_lines": [
+        144,
+        152
+      ],
+      "text": "The chat close command prints the close note; chat list/open results include closed_sessions with ID, times, reason, note and thread message ID.",
+      "sources": [
+        {
+          "path": "cplane/cli.py",
+          "lines": [
+            693,
+            705
+          ]
+        },
+        {
+          "path": "cplane/stores.py",
+          "lines": [
+            220,
+            226
+          ]
+        },
+        {
+          "path": "cplane/chats.py",
+          "lines": [
+            80,
+            83
+          ]
+        }
+      ]
+    },
+    {
+      "id": "chat-interrupted-recovery",
+      "doc": "docs/operations.md",
+      "doc_lines": [
+        104,
+        105
+      ],
+      "text": "The sessions service closes interrupted turns through failure recovery and preserves queued work.",
+      "sources": [
+        {
+          "path": "cplane/sessions.py",
+          "lines": [
+            430,
+            442
+          ]
+        },
+        {
+          "path": "cplane/stores.py",
+          "lines": [
+            450,
+            470
+          ]
+        },
+        {
+          "path": "tests/test_chat_sessions.py",
+          "lines": [
+            104,
+            114
+          ]
+        }
+      ]
     }
   ],
   "relations": [
@@ -6086,8 +6182,8 @@
         {
           "path": "cplane/stores.py",
           "lines": [
-            84,
-            89
+            109,
+            114
           ]
         }
       ],
@@ -6119,8 +6215,8 @@
         {
           "path": "cplane/stores.py",
           "lines": [
-            101,
-            106
+            126,
+            131
           ]
         }
       ],
@@ -6135,8 +6231,8 @@
         {
           "path": "cplane/stores.py",
           "lines": [
-            101,
-            106
+            126,
+            131
           ]
         }
       ]
@@ -6152,15 +6248,15 @@
         {
           "path": "cplane/stores.py",
           "lines": [
-            37,
-            38
+            62,
+            63
           ]
         },
         {
           "path": "cplane/stores.py",
           "lines": [
-            84,
-            89
+            109,
+            114
           ]
         },
         {
@@ -6206,8 +6302,8 @@
         {
           "path": "cplane/stores.py",
           "lines": [
-            37,
-            37
+            62,
+            62
           ]
         }
       ],
@@ -6239,8 +6335,8 @@
         {
           "path": "cplane/stores.py",
           "lines": [
-            37,
-            38
+            62,
+            63
           ]
         }
       ],
@@ -6274,8 +6370,8 @@
         {
           "path": "cplane/cli.py",
           "lines": [
-            1018,
-            1018
+            1027,
+            1027
           ]
         }
       ]
@@ -6661,8 +6757,8 @@
         {
           "path": "docs/contracts.md",
           "lines": [
-            167,
-            170
+            170,
+            173
           ]
         }
       ]
@@ -6700,8 +6796,8 @@
         {
           "path": "cplane/stores.py",
           "lines": [
-            58,
-            62
+            83,
+            87
           ]
         }
       ]
@@ -7089,7 +7185,7 @@
     },
     {
       "name": "cplane-cli",
-      "version": "1",
+      "version": "2",
       "provider": "TelesforoAleix/factory",
       "users": [
         "TelesforoAleix/factory",
@@ -7098,7 +7194,7 @@
       "doc": "docs/contracts.md",
       "doc_lines": [
         142,
-        149
+        152
       ]
     },
     {
@@ -7111,8 +7207,8 @@
       ],
       "doc": "docs/contracts.md",
       "doc_lines": [
-        151,
-        158
+        154,
+        161
       ]
     },
     {
@@ -7124,8 +7220,8 @@
       ],
       "doc": "docs/contracts.md",
       "doc_lines": [
-        160,
-        166
+        163,
+        169
       ]
     },
     {
@@ -7137,8 +7233,8 @@
       ],
       "doc": "docs/contracts.md",
       "doc_lines": [
-        168,
-        174
+        171,
+        177
       ]
     },
     {
@@ -7150,8 +7246,8 @@
       ],
       "doc": "docs/contracts.md",
       "doc_lines": [
-        176,
-        182
+        179,
+        185
       ]
     },
     {
@@ -7163,8 +7259,8 @@
       ],
       "doc": "docs/contracts.md",
       "doc_lines": [
-        184,
-        191
+        187,
+        194
       ]
     },
     {
@@ -7177,8 +7273,8 @@
       ],
       "doc": "docs/contracts.md",
       "doc_lines": [
-        193,
-        203
+        196,
+        206
       ]
     },
     {
@@ -7190,8 +7286,8 @@
       ],
       "doc": "docs/contracts.md",
       "doc_lines": [
-        205,
-        212
+        208,
+        215
       ]
     },
     {
@@ -7203,8 +7299,8 @@
       ],
       "doc": "docs/contracts.md",
       "doc_lines": [
-        422,
-        430
+        425,
+        433
       ]
     }
   ]

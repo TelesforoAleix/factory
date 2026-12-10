@@ -205,5 +205,5 @@ def test_owner_comment_message_can_restart_failed_receiving_chat(pg_store):
     assert sent['comments'][0]['sent_at']
     assert pg_store.chat_show(chat['id'])['state'] == 'idle'
     messages = pg_store.session_messages(chat['area'], chat['id'])
-    assert messages[-2]['text'] == 'New session started'
+    assert messages[-2]['text'] == 'Session closed: the turn failed (Failed).'
     assert 'Comments on document:' in messages[-1]['text']

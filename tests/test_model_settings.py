@@ -212,7 +212,7 @@ def test_role_inheritance_overrides_removal_and_resume_ids(pg_store):
     pg_store.chat_configure(sid, model=None, effort=None)
     assert pg_store.chat_show(sid)['model'] == 'synthetic-c'
     pg_store.role_set('project', 'codex', 'synthetic', 'high')
-    assert pg_store.chat_show(sid)['cli_session_id'] == 'codex-saved'
+    assert pg_store.chat_show(sid)['cli_session_id'] is None
     with pg_store.mutation():
         pg_store.connection.execute('DELETE FROM cplane_models')
     assert not pg_store.chat_show(sid)['in_list']

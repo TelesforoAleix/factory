@@ -257,6 +257,15 @@ The version 1 shape is defined in [schema/slices.schema.json](../schema/slices.s
 IDs, which JSON Schema cannot express for one field of objects in an array. Unknown
 properties, missing fields, and timestamps without offsets are rejected.
 
+## Closing a chat session
+
+`cplane chat close <id>` closes an open session with reason `owner` and prints its
+recorded note. Only actors `owner` and `chat:orchestrator` may call it. A running
+turn refuses the close; a chat without an open session changes nothing. The next
+message starts a fresh CLI working memory in the same chat. `chat list` and
+`chat open` include closed-session records; see [chat recovery](workshop.md#chat-recovery)
+for the automatic close reasons and background supplied to fresh sessions.
+
 ## Other command groups
 
 `feature`, `slice place|link`, `chat`, `skill`, `models`, `limit`, `runs`, `run
