@@ -163,7 +163,7 @@ def parser():
     digest_parser.add_argument('--date', help='local date of the 07:00 digest (YYYY-MM-DD)')
     chat = commands.add_parser('chat', parents=[common], help='manage Postgres chats')
     chats = chat.add_subparsers(dest='chat_command', required=True, parser_class=Parser)
-    for name in ('list', 'open', 'read', 'unread', 'project', 'configure', 'defaults', 'archive', 'unarchive'):
+    for name in ('list', 'open', 'read', 'unread', 'project', 'configure', 'defaults', 'archive', 'unarchive', 'close'):
         sub = chats.add_parser(name, parents=[common])
         if name == 'list':
             sub.add_argument('--kind', choices=('orchestrator', 'project', 'feature', 'legacy', 'secretary'))
@@ -694,6 +694,15 @@ def main(argv=None):
                 result = backend.chats(kind=args.kind, project=args.project, archived=args.archived)
             elif command == 'open':
                 result = backend.chat_open(args.id)
+            elif command == 'close':
+                if getattr(args, 'actor', 'owner') not in ('owner', 'chat:orchestrator'):
+                    raise state.StateError('chat close actor must be owner or chat:orchestrator')
+                with backend.mutation():
+                    backend.chat_show(args.id)
+                    note = backend.close_chat_session(args.id, 'owner')
+                if note is not None:
+                    print(note)
+                return 0
             elif command in ('read', 'unread'):
                 result = backend.chat_read(args.id, unread=command == 'unread')
             elif command in ('archive', 'unarchive'):

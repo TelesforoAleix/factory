@@ -299,3 +299,15 @@ new branch and closes the old PR. The new PR then covers only the new attempt.
 One best-effort check covers the slices included in each installed commit. It
 never gates an install, merge or acceptance. A read-only Workshop copy lets the
 check observe installed pages without giving it mutation access.
+
+## 2026-12-10 — Record and close a chat's sessions
+
+A chat is a long-lived thread with separately recorded CLI working memories.
+One store close operation records a bounded note from messages and chat-authored
+feature and slice events, clears all resume IDs and returns the chat to idle.
+Failures, interrupted turns, missing folders and changed harness/model settings
+use it; owners can close a session explicitly. Queued messages survive a failure,
+and every unarchived kind accepts automatic delivery, subject to existing pauses.
+Changing effort keeps the session. A harness switch never restores an old saved
+session. This prevents a failed chat requiring an owner message to recover and
+keeps the previous image compatible with the additive schema on rollback.

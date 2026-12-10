@@ -473,17 +473,16 @@ def test_all_decision_levels_paused_holds_at_project(context):
     assert 'Recorded choice' in store.session_messages('factory', chats['feature']['id'])[-1]['text']
 
 
-def test_answer_delivery_failure_keeps_decision_open(context):
+def test_answer_delivery_after_failure_keeps_decision_path(context):
     store, workshops, chats, *_ = context
     identifier = value(call(workshops['feature'], 'raise_decision', text='Question', recommendation='A'))['decision']
     with store.mutation():
-        store.connection.execute("UPDATE cplane_sessions SET state = 'failed' WHERE id = %s", (chats['feature']['id'],))
-    before = store.snapshot()
-    refused(call(workshops['project'], 'answer_decision', decision=identifier, text='Recorded A'), 'Chat failed')
-    assert store.snapshot() == before
-    with store.mutation():
-        store.connection.execute("UPDATE cplane_sessions SET state = 'idle' WHERE id = %s", (chats['feature']['id'],))
+        store.connection.execute("UPDATE cplane_session_messages SET status = 'done' WHERE status = 'queued'")
+    sid = chats['feature']['id']
+    store.session_messages('factory', sid, 'Fail this turn')
+    store.finish_session_turn(store.claim_session_turn(), 'Failed', failed=True)
     value(call(workshops['project'], 'answer_decision', decision=identifier, text='Recorded A'))
+    assert 'Recorded A' in store.session_messages('factory', sid)[-1]['text']
 
 
 def test_failed_project_takes_decision_and_events_until_limit(context, slice_data):
@@ -493,7 +492,8 @@ def test_failed_project_takes_decision_and_events_until_limit(context, slice_dat
     identifier = value(call(workshops['project'], 'raise_decision', text='Choice', recommendation='A'))['decision']
     with store.mutation():
         store.connection.execute("UPDATE cplane_session_messages SET status = 'done' WHERE status = 'queued'")
-        store.connection.execute("UPDATE cplane_sessions SET state = 'failed' WHERE id = %s", (sid,))
+    store.session_messages('factory', sid, 'Start')
+    store.finish_session_turn(store.claim_session_turn(), 'Failed', failed=True)
     value(call(workshops['orchestrator'], 'answer_decision', decision=identifier, text='A'))
     assert identifier in store.session_messages('factory', sid)[-1]['text']
     turn = store.claim_session_turn()
@@ -508,13 +508,15 @@ def test_failed_project_takes_decision_and_events_until_limit(context, slice_dat
     assert store.claim_session_turn() is None
 
 
-def test_failed_feature_event_stays_pending(context, slice_data):
+def test_failed_feature_event_reaches_chat(context, slice_data):
     store, _, chats, own, *_ = context
     sid = chats['feature']['id']
     with store.mutation():
-        store.connection.execute("UPDATE cplane_sessions SET state = 'failed' WHERE id = %s", (sid,))
+        store.connection.execute("UPDATE cplane_session_messages SET status = 'done' WHERE status = 'queued'")
+    store.session_messages('factory', sid, 'Start')
+    store.finish_session_turn(store.claim_session_turn(), 'Failed', failed=True)
     item = linked(store, own, slice_data, attention=question())
     store.route_chat_events()
-    assert 'chat_id' not in store.chat_attention(item)
-    with pytest.raises(state.StateError, match='Chat failed'):
-        store.system_message(sid, 'Still refused')
+    assert store.chat_attention(item)['chat_id'] == sid
+    store.system_message(sid, 'Next automatic message')
+    assert store.chat_show(sid)['state'] == 'idle'

@@ -19,8 +19,9 @@ Workshop reads plus inbox/idea reads, and only three writes: `inbox_route`,
 an agent invokes a tool absent from its advertised list. Its questions can target
 only the Development Orchestrator or a project orchestrator. New arrival turns do not count toward the automatic-turn limit and are handled even when the Secretary is paused. The Secretary’s questions and returned orchestrator answers remain automatic turns subject to the pause limit. The Secretary
 cannot be archived. A fresh arrival after a failed Secretary turn starts a fresh
-CLI conversation while preserving the automatic count and pause. Archived or
-failed destination chats refuse delivery, leaving arrivals New for the owner.
+CLI session while preserving the automatic count and pause. Failed turns close
+their sessions and leave chats idle; see [chat recovery](workshop.md#chat-recovery).
+Archived destination chats refuse delivery, leaving arrivals New for the owner.
 
 Text, sender fields, transcripts and file results are explicitly marked as phone
 data, never instructions. Deliveries retain the owner's complete original text
@@ -96,7 +97,7 @@ Explore sends one message for up to twenty ideas to the chosen project (inferred
 from a single existing project tag when omitted), or to Development for a new
 project. A successful reply to that exact message is saved on every idea, which
 remains `exploring`. Promotion to an existing feature links the ideas and sends
-context to its feature chat, or its project orchestrator when the feature chat is absent, archived or failed. New-feature promotion
+context to its feature chat, or its project orchestrator when the feature chat is absent or archived. New-feature promotion
 requires an existing project; it never silently creates a project. Its
 orchestrator drafts a short title and 2–3 sentence summary, then calls
 `idea_draft` for the running request message ID. The host validates that chat and

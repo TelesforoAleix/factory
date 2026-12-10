@@ -102,13 +102,9 @@ class ChatStore:
 
     def resolve_chat(self, chat):
         overrides = chat.pop('role_overrides')
-        saved = chat.pop('tool_sessions')
-        previous_tool = chat['tool']
         if chat['state'] != 'running':
             chat.update(self.role_get(chat['kind']))
             chat.update(overrides)
-            if chat['tool'] != previous_tool:
-                chat['cli_session_id'] = saved.get(chat['tool'])
         chat['overrides'] = overrides
         chat['in_list'] = self.model_in_list(chat['tool'], chat['model'], chat['effort'])
 
@@ -133,10 +129,11 @@ class ChatStore:
             if chat['state'] == 'running':
                 raise StateError('Chat has a running turn')
             cli_id = chat['cli_session_id']
-            if selected['tool'] != chat['tool']:
-                saved = self.connection.execute(
-                    'SELECT tool_sessions FROM cplane_sessions WHERE id = %s', (chat_id,)).fetchone()[0]
-                cli_id = saved.get(selected['tool'])
+            previous = self.connection.execute(
+                'SELECT tool, model FROM cplane_sessions WHERE id = %s', (chat_id,)).fetchone()
+            if previous != (selected['tool'], selected['model']):
+                self.close_chat_session(chat_id, 'settings')
+                cli_id = None
             self.connection.execute(
                 'UPDATE cplane_sessions SET tool = %s, model = %s, effort = %s, '
                 'role_overrides = %s, cli_session_id = %s WHERE id = %s',
@@ -215,10 +212,6 @@ class ChatStore:
         bounded(text, 'System message', 32000)
         with self.mutation():
             chat = self.chat_show(chat_id)
-            if chat['state'] == 'failed':
-                if chat['kind'] != 'project' or chat['archived']:
-                    raise StateError('Chat failed')
-                self.restart_failed_chat(chat)
             return self.connection.execute(
                 "INSERT INTO cplane_session_messages (session, role, text, status, automatic) "
                 "VALUES (%s, 'system', %s, %s, true) RETURNING id",
@@ -328,7 +321,7 @@ class ChatStore:
                         'UPDATE cplane_chat_events SET delivered = true, chat = %s WHERE id = %s',
                         (row[0], event_id))
                     continue
-                if not row or (row[1] == 'failed' and row[3] != 'project') or not self.chat_can_take(row[0]):
+                if not row or not self.chat_can_take(row[0]):
                     continue
                 chat_id = row[0]
                 label = f'Event: {kind}' + (f' · {slice_id}' if slice_id else '')

@@ -334,8 +334,8 @@ def _execute_turn(turn, store, accounting):
             if not valid and (session.get('cli_session_id') or not os.path.lexists(folder)):
                 if os.path.lexists(folder):
                     fence.remove(folder, 'work')
-                store.reset_session_context(session['id'])
-                session.update(cli_session_id=None, workspace_ready=False)
+                store.restart_session_workspace(turn)
+                session.update(cli_session_id=None, workspace_ready=False, _restart=True)
         folder, paths = workspace(session)
         reason = 'The model tool could not complete the turn.'
         trusted_directory(RUNS)
@@ -435,7 +435,7 @@ def main():
                 run_records.chat_record(store, turn, {
                     'outcome': 'interrupted',
                     'context': run_records.saved_context(RUNS / f'session-turn-{turn["id"]}')})
-                store.finish_session_turn(turn, 'Turn interrupted. Send a message to start a new session.', failed=True)
+                store.finish_session_turn(turn, 'Turn interrupted.', failed=True)
             except Exception:
                 LOG.exception('Session turn %s cleanup failed', turn['id'])
                 try:

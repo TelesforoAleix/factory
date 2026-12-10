@@ -364,7 +364,6 @@ class InboxStore:
 
     def _secretary_wake(self, text):
         chat = self.chats(kind="secretary")[0]
-        self.restart_failed_chat(chat, log=False)
         return self._inbox_message(chat["id"], text)
 
     def _inbox_target(self, project=None, feature=None):
@@ -576,7 +575,7 @@ class InboxStore:
                 f = self._feature(feature)
                 target = self._inbox_target(feature=feature)
                 destination = self.chat_show(target)
-                if destination["archived"] or destination["state"] == "failed":
+                if destination["archived"]:
                     target = self._inbox_target(project=f["project"])
                 self._inbox_message(
                     target, "Owner linked ideas as context:\n" + data_block(items)
