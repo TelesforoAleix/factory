@@ -51,6 +51,9 @@ history. Review goals request a handover carrying verdict JSON; the parser also
 accepts a waiting final and prose after its leading JSON block. The review records
 pass, fix or missing. Factory waits for its end
 or time limit (`CPLANE_REVIEW_TIMEOUT_SECONDS`, default 1200); failures and timeouts record missing.
+A usage-limit wait resets the review clock on each pass. A wait first observed after
+the deadline is kept only if the run was updated within the time limit. Once the
+wait ends, the review has the full time limit; other waits do not reset it.
 Questions create attention and answers route to
 the review run; an unanswered question also expires at the deadline. A waiting
 review can be cancelled after its verdict is recorded. Before an answered slice
