@@ -13,7 +13,9 @@ The Director decides every Handbook change. Other roles, the Factory Manager fir
 ## 2. Find its one home
 
 - What every agent needs goes to the operating system's core; what orchestrators need, to its
-  orchestration part; what one role may do, to its card; how to do one kind of work, to a skill.
+  orchestration part; what one role may do, to its card; how to do one kind of work, to a skill. A
+  skill is read only when the agent opens it, so who the agent is, its task and what it must never
+  do go to its card or its run's task, never only to a skill.
 - Edit before you add: change or delete the line the lesson touches. Delete superseded text.
 - Write for agents: one instruction per line, the reason when it is not obvious, the glossary's
   names. A skill's description says when to use it.
