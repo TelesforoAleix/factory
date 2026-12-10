@@ -409,6 +409,15 @@ def service_identity(request, monkeypatch):
             return os.stat_result(fields)
         return info
 
+    original_fstat = os.fstat
+    def fstat(fd):
+        info = original_fstat(fd)
+        if info.st_uid == actual:
+            fields = list(info)
+            fields[4] = euid
+            return os.stat_result(fields)
+        return info
+    monkeypatch.setattr(os, 'fstat', fstat)
     monkeypatch.setattr(os, 'geteuid', lambda: euid)
     monkeypatch.setattr(Path, 'lstat', lstat)
     return euid
@@ -419,6 +428,7 @@ def test_shared_session_and_export_checks(boundary, service_identity, monkeypatc
     monkeypatch.setattr(sessions.skills, 'install', lambda *args: None)
     monkeypatch.setattr(sessions.skills, 'ensure_readable', lambda *args: None)
     monkeypatch.setattr(sessions, 'export_tree', lambda _, path, ref, **kwargs: path.mkdir())
+    monkeypatch.setattr(sessions.chat_workspace, 'local_git', lambda *args, **kwargs: 'a' * 40)
     original = Path.lstat
     groups = {}
 
@@ -481,6 +491,7 @@ def test_old_session_removed_before_recreation(boundary, service_identity, monke
     monkeypatch.setattr(sessions.os, 'chown', Mock())
     monkeypatch.setattr(sessions.skills, 'install', lambda *args: None)
     monkeypatch.setattr(sessions, 'export_tree', lambda _, path, ref, **kwargs: path.mkdir())
+    monkeypatch.setattr(sessions.chat_workspace, 'local_git', lambda *args, **kwargs: 'a' * 40)
     session = dict(id=1, cli_session_id=None, workspace_ready=True, repositories=[])
     sessions.workspace(session)
     assert removed == [folder] and not (folder / 'old').exists()

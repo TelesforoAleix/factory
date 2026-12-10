@@ -720,10 +720,17 @@
         32,
         32
       ],
-      "text": "`cplane/sessions.py` runs chat turns and `cplane/workshop.py` is the per-turn Workshop tool boundary.",
+      "text": "`cplane/sessions.py` runs chat turns, `cplane/chat_workspace.py` refreshes their repository copies, and `cplane/workshop.py` is the per-turn Workshop tool boundary.",
       "sources": [
         {
           "path": "cplane/sessions.py",
+          "lines": [
+            1,
+            1
+          ]
+        },
+        {
+          "path": "cplane/chat_workspace.py",
           "lines": [
             1,
             1
@@ -1070,8 +1077,8 @@
       "id": "arch-flow-inbox",
       "doc": "ARCHITECTURE.md",
       "doc_lines": [
-        60,
-        61
+        62,
+        63
       ],
       "text": "Inbox arrivals enter the store through the `intake` socket handler and Workshop's `POST /api/inbox`, which both call `inbox_add`.",
       "sources": [
@@ -1095,8 +1102,8 @@
       "id": "arch-flow-chat",
       "doc": "ARCHITECTURE.md",
       "doc_lines": [
-        60,
-        61
+        62,
+        63
       ],
       "text": "Chats add features and slices through their Workshop tools: `add_feature` calls `feature_add` and `add_slice` calls `feature_add_slice` on the store.",
       "sources": [
@@ -1113,8 +1120,8 @@
       "id": "arch-flow-pass",
       "doc": "ARCHITECTURE.md",
       "doc_lines": [
-        62,
-        64
+        64,
+        66
       ],
       "text": "A runner pass holds the database lock while it collects owner orders, steps the pipeline, routes chat events, collects and delivers each slice, and `run` then writes the bot export.",
       "sources": [
@@ -1159,8 +1166,8 @@
       "id": "arch-flow-pr",
       "doc": "ARCHITECTURE.md",
       "doc_lines": [
-        67,
-        67
+        69,
+        69
       ],
       "text": "The runner opens the PR with `self.github.open`.",
       "sources": [
@@ -1177,8 +1184,8 @@
       "id": "arch-flow-ci",
       "doc": "ARCHITECTURE.md",
       "doc_lines": [
-        67,
-        67
+        69,
+        69
       ],
       "text": "The runner reads checks with `self.github.checks`.",
       "sources": [
@@ -1195,8 +1202,8 @@
       "id": "arch-flow-approval",
       "doc": "ARCHITECTURE.md",
       "doc_lines": [
-        67,
-        67
+        69,
+        69
       ],
       "text": "The runner raises merge attention when `guards` are present.",
       "sources": [
@@ -1213,8 +1220,8 @@
       "id": "arch-flow-squash",
       "doc": "ARCHITECTURE.md",
       "doc_lines": [
-        67,
-        67
+        69,
+        69
       ],
       "text": "The runner merges pull requests with `--squash`.",
       "sources": [
@@ -1231,8 +1238,8 @@
       "id": "arch-flow-node-step",
       "doc": "ARCHITECTURE.md",
       "doc_lines": [
-        68,
-        68
+        70,
+        70
       ],
       "text": "The runner raises `node-step` attention when `node_steps` is not `None`.",
       "sources": [
@@ -1249,8 +1256,8 @@
       "id": "arch-flow-roles",
       "doc": "ARCHITECTURE.md",
       "doc_lines": [
-        65,
-        66
+        67,
+        68
       ],
       "text": "The runner submits run requests with `mode` `read` for the review role and `write` for the others.",
       "sources": [
@@ -1267,8 +1274,8 @@
       "id": "arch-flow-merge",
       "doc": "ARCHITECTURE.md",
       "doc_lines": [
-        67,
-        68
+        69,
+        70
       ],
       "text": "The runner classifies the PR's changes, requires approval for guard paths, merges, and raises node-step attention when the PR request has node steps.",
       "sources": [
@@ -1292,8 +1299,8 @@
       "id": "arch-flow-install",
       "doc": "ARCHITECTURE.md",
       "doc_lines": [
-        68,
-        68
+        70,
+        70
       ],
       "text": "An owner install request in a slice's log makes the runner start a detached `cplane.deployer` client, which sends an `install` operation to the deployer socket.",
       "sources": [
@@ -1345,8 +1352,8 @@
       "id": "arch-flow-after-merge",
       "doc": "ARCHITECTURE.md",
       "doc_lines": [
-        69,
-        70
+        71,
+        72
       ],
       "text": "After a merge the runner queues `contract-change` attention for declared contract changes with users other than the merged repository, and `docs-graph` attention for a failing graph check.",
       "sources": [
@@ -1363,8 +1370,8 @@
       "id": "arch-one-image",
       "doc": "ARCHITECTURE.md",
       "doc_lines": [
-        74,
-        75
+        76,
+        77
       ],
       "text": "All five services in `compose.yaml` use the same deployer-built image tagged by the deploy commit.",
       "sources": [
@@ -1409,8 +1416,8 @@
       "id": "arch-network",
       "doc": "ARCHITECTURE.md",
       "doc_lines": [
-        75,
-        76
+        77,
+        78
       ],
       "text": "The `ui` service joins `homelab_default`; `ui-readonly` joins both `homelab_default` and `homelab-browse`.",
       "sources": [
@@ -1441,8 +1448,8 @@
       "id": "arch-cli-wrapper",
       "doc": "ARCHITECTURE.md",
       "doc_lines": [
-        76,
-        77
+        78,
+        79
       ],
       "text": "`node/bin/factory-cplane` runs `cplane` inside the runner container, or the sessions container when the runner is not running.",
       "sources": [
@@ -1459,8 +1466,8 @@
       "id": "arch-repo-run-api",
       "doc": "ARCHITECTURE.md",
       "doc_lines": [
-        85,
-        85
+        87,
+        87
       ],
       "text": "The run client submits a run with `/v1/runs`.",
       "sources": [
@@ -1477,8 +1484,8 @@
       "id": "arch-repo-run-poll",
       "doc": "ARCHITECTURE.md",
       "doc_lines": [
-        85,
-        85
+        87,
+        87
       ],
       "text": "The runner polls runs with `GET /v1/runs/<id>`.",
       "sources": [
@@ -1516,8 +1523,8 @@
       "id": "arch-repo-decisions",
       "doc": "ARCHITECTURE.md",
       "doc_lines": [
-        86,
-        86
+        88,
+        88
       ],
       "text": "`docs-verify` asks the platform decisions API for claim verdicts.",
       "sources": [
@@ -1534,8 +1541,8 @@
       "id": "arch-repo-deployer",
       "doc": "ARCHITECTURE.md",
       "doc_lines": [
-        87,
-        87
+        89,
+        89
       ],
       "text": "The runner requests installs from the platform deployer by starting `cplane.deployer`, which sends an `install` operation over the deployer socket.",
       "sources": [
@@ -1566,8 +1573,8 @@
       "id": "arch-repo-launcher",
       "doc": "ARCHITECTURE.md",
       "doc_lines": [
-        88,
-        88
+        90,
+        90
       ],
       "text": "`cplane.launcher` is a one-request UNIX socket client.",
       "sources": [
@@ -1584,8 +1591,8 @@
       "id": "arch-repo-manage",
       "doc": "ARCHITECTURE.md",
       "doc_lines": [
-        89,
-        89
+        91,
+        91
       ],
       "text": "Workshop reads the platform's `/v1/manage/routes` and `/v1/manage/providers`.",
       "sources": [
@@ -1602,8 +1609,8 @@
       "id": "arch-repo-compose",
       "doc": "ARCHITECTURE.md",
       "doc_lines": [
-        90,
-        90
+        92,
+        92
       ],
       "text": "Every service of the root `compose.yaml` uses the image `homelab-deployer-factory:${HOMELAB_DEPLOY_TAG}`, and the deployer passes only `HOMELAB_DEPLOY_TAG`.",
       "sources": [
@@ -3709,8 +3716,8 @@
       "id": "ops-loop",
       "doc": "docs/operations.md",
       "doc_lines": [
-        122,
-        124
+        139,
+        141
       ],
       "text": "The loop runs a pass, prints `cplane: run failed: <ExceptionClass>` on a failure, waits `--every` seconds, and stops on SIGTERM or SIGINT.",
       "sources": [
@@ -3734,8 +3741,8 @@
       "id": "ops-run-once",
       "doc": "docs/operations.md",
       "doc_lines": [
-        124,
-        125
+        141,
+        142
       ],
       "text": "Without `--every`, `run` makes one runner pass.",
       "sources": [
@@ -3752,8 +3759,8 @@
       "id": "ops-bot-export",
       "doc": "docs/operations.md",
       "doc_lines": [
-        129,
-        130
+        146,
+        147
       ],
       "text": "After every pass the runner writes `slices.json` and `slices.json.outbox.jsonl` of the bot export to the directory in `CPLANE_BOT_EXPORT`.",
       "sources": [
@@ -3784,8 +3791,8 @@
       "id": "ops-daily-export",
       "doc": "docs/operations.md",
       "doc_lines": [
-        131,
-        133
+        148,
+        150
       ],
       "text": "The first loop pass after 03:45 local time each day exports `factory-YYYY-MM-DD.json` and its outbox to `CPLANE_EXPORT_DIR` with mode 0600, keeping the seven newest.",
       "sources": [
@@ -3830,8 +3837,8 @@
       "id": "ops-hourly-export",
       "doc": "docs/operations.md",
       "doc_lines": [
-        134,
-        135
+        151,
+        152
       ],
       "text": "The runner checks whether an export is due when the local hour changes.",
       "sources": [
@@ -3848,8 +3855,8 @@
       "id": "ops-hourly-trigger",
       "doc": "docs/operations.md",
       "doc_lines": [
-        134,
-        134
+        151,
+        151
       ],
       "text": "When the local hour changes, the loop calls hourly(path), which is hourly_export.",
       "sources": [
@@ -3880,8 +3887,8 @@
       "id": "ops-hourly-publish",
       "doc": "docs/operations.md",
       "doc_lines": [
-        134,
-        135
+        151,
+        152
       ],
       "text": "The feature export renders features and their briefs and pushes the commit to the remote in CPLANE_PLANNING_REMOTE.",
       "sources": [
@@ -3912,8 +3919,8 @@
       "id": "ops-export-process",
       "doc": "docs/operations.md",
       "doc_lines": [
-        137,
-        138
+        154,
+        155
       ],
       "text": "The loop keeps `last_day` and `last_hour` only in local variables that start as `None`, so a restart exports again in the same day or hour.",
       "sources": [
@@ -3937,8 +3944,8 @@
       "id": "ops-orders-first",
       "doc": "docs/operations.md",
       "doc_lines": [
-        142,
-        144
+        159,
+        161
       ],
       "text": "Each pass collects orders right after pulling state, and an empty `CPLANE_ORDERS_URL` skips collection.",
       "sources": [
@@ -3962,8 +3969,8 @@
       "id": "ops-orders-match",
       "doc": "docs/operations.md",
       "doc_lines": [
-        142,
-        143
+        159,
+        160
       ],
       "text": "An order is dropped with a notice unless the slice exists with the expected state, pause flag and attention kind and time.",
       "sources": [
@@ -3987,8 +3994,8 @@
       "id": "ops-orders-actor",
       "doc": "docs/operations.md",
       "doc_lines": [
-        143,
-        144
+        160,
+        161
       ],
       "text": "Orders are applied through `state.update_locked` with actor `frontline`.",
       "sources": [
@@ -4005,8 +4012,8 @@
       "id": "ops-orders-tmux",
       "doc": "docs/operations.md",
       "doc_lines": [
-        145,
-        146
+        162,
+        163
       ],
       "text": "An `orchestrator` order opens a tmux window, and is refused when `CPLANE_FENCE=1`.",
       "sources": [
@@ -4037,8 +4044,8 @@
       "id": "ops-orders-timeout",
       "doc": "docs/operations.md",
       "doc_lines": [
-        148,
-        148
+        165,
+        165
       ],
       "text": "Order requests use a ten-second timeout.",
       "sources": [
@@ -4055,8 +4062,8 @@
       "id": "ops-prime",
       "doc": "docs/operations.md",
       "doc_lines": [
-        150,
-        151
+        167,
+        168
       ],
       "text": "`prime` sends one minimal `Reply with: ok` request to Claude and then to Codex.",
       "sources": [
@@ -4087,8 +4094,8 @@
       "id": "ops-primer-times",
       "doc": "docs/operations.md",
       "doc_lines": [
-        151,
-        153
+        168,
+        170
       ],
       "text": "`install-primer` installs a launchd job for 06:00, 11:00, 16:00 and 21:00, and `uninstall-primer` removes it.",
       "sources": [
@@ -4105,8 +4112,8 @@
       "id": "ops-wake-times",
       "doc": "docs/operations.md",
       "doc_lines": [
-        155,
-        156
+        172,
+        173
       ],
       "text": "The wake daemon schedules wakes at 05:59, 10:59, 15:59 and 20:59.",
       "sources": [
@@ -4460,8 +4467,8 @@
       "id": "arch-contracts-imports",
       "doc": "ARCHITECTURE.md",
       "doc_lines": [
-        56,
-        56
+        58,
+        58
       ],
       "text": "A test requires every module of `contracts/` to import only the standard library and `jsonschema`, and runs the command with `cplane`, `factory_ui`, Flask, psycopg and waitress unavailable.",
       "sources": [
@@ -6002,8 +6009,8 @@
       "id": "operations-install-check",
       "doc": "docs/operations.md",
       "doc_lines": [
-        170,
-        173
+        187,
+        190
       ],
       "text": "The runner checks installed revisions best effort, records a baseline, and does not gate installs.",
       "sources": [
@@ -6156,8 +6163,8 @@
         {
           "path": "cplane/sessions.py",
           "lines": [
-            432,
-            444
+            411,
+            423
           ]
         },
         {
@@ -6188,8 +6195,8 @@
         {
           "path": "cplane/sessions.py",
           "lines": [
-            339,
-            341
+            318,
+            320
           ]
         },
         {
@@ -6202,8 +6209,8 @@
         {
           "path": "cplane/chat_context.py",
           "lines": [
-            140,
-            157
+            142,
+            160
           ]
         }
       ]
@@ -6360,6 +6367,269 @@
           "lines": [
             103,
             104
+          ]
+        }
+      ]
+    },
+    {
+      "id": "chat-copy-refresh",
+      "doc": "ARCHITECTURE.md",
+      "doc_lines": [
+        56,
+        57
+      ],
+      "text": "Sessions refreshes its service-owned repository copies before each turn.",
+      "sources": [
+        {
+          "path": "cplane/sessions.py",
+          "lines": [
+            209,
+            225
+          ]
+        },
+        {
+          "path": "cplane/sessions.py",
+          "lines": [
+            318,
+            318
+          ]
+        },
+        {
+          "path": "cplane/chat_workspace.py",
+          "lines": [
+            197,
+            211
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ops-chat-commits",
+      "doc": "docs/operations.md",
+      "doc_lines": [
+        122,
+        124
+      ],
+      "text": "Chat exports record name-to-commit metadata atomically in repos/.commits.json with mode 644; missing entries are refreshed from unknown commits without a migration.",
+      "sources": [
+        {
+          "path": "cplane/chat_workspace.py",
+          "lines": [
+            49,
+            58
+          ]
+        },
+        {
+          "path": "cplane/chat_workspace.py",
+          "lines": [
+            142,
+            156
+          ]
+        },
+        {
+          "path": "cplane/chat_workspace.py",
+          "lines": [
+            248,
+            254
+          ]
+        },
+        {
+          "path": "tests/test_chat_workspace.py",
+          "lines": [
+            124,
+            138
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ops-chat-swap",
+      "doc": "docs/operations.md",
+      "doc_lines": [
+        124,
+        128
+      ],
+      "text": "Chat replacements are staged under a reserved .refresh: name inside repos and atomically exchanged with the published directory.",
+      "sources": [
+        {
+          "path": "cplane/chat_workspace.py",
+          "lines": [
+            20,
+            21
+          ]
+        },
+        {
+          "path": "cplane/chat_workspace.py",
+          "lines": [
+            250,
+            264
+          ]
+        },
+        {
+          "path": "cplane/chat_workspace.py",
+          "lines": [
+            24,
+            28
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ops-chat-swap-recovery",
+      "doc": "docs/operations.md",
+      "doc_lines": [
+        126,
+        128
+      ],
+      "text": "A swap journal records the new tree device and inode; recovery repairs its commit entry after an interrupted swap and removes the leftover old tree.",
+      "sources": [
+        {
+          "path": "cplane/chat_workspace.py",
+          "lines": [
+            256,
+            258
+          ]
+        },
+        {
+          "path": "cplane/chat_workspace.py",
+          "lines": [
+            61,
+            93
+          ]
+        },
+        {
+          "path": "tests/test_chat_workspace.py",
+          "lines": [
+            183,
+            199
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ops-chat-trusted-inputs",
+      "doc": "docs/operations.md",
+      "doc_lines": [
+        128,
+        129
+      ],
+      "text": "Export refresh reads trusted clones and service-owned repos metadata and never reads agent-writable planning or workspace inputs.",
+      "sources": [
+        {
+          "path": "cplane/chat_workspace.py",
+          "lines": [
+            32,
+            46
+          ]
+        },
+        {
+          "path": "cplane/chat_workspace.py",
+          "lines": [
+            96,
+            102
+          ]
+        },
+        {
+          "path": "cplane/chat_workspace.py",
+          "lines": [
+            134,
+            166
+          ]
+        },
+        {
+          "path": "cplane/chat_workspace.py",
+          "lines": [
+            188,
+            211
+          ]
+        },
+        {
+          "path": "cplane/fence.py",
+          "lines": [
+            270,
+            279
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ops-chat-shared-exchange",
+      "doc": "docs/operations.md",
+      "doc_lines": [
+        129,
+        130
+      ],
+      "text": "Chat exports and the Workshop document exporter share one directory exchange implementation.",
+      "sources": [
+        {
+          "path": "cplane/sessions.py",
+          "lines": [
+            119,
+            119
+          ]
+        },
+        {
+          "path": "cplane/chat_workspace.py",
+          "lines": [
+            260,
+            261
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ops-chat-refresh-logging",
+      "doc": "docs/operations.md",
+      "doc_lines": [
+        132,
+        133
+      ],
+      "text": "Refresh logs identify the failed step without Git diagnostics, addresses or credentials.",
+      "sources": [
+        {
+          "path": "cplane/chat_workspace.py",
+          "lines": [
+            212,
+            219
+          ]
+        },
+        {
+          "path": "tests/test_chat_workspace.py",
+          "lines": [
+            158,
+            174
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ops-chat-refresh-preserves",
+      "doc": "docs/operations.md",
+      "doc_lines": [
+        133,
+        135
+      ],
+      "text": "Refreshing copies preserves the existing chat sessions and messages and installed instructions.",
+      "sources": [
+        {
+          "path": "cplane/sessions.py",
+          "lines": [
+            170,
+            183
+          ]
+        },
+        {
+          "path": "cplane/chat_workspace.py",
+          "lines": [
+            132,
+            182
+          ]
+        },
+        {
+          "path": "tests/test_sessions.py",
+          "lines": [
+            418,
+            441
           ]
         }
       ]
@@ -6539,8 +6809,8 @@
         {
           "path": "cplane/sessions.py",
           "lines": [
-            430,
-            430
+            409,
+            409
           ]
         }
       ]
@@ -6643,15 +6913,8 @@
         {
           "path": "cplane/sessions.py",
           "lines": [
-            183,
-            183
-          ]
-        },
-        {
-          "path": "cplane/sessions.py",
-          "lines": [
-            219,
-            219
+            195,
+            203
           ]
         }
       ]
@@ -6886,8 +7149,8 @@
         {
           "path": "cplane/fence.py",
           "lines": [
-            28,
-            31
+            29,
+            32
           ]
         },
         {

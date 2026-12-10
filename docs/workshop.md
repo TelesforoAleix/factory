@@ -63,7 +63,8 @@ messages and finished assistant replies, bounded to 16,000 characters; a failed
 owner turn is marked. The state page is bounded to 8,000 characters and covers
 waiting work, relevant open decisions, open work, changes since the last close
 by other actors, and parked features. Feature chats see their feature and its
-summary, project chats their project, and other kinds all projects. Lower-priority
+summary, project chats their project, and other kinds all projects, including open
+slices with no feature. Accepted and dropped slices never count as waiting. Lower-priority
 sections are shortened first. The feature record replaces the opening message.
 A resumed CLI session receives no background. Provider switches and lost folders
 both use the fresh path. Existing workspaces keep their skill snapshot and pass
@@ -73,6 +74,30 @@ sent from Library use the same recovery path.
 Chats call `add_slice` with a brief and a required level (`light`, `standard` or
 `strong`). It creates a ready slice with the stored brief and level; the platform
 chooses its executor. Existing slice executor metadata is retained.
+
+## Repository copies
+
+Before every turn, chats read the current main (or the repository's other default
+branch) from GitHub. The same workspace path refreshes resumed sessions, fresh
+sessions in existing folders and new folders. Gained repositories get a copy;
+lost ones are removed. Copies stay fixed throughout a running turn. Planning
+copies follow the local briefs clone's committed `HEAD`; a Home Lab chat's writable
+`planning` clone keeps its separate lifecycle.
+
+A resumed session starts its prompt with “The code you read changed since your
+last turn. Read a file again before you rely on it.” Each moved copy names the
+old and new eight-character commits and up to 30 changed paths, followed by the
+remaining count. The planning copy is named `planning`. When the old commit is
+unknown or gone, the notice says the changed files are not known. Fresh sessions
+receive no movement notice.
+
+A GitHub or briefs-clone wait is bounded to 30 seconds per copy. A refresh failure
+keeps the existing copy and tells both fresh and resumed sessions which commit
+they read, with its commit time in UTC when available. Other repositories still
+refresh. A required repository without a copy fails the turn through normal chat
+recovery. Ownership, modes and links are checked before launch; the recorded run
+commit is the commit of the copy read that turn. For interrupted replacement,
+see [chat export recovery](operations.md#chat-export-recovery).
 
 ## Automatic turns
 

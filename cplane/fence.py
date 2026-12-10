@@ -13,6 +13,7 @@ import stat
 import subprocess
 import sys
 import tempfile
+import time
 
 from .state import StateError
 from . import deny, github_app
@@ -276,33 +277,39 @@ class Fence:
         return parent / (name + ".git")
 
     @contextmanager
-    def locked_clean(self, repo, *, fetch=True):
+    def locked_clean(self, repo, *, fetch=True, timeout=None, fetch_refspecs=None):
         """Serialize clean clone creation, fetches, and dependent reads."""
+        deadline = time.monotonic() + timeout if timeout is not None else None
+        def run(*args, **kwargs):
+            if deadline is not None:
+                kwargs["timeout"] = max(0, deadline - time.monotonic())
+            return self.git(clean, *args, **kwargs)
         clean = self.clean(repo)
         fd = os.open(clean.parent / ("." + clean.name + ".lock"),
                      os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)
         try:
             if not stat.S_ISREG(os.fstat(fd).st_mode):
                 raise StateError("invalid clean clone lock")
-            fcntl.flock(fd, fcntl.LOCK_EX)
+            fcntl.flock(fd, fcntl.LOCK_EX | (fcntl.LOCK_NB if timeout is not None else 0))
             if fetch:
                 if os.path.lexists(clean):
                     trusted_directory(clean)
-                    bare = self.git(clean, "--git-dir=.", "rev-parse", "--is-bare-repository", allow_failure=True)
-                    origin = self.git(clean, "--git-dir=.", "remote", "get-url", "origin", allow_failure=True)
+                    bare = run("--git-dir=.", "rev-parse", "--is-bare-repository", allow_failure=True)
+                    origin = run("--git-dir=.", "remote", "get-url", "origin", allow_failure=True)
                     if bare.returncode or bare.stdout.strip() != "true" or origin.returncode:
                         shutil.rmtree(clean)
                 if not clean.exists():
                     clean.mkdir(mode=0o700)
-                    self.git(clean, "init", "--bare", "--template=")
-                    self.git(clean, "remote", "add", "origin", f"https://github.com/{repo}.git")
-                self.git(clean, "fetch", "--prune", "origin",
-                         "+refs/heads/*:refs/remotes/origin/*", auth=True)
+                    run("init", "--bare", "--template=")
+                    run("remote", "add", "origin", f"https://github.com/{repo}.git")
+                run("fetch", "--prune", "origin",
+                    *(fetch_refspecs if fetch_refspecs is not None else
+                      ("+refs/heads/*:refs/remotes/origin/*",)), auth=True)
             yield clean
         finally:
             os.close(fd)
 
-    def git(self, clean, *args, auth=False, allow_failure=False, index=None):
+    def git(self, clean, *args, auth=False, allow_failure=False, index=None, timeout=None):
         # This is the only host Git entry point for delivery. Never accept a work copy.
         clean = Path(os.path.abspath(clean))
         if not clean.is_relative_to(self.clean_root) or clean == self.clean_root:
@@ -318,8 +325,25 @@ class Fence:
             "protocol.file.allow=always",
             *map(str, args),
         ]
+        deadline = time.monotonic() + timeout if timeout is not None else None
         try:
-            env = github_environment([repo]) if auth else host_environment()
+            if auth and timeout is not None:
+                # Bound authentication too: App login may wait on its own lock,
+                # signing process and HTTP response before Git even starts.
+                settings = {key: value for key, value in os.environ.items()
+                            if key in ("CPLANE_GITHUB_AUTH", "CPLANE_GITHUB_APP_ID",
+                                       "CPLANE_GITHUB_INSTALLATION_ID", "CPLANE_GITHUB_APP_KEY",
+                                       "CPLANE_GITHUB_READ_ONLY")}
+                login = subprocess.run(
+                    [sys.executable, "-c",
+                     "import json,sys; from cplane.fence import github_environment; "
+                     "print(json.dumps(github_environment(sys.argv[1:])))", repo],
+                    capture_output=True, text=True, check=True,
+                    env={**host_environment(), **settings}, timeout=timeout)
+                env = json.loads(login.stdout)
+                github_logins.set(github_logins.get() + 1)
+            else:
+                env = github_environment([repo]) if auth else host_environment()
             if index is not None:
                 env["GIT_INDEX_FILE"] = str(index)
             if auth:
@@ -331,6 +355,7 @@ class Fence:
                 encoding="utf-8",
                 errors="surrogateescape",
                 env=env,
+                **({"timeout": max(0, deadline - time.monotonic())} if deadline is not None else {}),
             )
         except OSError:
             raise StateError("fenced Git could not run") from None

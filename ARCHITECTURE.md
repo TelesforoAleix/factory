@@ -29,7 +29,7 @@ current design only; [DECISIONS.md](DECISIONS.md) records why it is so.
 | --- | --- | --- |
 | `ui` | `factory_ui/`, `ui/` | Workshop: the owner web console and its HTTP API |
 | `intake` | `cplane/intake.py` | the inbox socket protocol for arrivals |
-| `sessions` | `cplane/sessions.py`, `cplane/workshop.py` | chat turns and their scoped Workshop tools |
+| `sessions` | `cplane/sessions.py`, `cplane/chat_workspace.py`, `cplane/workshop.py` | chat turns and their scoped Workshop tools |
 | `runner` | `cplane/runner.py`, `cplane/contract_updates.py`, `cplane/contract_drain.py`, `cplane/install_check.py` and the modules they call | scheduling passes, run requests, PRs, CI, merges, installs, exports, pin updates, contract drain checks, install checks, the declared-break merge gate |
 | `cli` | `cplane/cli.py` | the `cplane` command for owners, planners and operators |
 | `store` | `cplane/state.py`, `cplane/stores.py`, `cplane/migrations/` | Postgres storage and the version 1 slice validator |
@@ -53,6 +53,8 @@ working memories and close notes. The store owns this lifecycle and builds fresh
 background after workspace preparation; see [chat recovery](docs/workshop.md#chat-recovery).
 It also owns the [automatic-turn setting](docs/workshop.md#automatic-turns) used by
 event delivery, inbox wakes and turn claims.
+Sessions refreshes its service-owned repository copies before each turn; see
+[repository copies](docs/workshop.md#repository-copies).
 `contracts` imports only the standard library and `jsonschema`, so other repositories' CI can install and run it.
 
 ## Flow
