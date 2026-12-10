@@ -477,8 +477,9 @@ class PostgresStore(ModelStore, RoleStore, InboxStore, FeatureStore, RunRecordSt
                         "ORDER BY id DESC LIMIT 1", (str(chat['id']),)).fetchone()
                     recovered = self.connection.execute(
                         "SELECT EXISTS (SELECT 1 FROM cplane_session_messages WHERE session = %s "
-                        "AND role = 'assistant' AND status = 'done' AND NOT automatic AND time > %s::timestamptz)",
-                        (chat['id'], latest[0])).fetchone()[0]
+                        "AND role = 'assistant' AND status = 'done' AND NOT automatic AND time > %s::timestamptz) "
+                        "OR COALESCE((SELECT last_read_at > %s::timestamptz FROM cplane_sessions WHERE id = %s), false)",
+                        (chat['id'], latest[0], latest[0], chat['id'])).fetchone()[0]
                     if recovered:
                         event = 'chat-failure'
                 if event:
