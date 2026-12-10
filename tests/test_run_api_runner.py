@@ -1560,6 +1560,21 @@ def test_contract_change_attention_without_node_step(setup):
     assert "adapting slice in the same Feature" in att["body"]
 
 
+def test_contract_change_for_own_repository_raises_no_attention(setup):
+    changes = [{"name": "state-v1", "version": "2", "users": ["EXAMPLE/REPO"]}]
+    r, api, original = merged(setup, pr_reply(contract_changes=changes))
+    assert item(r)["attention"] is None
+
+
+def test_contract_change_lists_other_users_but_not_own_repository(setup):
+    changes = [{"name": "state-v1", "version": "2", "users": ["example/repo", "example/other"]}]
+    r, api, original = merged(setup, pr_reply(contract_changes=changes))
+    att = item(r)["attention"]
+    assert att["kind"] == "contract-change"
+    assert "example/other" in att["body"]
+    assert "example/repo" not in att["body"]
+
+
 def test_contract_change_attention_after_node_step_answered(setup):
     r, api, original = merged(setup, pr_reply("Install it", contract_changes=CHANGES))
     assert item(r)["attention"]["kind"] == "node-step"
