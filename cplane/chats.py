@@ -37,7 +37,7 @@ class ChatStore:
 
     def _chat_target(self, feature):
         return self.connection.execute(
-            "SELECT s.id, s.state, s.archived FROM cplane_sessions s JOIN cplane_features f ON f.feature = %s "
+            "SELECT s.id, s.state, s.archived, s.kind FROM cplane_sessions s JOIN cplane_features f ON f.feature = %s "
             "WHERE (s.kind = 'feature' AND s.feature = f.feature) "
             "OR (s.kind = 'project' AND s.project = f.project) OR s.kind = 'orchestrator' "
             "ORDER BY CASE s.kind WHEN 'feature' THEN 0 WHEN 'project' THEN 1 ELSE 2 END LIMIT 1",
@@ -216,7 +216,9 @@ class ChatStore:
         with self.mutation():
             chat = self.chat_show(chat_id)
             if chat['state'] == 'failed':
-                raise StateError('Chat failed')
+                if chat['kind'] != 'project' or chat['archived']:
+                    raise StateError('Chat failed')
+                self.restart_failed_chat(chat)
             return self.connection.execute(
                 "INSERT INTO cplane_session_messages (session, role, text, status, automatic) "
                 "VALUES (%s, 'system', %s, %s, true) RETURNING id",
@@ -326,7 +328,7 @@ class ChatStore:
                         'UPDATE cplane_chat_events SET delivered = true, chat = %s WHERE id = %s',
                         (row[0], event_id))
                     continue
-                if not row or row[1] == 'failed' or not self.chat_can_take(row[0]):
+                if not row or (row[1] == 'failed' and row[3] != 'project') or not self.chat_can_take(row[0]):
                     continue
                 chat_id = row[0]
                 label = f'Event: {kind}' + (f' · {slice_id}' if slice_id else '')

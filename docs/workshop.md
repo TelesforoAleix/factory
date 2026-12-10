@@ -36,8 +36,14 @@ cleared to the role default; planned and ready slices can select an executor lev
 
 ## Chat recovery
 
-An owner message atomically changes a failed chat to idle, clears the failed
-provider's resume ID, appends `New session started`, and queues the new message.
+An owner message, or a system message to a project chat, atomically changes a
+failed, unarchived chat to idle, clears the failed provider's resume ID, appends
+`New session started`, and queues the new message. A Secretary wake uses the same
+reset without adding the restart record. Archived chats never restart. Failed
+feature chats still refuse system messages. Project events follow the same
+automatic-turn limit after recovery; repeated failures eventually pause the chat.
+A failed project or Secretary turn sends an owner-check notice, at most once per
+chat per hour.
 Previous messages and failed or queued records remain. Provider IDs for other
 providers are kept. Fresh CLI sessions receive a bounded description of the chat,
 its opening record and its last eight owner/assistant records, which also supplies
