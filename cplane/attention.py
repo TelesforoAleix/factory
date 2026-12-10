@@ -1,5 +1,5 @@
 """Shared recipient rules for slice attention."""
-from .installation import install_failure, installable
+from .installation import install_failure
 
 
 def recipient(item, attention=None):
@@ -9,6 +9,4 @@ def recipient(item, attention=None):
         return attention['for']
     if attention['kind'] == 'merge' or install_failure(attention):
         return 'owner'
-    if attention['kind'] == 'node-step':
-        return 'owner' if installable(item) else 'planner'
     return 'planner'

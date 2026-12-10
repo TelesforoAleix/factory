@@ -217,12 +217,15 @@ class PostgresStore(ModelStore, RoleStore, InboxStore, FeatureStore, RunRecordSt
                 'SELECT id, area, title, tool, model, state, cli_session_id, repositories, '
                 'skill_names, skill_version, kind, project, (SELECT f.id FROM cplane_features f WHERE f.feature = s.feature) AS feature, archived, last_read_at, workspace_ready, auto_turns, auto_paused, '
                 "EXISTS (SELECT 1 FROM cplane_session_messages m WHERE m.session = s.id AND m.role = 'assistant' "
+                "AND m.status = 'done' AND NOT m.automatic "
+                'AND (m.reply_automatic = false OR (m.reply_automatic IS NULL AND m.id = '
+                "(SELECT max(r.id) FROM cplane_session_messages r WHERE r.session = s.id AND r.role = 'assistant'))) "
                 'AND (s.last_read_at IS NULL OR m.time > s.last_read_at)) AS waiting '
-                ', effort, role_overrides FROM cplane_sessions s WHERE (%s::text IS NULL OR area = %s) '
+                ', effort, role_overrides, automatic FROM cplane_sessions s WHERE (%s::text IS NULL OR area = %s) '
                 'AND (%s::bigint IS NULL OR s.id = %s) ORDER BY s.id',
                 (area, area, session_id, session_id))
             keys = ('id', 'area', 'title', 'tool', 'model', 'state', 'cli_session_id', 'repositories', 'skill_names', 'skill_version',
-                    'kind', 'project', 'feature', 'archived', 'last_read_at', 'workspace_ready', 'auto_turns', 'auto_paused', 'waiting', 'effort', 'role_overrides')
+                    'kind', 'project', 'feature', 'archived', 'last_read_at', 'workspace_ready', 'auto_turns', 'auto_paused', 'waiting', 'effort', 'role_overrides', 'automatic')
             result = [dict(zip(keys, row)) for row in rows]
             for chat in result:
                 self.resolve_chat(chat)
@@ -324,17 +327,41 @@ class PostgresStore(ModelStore, RoleStore, InboxStore, FeatureStore, RunRecordSt
                 self.connection.execute(
                     "INSERT INTO cplane_session_messages (session, role, text, status) VALUES (%s, 'owner', %s, 'queued')",
                     (session_id, text))
-                self.connection.execute('UPDATE cplane_sessions SET auto_turns = 0, auto_paused = false WHERE id = %s', (session_id,))
+                self.connection.execute('UPDATE cplane_sessions SET auto_turns = 0, auto_paused = NOT automatic WHERE id = %s', (session_id,))
             rows = self.connection.execute(
                 'SELECT id, role, text, status, time, automatic FROM cplane_session_messages WHERE session = %s ORDER BY id',
                 (session_id,))
             return [dict(id=r[0], role=r[1], text=r[2], status=r[3], time=r[4].isoformat(), automatic=r[5]) for r in rows]
 
+    def chat_automatic(self, chat_id, automatic, *, actor='owner'):
+        from .times import now
+        if actor not in ('owner', 'chat:orchestrator'):
+            raise state.StateError('chat automatic actor must be owner or chat:orchestrator')
+        if type(automatic) is not bool:
+            raise state.StateError('Automatic must be a boolean')
+        with self.mutation():
+            chat = self.chat_show(chat_id)
+            if chat['archived']:
+                raise state.StateError('Chat is archived')
+            ended = 0
+            if not automatic:
+                ended = self.connection.execute(
+                    "UPDATE cplane_session_messages SET status = 'done' "
+                    "WHERE session = %s AND automatic AND status = 'queued'", (chat_id,)).rowcount
+            self.connection.execute(
+                'UPDATE cplane_sessions SET automatic = %s, auto_paused = %s, '
+                'auto_turns = CASE WHEN %s THEN 0 ELSE auto_turns END WHERE id = %s',
+                (automatic, not automatic, automatic, chat_id))
+            self.append_notices([dict(at=now().isoformat(), id=f'chat:{chat_id}', chat=chat_id,
+                                     event='chat-automatic', actor=actor, automatic=automatic, ended=ended)])
+            return dict(self.chat_show(chat_id), ended=ended)
+
     def chat_reactivate(self, chat_id):
         """Owner action: reset automation without adding or claiming a message."""
         from .times import now
         with self.mutation():
-            self.chat_show(chat_id)
+            if not self.chat_show(chat_id)['automatic']:
+                raise state.StateError('Automatic turns are off for this chat')
             self.connection.execute(
                 'UPDATE cplane_sessions SET auto_turns = 0, auto_paused = false WHERE id = %s', (chat_id,))
             self.append_notices([dict(at=now().isoformat(), id=f'chat:{chat_id}', chat=chat_id,
@@ -386,6 +413,9 @@ class PostgresStore(ModelStore, RoleStore, InboxStore, FeatureStore, RunRecordSt
                       for repository in chat['repositories']}
             for row in rows:
                 session = self.sessions(row[3], row[1])[0]
+                if row[5] and not session['automatic']:
+                    self.connection.execute("UPDATE cplane_session_messages SET status = 'done' WHERE id = %s", (row[0],))
+                    continue
                 if row[5] and row[4] == 'system' and not self.chat_event_owned(row[2]):
                     self.connection.execute("UPDATE cplane_session_messages SET status = 'done' WHERE id = %s", (row[0],))
                     continue
@@ -428,7 +458,7 @@ class PostgresStore(ModelStore, RoleStore, InboxStore, FeatureStore, RunRecordSt
             if row[5] and not arrival:
                 self.connection.execute('UPDATE cplane_sessions SET auto_turns = auto_turns + 1 WHERE id = %s', (row[1],))
             elif not row[5]:
-                self.connection.execute('UPDATE cplane_sessions SET auto_turns = 0, auto_paused = false WHERE id = %s', (row[1],))
+                self.connection.execute('UPDATE cplane_sessions SET auto_turns = 0, auto_paused = NOT automatic WHERE id = %s', (row[1],))
             self.connection.execute("UPDATE cplane_session_messages SET status = 'running' WHERE id = %s", (row[0],))
             self.connection.execute("UPDATE cplane_sessions SET state = 'running' WHERE id = %s", (row[1],))
             owner_message = self.connection.execute(
@@ -446,13 +476,13 @@ class PostgresStore(ModelStore, RoleStore, InboxStore, FeatureStore, RunRecordSt
             status = 'failed' if failed else 'done'
             self.connection.execute('UPDATE cplane_session_messages SET status = %s WHERE id = %s', (status, turn['id']))
             self.connection.execute(
-                "INSERT INTO cplane_session_messages (session, role, text, status, automatic) VALUES (%s, 'assistant', %s, %s, %s)",
-                (turn['session']['id'], reply, status, failed))
+                "INSERT INTO cplane_session_messages (session, role, text, status, automatic, reply_automatic) VALUES (%s, 'assistant', %s, %s, %s, %s)",
+                (turn['session']['id'], reply, status, failed, turn['automatic']))
             for notice in ([delivery_notice] if delivery_notice else []) + [
                     'Planning pushed commit ' + commit for commit in planning_commits]:
                 self.connection.execute(
-                    "INSERT INTO cplane_session_messages (session, role, text, status, automatic) VALUES (%s, 'assistant', %s, 'done', true)",
-                    (turn['session']['id'], notice))
+                    "INSERT INTO cplane_session_messages (session, role, text, status, automatic, reply_automatic) VALUES (%s, 'assistant', %s, 'done', true, %s)",
+                    (turn['session']['id'], notice, turn['automatic']))
             self.connection.execute(
                 'UPDATE cplane_sessions SET state = %s, cli_session_id = COALESCE(%s, cli_session_id), '
                 'workspace_ready = workspace_ready OR %s::text IS NOT NULL, '
@@ -494,8 +524,8 @@ class PostgresStore(ModelStore, RoleStore, InboxStore, FeatureStore, RunRecordSt
     def interrupted_session_turns(self):
         with self.locked():
             rows = list(self.connection.execute(
-                "SELECT m.id, s.id, s.area, m.text FROM cplane_session_messages m JOIN cplane_sessions s ON s.id = m.session WHERE m.status = 'running'"))
-            return [dict(id=r[0], session=self.sessions(r[2], r[1])[0], text=r[3]) for r in rows]
+                "SELECT m.id, s.id, s.area, m.text, m.automatic FROM cplane_session_messages m JOIN cplane_sessions s ON s.id = m.session WHERE m.status = 'running'"))
+            return [dict(id=r[0], session=self.sessions(r[2], r[1])[0], text=r[3], automatic=r[4]) for r in rows]
 
 
 REPOSITORY = re.compile(r'[A-Za-z0-9_-][A-Za-z0-9_.-]*/[A-Za-z0-9_-][A-Za-z0-9_.-]*')

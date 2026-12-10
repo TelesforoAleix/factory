@@ -142,7 +142,7 @@ slice in the same feature.
 
 ### `cplane-cli`
 
-- Version 3 · provider `TelesforoAleix/factory` · users `TelesforoAleix/factory`, `TelesforoAleix/homelab-v2`.
+- Version 4 · provider `TelesforoAleix/factory` · users `TelesforoAleix/factory`, `TelesforoAleix/homelab-v2`.
 - The commands chats, planners and node wrappers call: `add`, `edit`, `state`,
   `attention`, `review`, `show`, `pending`, `install`, `docs-verify`, `decision`,
   `inbox idea`, `inbox reject` and their exit
@@ -150,6 +150,10 @@ slice in the same feature.
 - `chat close` prints the close note; chat list/open results add `closed_sessions`
   with ID, opening/closing times, reason, note and thread message ID. Source:
   `PostgresStore.sessions` in `cplane/stores.py`; [chat recovery](workshop.md#chat-recovery).
+- `chat automatic <id> off|on` prints the chat setting and `ended` message count;
+  chat lists include `automatic`. `why` assigns node steps to the planner unless
+  attention explicitly names the owner; failed installs remain owner attention.
+  Version 4 adds this command and recipient rule; existing commands remain accepted.
 - Change safely: add options; do not rename or remove a command or option while a
   skill, prompt or wrapper still calls it.
 

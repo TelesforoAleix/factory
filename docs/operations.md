@@ -48,9 +48,12 @@ the same across restarts.
 
 ## Install after a merge
 
-1. A merged PR with `node_steps` raises `node-step` attention on its slice.
+1. A merged PR with `node_steps` raises `node-step` attention on its slice. The
+   orchestrator owns it unless attention explicitly names the owner; see
+   [attention recipients](commands.md#planner-commands).
 2. For a repository listed in `CPLANE_INSTALL_REPOS`, the owner runs
-   `sudo factory-cplane --actor owner install SLICE` (or uses Home's Install). A
+   `sudo factory-cplane --actor owner install SLICE` (or Home's Install for an
+   owner-addressed step). A
    chat may only propose an install.
 3. The runner starts a detached child that sends the merged commit to the platform
    deployer on `CPLANE_DEPLOYER_SOCKET`. The child records the result in the run
@@ -90,6 +93,14 @@ Ask the deployer to reinstall the previous known-good commit; record that commit
 before each install. Migrations are additive, so the previous image runs against
 the migrated database. Keep the run ledger and state path unchanged so that open
 platform runs are not started twice.
+
+The automatic-turn migration leaves every chat on and every old reply's origin
+unknown. Rehearse it and `chat automatic` on a database copy before installing.
+Switch obsolete paused chats off with the command after install; compare message
+counts and text, verify no automatic turn runs, and check their paused Home cards
+are gone. Off also sets `auto_paused` so the previous image's pause query holds the
+chat after rollback; the migration is never reversed. See
+[automatic turns](workshop.md#automatic-turns) before changing the setting.
 
 ## Recovery
 

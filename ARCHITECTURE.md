@@ -51,6 +51,8 @@ each write against `schema/slices.schema.json`.
 Long-lived chats remain in `cplane_sessions`; `cplane_chat_sessions` records their
 working memories and close notes. The store owns this lifecycle and builds fresh-chat
 background after workspace preparation; see [chat recovery](docs/workshop.md#chat-recovery).
+It also owns the [automatic-turn setting](docs/workshop.md#automatic-turns) used by
+event delivery, inbox wakes and turn claims.
 `contracts` imports only the standard library and `jsonschema`, so other repositories' CI can install and run it.
 
 ## Flow

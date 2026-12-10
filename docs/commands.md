@@ -67,6 +67,8 @@ this command starts no process. The tool must be codex or claude, and both ID an
 folder must be nonempty. Folder paths may contain colons. State log events include
 the destination and any forced-reset reason.
 
+Node steps belong to the orchestrator by default, including repositories that Workshop can install. Use `attention --for owner` when the owner must act. Failed installs remain owner attention. `why` reports the same recipient as Home.
+
 Attention kinds are `question`, `escalation`, `merge`, `node-step`,
 `owner-check`, `contract-change` and `docs-graph` (the last two are raised by the
 runner after a merge; pin updates also raise `contract-change` for the planner;
@@ -269,6 +271,17 @@ The version 1 shape is defined in [schema/slices.schema.json](../schema/slices.s
 (JSON Schema draft 2020-12). The validator additionally checks uniqueness of slice
 IDs, which JSON Schema cannot express for one field of objects in an array. Unknown
 properties, missing fields, and timestamps without offsets are rejected.
+
+## Automatic chat turns
+
+`cplane chat automatic <id> off|on` accepts actors `owner` and
+`chat:orchestrator`, refuses archived chats, and prints JSON with the chat's
+`automatic` setting and `ended` count of queued automatic messages completed by
+the command. Each successful call writes one notice with its actor. Use off when
+an orchestrator handles the chat's work outside Workshop; use on to accept future
+automatic work again. Messages remain in the thread and completed work never
+replays. See [automatic turns](workshop.md#automatic-turns) for owner messages,
+Secretary arrivals, Home cards and waiting marks.
 
 ## Closing a chat session
 
