@@ -303,3 +303,79 @@ def test_restart_intent_does_not_retire_new_attempt_after_lost_state_save(setup,
     assert current(r) == fresh
     assert fresh not in api.cancels
     assert item(r)['state'] == 'issued'
+
+
+def start_pr_review(setup, second=False):
+    r, api, gh = setup
+    r.run()
+    slice_run = current(r)
+    api.finish(slice_run, body=pr_reply())
+    r.run()
+    review = r.jobs['voice/W1']['requests']['review-1']['run_id']
+    if second:
+        api.finish(review, body=block(dict(verdict='fix', **PLAN)))
+        gh.checks.return_value = ('green', '')
+        r.run()
+        api.finish(slice_run, body=pr_reply())
+        gh.branch_tip.return_value = 'd' * 40
+        gh.merge_info.return_value = {'state': 'OPEN', 'headRefOid': 'd' * 40}
+        r.run()
+        review = r.jobs['voice/W1']['requests']['review-2']['run_id']
+    return r, api, gh, review
+
+
+@pytest.mark.parametrize('second', [False, True])
+@pytest.mark.parametrize('minutes', [40, 3 * 24 * 60])
+def test_usage_wait_preserves_review_until_pass(setup, second, minutes):
+    r, api, gh, review = start_pr_review(setup, second)
+    record = api.records[review]
+    record.update(status='waiting', status_reason='usage_limit', resume_at=(NOW + timedelta(minutes=minutes)).isoformat(), updated_at=NOW.isoformat())
+    for elapsed in range(0, minutes + 1, 10):
+        r.clock = lambda elapsed=elapsed: NOW + timedelta(minutes=elapsed)
+        r.instant = r.clock()
+        job = r.jobs['voice/W1']
+        job['requests'][job['pr_review']]['record'] = dict(record)
+        assert not r.cli_review(item(r), job)
+        assert job['review_requested_at'] == (NOW + timedelta(minutes=elapsed)).timestamp()
+        assert 'review_verdict' not in job
+        assert review not in api.cancels
+    record.update(status='done', status_reason=None, final_message=block(dict(verdict='pass', title='Reviewed', body='Passed')))
+    r.run()
+    assert r.jobs['voice/W1']['review_verdict'] == 'pass'
+
+
+@pytest.mark.parametrize('updated_minutes', [1, 19])
+def test_usage_wait_first_seen_late_and_then_hangs(setup, updated_minutes):
+    r, api, _, review = start_pr_review(setup)
+    record = api.records[review]
+    record.update(status='waiting', status_reason='usage_limit', updated_at=(NOW + timedelta(minutes=updated_minutes)).isoformat())
+    r.clock = lambda: NOW + timedelta(minutes=21)
+    r.run()
+    assert r.jobs['voice/W1']['review_requested_at'] == (NOW + timedelta(minutes=21)).timestamp()
+    record.update(status='running', status_reason=None)
+    r.clock = lambda: NOW + timedelta(minutes=42)
+    r.run()
+    assert r.jobs['voice/W1']['review_verdict'] == 'missing'
+    assert review in api.cancels
+
+
+@pytest.mark.parametrize('reason,updated', [('usage_limit', NOW), ('other', NOW + timedelta(minutes=21))])
+def test_stale_usage_wait_and_other_wait_timeout(setup, reason, updated):
+    r, api, _, review = start_pr_review(setup)
+    api.records[review].update(status='waiting', status_reason=reason, updated_at=updated.isoformat())
+    r.clock = lambda: NOW + timedelta(minutes=21)
+    r.run()
+    assert r.jobs['voice/W1']['review_verdict'] == 'missing'
+    assert review in api.cancels
+
+
+@pytest.mark.parametrize('second', [False, True])
+def test_new_head_cancels_usage_wait(setup, second):
+    r, api, gh, review = start_pr_review(setup, second)
+    api.records[review].update(status='waiting', status_reason='usage_limit', updated_at=NOW.isoformat())
+    r.run()
+    gh.branch_tip.return_value = 'e' * 40
+    gh.merge_info.return_value = {'state': 'OPEN', 'headRefOid': 'e' * 40}
+    r.run()
+    assert review in api.cancels
+    assert r.jobs['voice/W1']['review_tip'] == 'e' * 40

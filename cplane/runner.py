@@ -2340,6 +2340,16 @@ class Runner:
         answer = None
         status = record.get("status")
         expired = self.instant.timestamp() - requested >= timeout
+        if status == "waiting" and record.get("status_reason") == "usage_limit":
+            try:
+                updated = datetime.fromisoformat(record.get("updated_at") or "")
+                recent = self.instant - updated <= timedelta(seconds=timeout)
+            except (ValueError, TypeError):
+                recent = False
+            if not expired or recent:
+                job["review_requested_at"] = self.instant.timestamp()
+                self.save_job(job)
+                return False
         if status in ("question", "escalated") and not expired:
             marker = (entry["turn"], status, record.get("updated_at"))
             if entry.get("attention_marker") != list(marker):
@@ -2357,12 +2367,6 @@ class Runner:
         if record.get("status") in ("queued", "running") or not record:
             if not expired:
                 return False
-        elif (
-            record.get("status") == "waiting"
-            and record.get("status_reason") == "usage_limit"
-            and not expired
-        ):
-            return False
         if not expired:
             try:
                 final = run_records.run_final(record) or {}
