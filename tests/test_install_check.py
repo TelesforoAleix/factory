@@ -79,6 +79,14 @@ def test_covered_slice_sends_pinned_request(active):
     assert request['role'] == 'inspect' and request['branch'] is None
     assert request['base_commit'] == 'b' * 40
     assert 'A brief' in request['work']['goal']
+    goal = request['work']['goal']
+    assert ('Check what this page can show of the change. Then open Home, Pipeline, one slice, Library, '
+            'Evals and Settings, and confirm that each shows its content without an error. List every changed '
+            'behaviour that no page can show as not checked; that list does not change the verdict. The verdict '
+            'is "pass" when everything you could see is right, "fail" when a page shows something wrong, and '
+            '"inconclusive" only when a page did not load or a tool failed. This check\'s own result and the '
+            'open install step of these slices are not on the page yet; do not look for them.') in goal
+    assert 'Check only what this page can show; name every other changed behaviour as not checked.' not in goal
 
 
 @pytest.mark.parametrize('verdict', ['pass', 'fail', 'inconclusive'])
