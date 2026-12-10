@@ -606,3 +606,14 @@ def test_slice_displays_persisted_run_roles(pg_store, slice_data, monkeypatch, c
     assert main(['--state', str(tmp_path / 'state'), 'show', item['id'], '--json']) == 0
     assert json.loads(capsys.readouterr().out)['runs'] == expected
     assert create_app(pg_store).test_client().get('/api/slices/' + item['id']).get_json()['runs'] == expected
+
+
+def test_install_check_storage_and_inspect_role(pg_store):
+    result = {'verdict': 'fail', 'body': 'report', 'at': '2026-01-01T00:00:00Z', 'commit': 'a' * 40}
+    assert pg_store.install_check('factory/example') is None
+    pg_store.slice_review_record('factory/example', 'pass', {'body': 'review'})
+    pg_store.install_check_record('factory/example', result)
+    assert pg_store.install_check('factory/example') == result
+    assert pg_store.slice_review('factory/example')['review_verdict'] == 'pass'
+    add_record(pg_store, role='inspect')
+    assert pg_store.run_record_list()[-1]['role'] == 'inspect'

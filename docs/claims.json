@@ -161,8 +161,8 @@
         {
           "path": "factory_ui/__init__.py",
           "lines": [
-            573,
-            579
+            577,
+            583
           ]
         },
         {
@@ -364,8 +364,8 @@
         {
           "path": "cplane/runner.py",
           "lines": [
-            2632,
-            2637
+            2635,
+            2640
           ]
         },
         {
@@ -403,8 +403,8 @@
         {
           "path": "cplane/runner.py",
           "lines": [
-            2611,
-            2619
+            2614,
+            2622
           ]
         }
       ]
@@ -657,8 +657,8 @@
         {
           "path": "factory_ui/__init__.py",
           "lines": [
-            572,
-            578
+            576,
+            582
           ]
         }
       ]
@@ -1136,21 +1136,21 @@
           "path": "cplane/runner.py",
           "lines": [
             2552,
-            2580
+            2583
           ]
         },
         {
           "path": "cplane/runner.py",
           "lines": [
-            2628,
-            2633
+            2631,
+            2636
           ]
         },
         {
           "path": "cplane/runner.py",
           "lines": [
-            2673,
-            2686
+            2676,
+            2689
           ]
         }
       ]
@@ -1592,8 +1592,8 @@
         {
           "path": "factory_ui/__init__.py",
           "lines": [
-            359,
-            368
+            363,
+            372
           ]
         }
       ]
@@ -1984,8 +1984,8 @@
         {
           "path": "factory_ui/__init__.py",
           "lines": [
-            359,
-            371
+            363,
+            375
           ]
         }
       ]
@@ -3938,8 +3938,8 @@
         {
           "path": "cplane/runner.py",
           "lines": [
-            2567,
-            2568
+            2570,
+            2571
           ]
         },
         {
@@ -4411,8 +4411,8 @@
         {
           "path": "factory_ui/__init__.py",
           "lines": [
-            572,
-            579
+            576,
+            583
           ]
         }
       ]
@@ -5619,8 +5619,8 @@
         {
           "path": "cplane/runner.py",
           "lines": [
-            2572,
-            2572
+            2575,
+            2575
           ]
         },
         {
@@ -5965,6 +5965,81 @@
           ]
         }
       ]
+    },
+    {
+      "id": "arch-install-check",
+      "doc": "ARCHITECTURE.md",
+      "doc_lines": [
+        33,
+        33
+      ],
+      "text": "The runner calls the install check after each pass.",
+      "sources": [
+        {
+          "path": "cplane/runner.py",
+          "lines": [
+            2555,
+            2568
+          ]
+        },
+        {
+          "path": "cplane/install_check.py",
+          "lines": [
+            22,
+            27
+          ]
+        }
+      ]
+    },
+    {
+      "id": "operations-install-check",
+      "doc": "docs/operations.md",
+      "doc_lines": [
+        157,
+        160
+      ],
+      "text": "The runner checks installed revisions best effort, records a baseline, and does not gate installs.",
+      "sources": [
+        {
+          "path": "cplane/install_check.py",
+          "lines": [
+            22,
+            43
+          ]
+        },
+        {
+          "path": "cplane/runner.py",
+          "lines": [
+            2555,
+            2569
+          ]
+        }
+      ]
+    },
+    {
+      "id": "contracts-install-check-state",
+      "doc": "docs/contracts.md",
+      "doc_lines": [
+        417,
+        421
+      ],
+      "text": "The install check saves the checked and current revision and retries the saved request.",
+      "sources": [
+        {
+          "path": "cplane/install_check.py",
+          "lines": [
+            35,
+            44
+          ]
+        },
+        {
+          "path": "cplane/install_check.py",
+          "lines": [
+            150,
+            160
+          ]
+        }
+      ]
     }
   ],
   "relations": [
@@ -6021,8 +6096,8 @@
         {
           "path": "cplane/runner.py",
           "lines": [
-            2800,
-            2805
+            2803,
+            2808
           ]
         },
         {
@@ -6521,8 +6596,8 @@
         {
           "path": "factory_ui/__init__.py",
           "lines": [
-            359,
-            370
+            363,
+            374
           ]
         }
       ]
@@ -7072,6 +7147,19 @@
       "doc_lines": [
         198,
         205
+      ]
+    },
+    {
+      "name": "install-check-state",
+      "version": "1",
+      "provider": "TelesforoAleix/factory",
+      "users": [
+        "TelesforoAleix/factory"
+      ],
+      "doc": "docs/contracts.md",
+      "doc_lines": [
+        415,
+        421
       ]
     }
   ]

@@ -174,6 +174,21 @@ class RunRecordStore:
                 'review_findings = EXCLUDED.review_findings',
                 (slice_id, verdict, Jsonb(findings)))
 
+    def install_check(self, slice_id):
+        with self.locked():
+            row = self.connection.execute(
+                'SELECT install_check FROM cplane_slice_outcomes WHERE slice_id = %s',
+                (slice_id,)).fetchone()
+            return row[0] if row else None
+
+    def install_check_record(self, slice_id, result):
+        from psycopg.types.json import Jsonb
+        with self.mutation():
+            self.connection.execute(
+                'INSERT INTO cplane_slice_outcomes (slice_id, install_check) VALUES (%s, %s) '
+                'ON CONFLICT (slice_id) DO UPDATE SET install_check = EXCLUDED.install_check',
+                (slice_id, Jsonb(result)))
+
     def _slice_outcomes(self):
         return {row[0]: row[1:] for row in self.connection.execute(
             'SELECT slice_id, verdict, corrects_slice FROM cplane_slice_outcomes')}

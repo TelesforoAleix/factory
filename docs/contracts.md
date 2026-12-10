@@ -22,7 +22,7 @@ slice in the same feature.
 - Run and message bodies carry no `contract` (answers still carry `"contract": 1`); cancel sends a POST with no body or JSON content type. Calls: `POST /v1/runs`, `GET /v1/runs/<id>`,
   `GET /v1/runs?request_id=<id>`, `POST /v1/runs/<id>/messages`, `POST /v1/runs/<id>/cancel`, `GET /v1/contracts/usage`.
 - Source: `cplane/run_platform.py` (client) and `Runner.new_request` in `cplane/runner.py`
-  (body); protocol in [runner.md](runner.md). Settings: `CPLANE_EVAL_TASK_URL`, `CPLANE_EVAL_TASK_KEY_FILE`.
+  and `cplane/install_check.py` (bodies); protocol in [runner.md](runner.md). Settings: `CPLANE_EVAL_TASK_URL`, `CPLANE_EVAL_TASK_KEY_FILE`.
 - Change safely: the platform adds the new version first; Factory switches its body
   in one PR; saved job bodies in the private ledger are retried unchanged, so keep
   the old version accepted until no saved job uses it.
@@ -411,3 +411,11 @@ Otherwise, and on any failed read, the runner raises one `escalation` attention
 naming the reason, without file content, and does not merge. The gate does not
 check that an entry matches the schemas; the provider's CI does that with
 `compat --breaks`.
+
+### `install-check-state`
+
+- Version 1 · provider and user `TelesforoAleix/factory`.
+- `install-check.json` beside the state anchor holds `checked` and `current`;
+  the current value holds the commit, covered slice IDs, exact request, run ID and
+  start time. The runner retries the saved request unchanged after a lost response.
+- Source: `cplane/install_check.py`; behavior in [runner.md](runner.md#check-after-install).
