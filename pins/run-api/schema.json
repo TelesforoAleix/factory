@@ -542,7 +542,8 @@
               "ticket",
               "cut",
               "review",
-              "check"
+              "check",
+              "inspect"
             ],
             "title": "Role",
             "type": "string"
@@ -1087,7 +1088,8 @@
                       "ticket",
                       "cut",
                       "review",
-                      "check"
+                      "check",
+                      "inspect"
                     ],
                     "title": "Role",
                     "type": "string"
