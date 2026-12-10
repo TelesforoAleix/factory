@@ -129,7 +129,7 @@ def test_slice_pipeline_links_metrics_diff_and_deletion(pg_store, execution, exi
     assert request['base_commit'] == 'a' * 40 and request['level'] == 'strong'
     assert request['eval'] == dict(set=f"run{run['id']}", case='case' + hashlib.sha256(run['attempts'][0]['case'].encode()).hexdigest()[:32], executor=run['configurations'][0]['roles']['executor'])
     assert request['work']['goal'].startswith('Handbook ')
-    assert request['work']['goal'].index('Synthetic task') > request['work']['goal'].index('The brief is a contract.')
+    assert request['work']['goal'].index('Synthetic task') > request['work']['goal'].index('Follow the `implement` skill.')
     finish_slice(pg_store, runner, api)
     assert [r['role'] for r in api.requests.values()] == ['slice', 'review', 'check']
     review, check = list(api.requests.values())[1:]

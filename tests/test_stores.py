@@ -356,6 +356,7 @@ def test_runner_uses_stored_brief_and_same_run_on_answer(pg_store, tmp_path):
     from datetime import datetime, timezone
     from test_run_api_runner import FakeRuns, BASE, TIP
     from cplane.workshop import Workshop
+    from cplane.docs_verify import Snapshot
     seed_model_choices(pg_store)
     store = pg_store
     with store.mutation():
@@ -369,6 +370,9 @@ def test_runner_uses_stored_brief_and_same_run_on_answer(pg_store, tmp_path):
     store.feature_stage(feature, 'next', actor=f"chat:{chat['id']}")
     api, gh = FakeRuns(), Mock()
     gh.default_tip.return_value = BASE
+    empty = Snapshot(BASE, lambda path: None)
+    empty.paths, empty.modes = (), {}
+    gh.snapshot.return_value = empty
     gh.branch_tip.return_value = TIP
     runner = Runner(tmp_path / 'missing-briefs-clone' / 'slices.json', run_client=api, github=gh, git=Mock(),
                     clock=lambda: datetime(2026, 11, 8, tzinfo=timezone.utc), runs=tmp_path / 'runs')
@@ -376,7 +380,7 @@ def test_runner_uses_stored_brief_and_same_run_on_answer(pg_store, tmp_path):
     assert len(api.requests) == 1
     request = next(iter(api.requests.values()))
     assert request['work']['goal'].startswith('Handbook ')
-    assert request['work']['goal'].index(brief) > request['work']['goal'].index('The brief is a contract.')
+    assert request['work']['goal'].index(brief) > request['work']['goal'].index('Follow the `implement` skill.')
     key = next(iter(api.records))
     assert store.load()['slices'][0]['state'] == 'issued'
     runner.run()
