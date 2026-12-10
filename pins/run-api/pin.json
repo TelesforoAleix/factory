@@ -1,6 +1,6 @@
 {
-  "commit": "f8a76b8308a4d87524e35955ed8a6d67469a255c",
+  "commit": "f9b6fbb0ce3f1575209d1dfb691db003c8d7d733",
   "contract": "run-api",
   "provider": "TelesforoAleix/homelab-v2",
-  "sha256": "2dde2e14530e910a0c9f6803c7c44f5777b6caf411b68a6bd744f5c12d3dcba8"
+  "sha256": "7d326c043623256a34231afddc2e146dbd471ae43a054e6690fc0dc11d04eb58"
 }
