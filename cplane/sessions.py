@@ -19,7 +19,7 @@ from .fence import Fence, trusted_directory, host_environment, WORK_ROOT, own
 from . import chat_workspace, handbook, prompts, run_records, skills
 from .workshop import WorkshopServer, KINDS as WORKSHOP_KINDS
 from factory_ui.documents import Documents
-from .planning import Planning, sessions_clean_root
+from .planning import Planning, export_folder, sessions_clean_root
 from . import fence
 from .state import StateError, database_url
 from .stores import PostgresStore, REPOSITORY
@@ -201,7 +201,8 @@ def workspace(session):
             fence.remove(folder, 'work')
             retry_workspace = False
             session['workspace_ready'] = False
-    if session['cli_session_id'] or session.get('workspace_ready') or retry_workspace:
+    kept = bool(session['cli_session_id'] or session.get('workspace_ready') or retry_workspace)
+    if kept:
         info = folder.lstat()
         if not session_directory(info):
             raise StateError('Workspace unavailable')
@@ -227,7 +228,7 @@ def workspace(session):
             own(folder / 'planning', 'work', recursive=True)
         os.chown(folder, -1, fence.CLI_GID)
         folder.chmod(0o1770)
-    chat_workspace.refresh(session, folder)
+    chat_workspace.refresh(session, folder, planning=kept and session.get('area') == 'homelab')
     if not session_directory(folder.lstat()):
         raise StateError('Workspace unavailable')
     paths = []
@@ -371,10 +372,7 @@ def _execute_turn(turn, store, accounting):
         accounting['outcome'] = 'completed'
         commits = []
         if turn['session'].get('area') == 'homelab':
-            io_folder = run / 'io'
-            io_folder.mkdir(mode=0o750)
-            io_folder.chmod(0o750)
-            fence.own(io_folder, 'run')
+            export_folder(run)
             try:
                 commits = Planning(turn['session']).deliver(folder / 'planning', run)
             except (StateError, OSError) as error:

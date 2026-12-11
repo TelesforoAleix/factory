@@ -14,6 +14,7 @@ def original_prompts():
     sentence = "When the owner says that the conversation is finished, finish the open records, call `close_session` as the last step, and say it in one line; never propose or do it without the owner's word."
     for name in ('chat', 'secretary'):
         result[name] += '\n\n' + sentence
+    result['homelab'] += ' An uncommitted change does not survive the next renewal of planning/, so commit each agreed change in its turn.'
     return result
 
 
