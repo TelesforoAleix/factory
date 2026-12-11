@@ -290,7 +290,8 @@ def test_copy_ownership(boundary, monkeypatch, reviewing):
 def test_workspace_planning_ownership_keeps_factory_session(boundary, monkeypatch):
     work, _, requests, _, _ = boundary
     monkeypatch.setattr(sessions.Planning, 'prepare', lambda self, path: path.mkdir(mode=0o700))
-    monkeypatch.setattr(sessions.Planning, '__init__', lambda self, session: None)
+    monkeypatch.setattr(sessions.Planning, '__init__',
+                        lambda self, session: setattr(self, 'clean', work / 'planning-clone'))
     monkeypatch.setattr(sessions.skills, 'install', lambda *args: None)
     chown = Mock()
     monkeypatch.setattr(sessions.os, 'chown', chown)
@@ -428,7 +429,6 @@ def service_identity(request, monkeypatch):
 def test_shared_session_and_export_checks(boundary, service_identity, monkeypatch):
     work, _, requests, _, _ = boundary
     monkeypatch.setattr(sessions.skills, 'install', lambda *args: None)
-    monkeypatch.setattr(sessions.skills, 'ensure_readable', lambda *args: None)
     monkeypatch.setattr(sessions, 'export_tree', lambda _, path, ref, **kwargs: path.mkdir())
     monkeypatch.setattr(sessions.chat_workspace, 'local_git', lambda *args, **kwargs: 'a' * 40)
     original = Path.lstat

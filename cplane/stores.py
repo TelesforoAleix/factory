@@ -326,12 +326,23 @@ class PostgresStore(ModelStore, RoleStore, InboxStore, FeatureStore, RunRecordSt
             'INSERT INTO cplane_chat_sessions (chat) SELECT %s WHERE NOT EXISTS '
             '(SELECT 1 FROM cplane_chat_sessions WHERE chat = %s AND closed_at IS NULL)', (chat_id, chat_id))
 
-    def restart_session_workspace(self, turn):
+    def _save_current_skills(self, session):
+        """A fresh session starts with the skills of now; a resumed one keeps its record."""
+        current = session.get('_current_skills')
+        if current:
+            self.connection.execute(
+                'UPDATE cplane_sessions SET skill_names = %s, skill_version = %s WHERE id = %s',
+                (Jsonb(current['skill_names']), current['skill_version'], session['id']))
+            session.update(current)
+
+    def restart_session_workspace(self, turn, reason='workspace'):
+        """Close the working memory of a claimed turn and open a fresh one for it."""
         with self.mutation():
             self._closing_turn = turn['id']
             try:
-                self.close_chat_session(turn['session']['id'], 'workspace')
+                self.close_chat_session(turn['session']['id'], reason)
                 self._open_chat_session(turn['session']['id'])
+                self._save_current_skills(turn['session'])
                 self.connection.execute("UPDATE cplane_sessions SET state = 'running' WHERE id = %s",
                                         (turn['session']['id'],))
             finally:
@@ -473,12 +484,16 @@ class PostgresStore(ModelStore, RoleStore, InboxStore, FeatureStore, RunRecordSt
             self.connection.execute(
                 'UPDATE cplane_sessions SET tool = %s, model = %s, effort = %s, cli_session_id = %s WHERE id = %s',
                 (session['tool'], session['model'], session['effort'], session['cli_session_id'], session['id']))
-            if session['skill_names'] is None and not (session['cli_session_id'] or session['workspace_ready']):
-                names, version = self.session_skills(session['repositories'])
-                self.connection.execute(
-                    'UPDATE cplane_sessions SET skill_names = %s, skill_version = %s WHERE id = %s',
-                    (Jsonb(names), version, session['id']))
-                session.update(skill_names=names, skill_version=version)
+            try:
+                with self.mutation():
+                    names, version = self.session_skills(session['repositories'])
+                session['_current_skills'] = dict(skill_names=names, skill_version=version)
+            except (state.StateError, OSError, ValueError):
+                # A broken skill file must not stop the claims. The workspace step
+                # reports it and runs the turn on the installed instructions.
+                session['_current_skills'] = None
+            if not session['cli_session_id']:
+                self._save_current_skills(session)
             if row[5] and not arrival:
                 self.connection.execute('UPDATE cplane_sessions SET auto_turns = auto_turns + 1 WHERE id = %s', (row[1],))
             elif not row[5]:

@@ -1,4 +1,4 @@
-"""Refresh service-owned chat exports between turns; never use agent Git data."""
+"""Refresh service-owned chat exports and instructions between turns; never use agent Git data."""
 import ctypes
 from datetime import datetime, timezone
 import json
@@ -12,6 +12,7 @@ import tempfile
 import time
 from pathlib import Path
 
+from . import skills
 from .state import StateError
 from .stores import REPOSITORY
 
@@ -19,6 +20,7 @@ REFRESH_TIMEOUT = 30
 LOG = logging.getLogger(__name__)
 HEAD = 'refs/factory/chat-head'
 STAGING = '.refresh:'  # ':' cannot occur in a repository name.
+RENEWAL = '.instructions-'
 COMMIT = re.compile(r'[0-9a-f]{40,64}')
 
 
@@ -274,3 +276,78 @@ def _replace(session, repos, destination, head, commits, before, label, clone, g
     if old != head:
         session['_refresh_step'] = 'changed files'
         notices.append(moved(label, old, head, git))
+
+
+def place(new, old):
+    """One rename or one exchange: a crash leaves the old entry or the new one."""
+    if not os.path.lexists(new):
+        if os.path.lexists(old):
+            os.rename(old, new)
+    elif new.is_dir() and os.path.lexists(old):
+        exchange_directories(new, old)
+    else:
+        os.replace(new, old)
+
+
+def leftovers(folder):
+    """Private directories of the service from a renewal that did not end.
+
+    The agent can use the same name, but not the owner."""
+    found = []
+    for path in folder.iterdir():
+        if path.name.startswith(RENEWAL):
+            info = path.lstat()
+            if stat.S_ISDIR(info.st_mode) and info.st_uid == os.geteuid() and stat.S_IMODE(info.st_mode) == 0o700:
+                found.append(path)
+    return found
+
+
+def remove_leftover(path):
+    try:
+        shutil.rmtree(path)
+    except OSError:
+        LOG.warning('Chat instructions of %s failed at cleanup', path.parent.name)
+
+
+def refresh_instructions(folder, current):
+    """Renew installed instructions that differ from the current ones; tell whether they did.
+
+    `current` returns the skill names and the pack of now. An entry that is not the
+    service's own raises InstructionsReplaced. Any other failure keeps a folder that
+    has instructions usable, and the next turn tries again.
+    """
+    step = 'reading'
+    try:
+        found = skills.installed(folder)
+        old = leftovers(folder)
+        step = 'building'
+        names, text = current()
+        # AGENTS.md is the last entry put in place: a leftover that still has it
+        # marks a renewal that stopped between two entries.
+        changed = (any(os.path.lexists(path / 'AGENTS.md') for path in old)
+                   or not skills.same_instructions(found, skills.instruction_files(names, text)))
+        if changed:
+            step = 'staging'
+            staging = Path(tempfile.mkdtemp(prefix=RENEWAL, dir=folder))
+            try:
+                skills.install(staging, names, text)
+            except Exception:
+                remove_leftover(staging)
+                raise
+            for path in old:
+                remove_leftover(path)
+            old = [staging]
+            for name in skills.ENTRIES:
+                step = 'replacing ' + name
+                place(staging / name, folder / name)
+    except skills.InstructionsReplaced:
+        raise
+    except Exception:
+        # Only the step: the error can hold paths or the text of a file.
+        LOG.warning('Chat instructions of %s failed at %s', folder.name, step)
+        if not skills.installed(folder, ('AGENTS.md',)):
+            raise StateError('Chat instructions unavailable') from None
+        return False
+    for path in old:
+        remove_leftover(path)
+    return changed

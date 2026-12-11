@@ -268,3 +268,96 @@ def test_close_endpoint_and_list_projection(pg_store):
     messages = client.get(f'/api/factory/sessions/{sid}/messages').json
     assert messages[-1]['note'] == pg_store.chat_show(sid)['closed_sessions'][-1]['note']
     assert client.post(f'/api/chats/{sid}/close', headers={'X-Factory-UI': '1'}).status_code == 400
+
+
+@pytest.mark.parametrize('tool', ['codex', 'claude'])
+def test_changed_handbook_closes_the_session_under_its_running_turn(pg_store, tmp_path, tool):
+    from cplane import sessions
+    seed_model_choices(pg_store)
+    sid = pg_store.create_session('factory', 'Synthetic chat', tool, 'synthetic', [])
+    pg_store.session_messages('factory', sid, 'First question')
+    pg_store.finish_session_turn(pg_store.claim_session_turn(), 'First reply', 'old-id')
+    pg_store.session_messages('factory', sid, 'Second question')
+    pg_store.session_messages('factory', sid, 'Queued question')
+    turn = pg_store.claim_session_turn()
+    assert turn['session']['cli_session_id'] == 'old-id'
+    pg_store.restart_session_workspace(turn, 'handbook')
+    chat_row = pg_store.chat_show(sid)
+    closed, = chat_row['closed_sessions']
+    assert closed['reason'] == 'handbook'
+    assert 'Closed because the Handbook changed.' in closed['note'] and 'First reply' in closed['note']
+    line = pg_store.session_messages('factory', sid)[-1]
+    assert line['text'] == 'Session closed: the Handbook changed.' and line['note'] == closed['note']
+    assert chat_row['state'] == 'running' and chat_row['workspace_ready'] and chat_row['cli_session_id'] is None
+    assert chat_row['open_session']['close_requested'] is False
+    turn['session']['cli_session_id'] = None
+    turn['context'] = pg_store.fresh_session_context(turn)
+    assert closed['note'] in turn['context'] and 'First question' in turn['context']
+    command = sessions.turn_command(turn, tmp_path, [], tmp_path)
+    assert 'resume' not in command and '--resume' not in command
+    assert 'Current message:\nSecond question' in command[-1]
+    pg_store.finish_session_turn(turn, 'Second reply', 'new-id')
+    texts = [(m['text'], m['status']) for m in pg_store.session_messages('factory', sid)]
+    assert ('Queued question', 'queued') in texts and ('Second reply', 'done') in texts
+    following = pg_store.claim_session_turn()
+    assert following['text'] == 'Queued question' and following['session']['cli_session_id'] == 'new-id'
+
+
+def test_turn_renews_old_files_once_against_the_store(pg_store, tmp_path, monkeypatch):
+    """Claim, files and records together; only the model and the repository copies are synthetic."""
+    import os
+    import shutil
+    import subprocess
+    from cplane import chat_workspace, fence, handbook, sessions
+    work, runs, root = (tmp_path / name for name in ('work', 'runs', 'handbook'))
+    for path in (work, runs, root / 'roles'):
+        path.mkdir(mode=0o700, parents=True)
+    (root / 'operating-system.md').write_text('First rule')
+    (root / 'orchestration.md').write_text('Orchestration')
+    (root / 'roles/project-orchestrator.md').write_text(
+        '--- {"role": "project-orchestrator", "orchestration": true, "skills": ["brief", "cut"]}\nCard')
+    monkeypatch.setattr(handbook, 'ROOT', root)
+    monkeypatch.setattr(handbook, 'BRIEFS', tmp_path)
+    monkeypatch.setattr(sessions, 'WORK_ROOT', work)
+    monkeypatch.setattr(sessions, 'RUNS', runs)
+    monkeypatch.setattr(sessions, 'WORKSHOP_KINDS', ())
+    monkeypatch.setattr(fence, 'require_ownership_support', lambda: None)
+    monkeypatch.setattr(fence, 'CLI_GID', os.lstat(work).st_gid)
+    monkeypatch.setattr(sessions, 'export_tree', lambda clone, dest, ref, **kwargs: dest.mkdir())
+    monkeypatch.setattr(chat_workspace, 'local_git', lambda *args, **kwargs: 'a' * 40)
+    real_run, commands = subprocess.run, []
+    def launch(command, **kwargs):
+        if command[0] == 'git':
+            return real_run(command, **kwargs)
+        commands.append(command)
+        return subprocess.CompletedProcess(command, 0, '{"type":"thread.started","thread_id":"saved"}\n'
+            '{"type":"item.completed","item":{"type":"agent_message","text":"answer"}}')
+    monkeypatch.setattr(sessions.subprocess, 'run', launch)
+    seed_model_choices(pg_store)
+    pg_store.project_add('XYZ', 'Synthetic')
+    pg_store.role_set('project', 'codex', 'synthetic', 'medium')
+    sid = pg_store.chats(kind='project', project='XYZ')[0]['id']
+    def ask(text):
+        pg_store.session_messages('factory', sid, text)
+        sessions.execute_turn(pg_store.claim_session_turn(), pg_store)
+        return pg_store.chat_show(sid)
+    assert ask('one')['closed_sessions'] == []
+    folder = work / f'session-{sid}'
+    (folder / 'agent.md').write_text('kept')
+    # The folder of a first day: no CLAUDE.md, no skills for Codex, no Handbook.
+    (folder / 'CLAUDE.md').unlink()
+    shutil.rmtree(folder / '.agents')
+    (folder / 'AGENTS.md').write_text('# Enabled skills\n')
+    renewed = ask('two')
+    assert [c['reason'] for c in renewed['closed_sessions']] == ['handbook']
+    assert 'resume' not in commands[-1] and 'Current message:\ntwo' in commands[-1][-1]
+    assert 'First rule' in (folder / 'CLAUDE.md').read_text()
+    assert (folder / '.agents/skills/brief/SKILL.md').is_file() and (folder / 'agent.md').read_text() == 'kept'
+    identity = os.lstat(folder / 'AGENTS.md').st_ino
+    assert len(ask('three')['closed_sessions']) == 1
+    assert 'resume' in commands[-1] and os.lstat(folder / 'AGENTS.md').st_ino == identity
+    (root / 'operating-system.md').write_text('Second rule')
+    assert [c['reason'] for c in ask('four')['closed_sessions']] == ['handbook', 'handbook']
+    assert 'Second rule' in (folder / 'AGENTS.md').read_text()
+    assert [m['text'] for m in pg_store.session_messages('factory', sid) if m['role'] != 'system'] == [
+        'one', 'answer', 'two', 'answer', 'three', 'answer', 'four', 'answer']

@@ -1,7 +1,7 @@
 # Workshop pages
 
 
-New chat workspaces receive their role Handbook pack in `AGENTS.md` and `CLAUDE.md`, read by Codex and Claude respectively. The role card names the skills a chat may receive; those enabled for its project are installed for both harnesses. Director chats receive `choose-next`, `check-direction`, `keep-handbook` and `research` alongside their other card skills. Director and project-orchestrator chats receive the `design`, `sign-off`, `keep-moving`, `talk-with-owner`, `diagnose` and `research` skills alongside their other card skills. Project-orchestrator chats also receive `user-story`. Secretary chats receive `intake` and `talk-with-owner`; Factory Manager chats receive `diagnose`. Chat packs include the direction summary when present; resumed workspaces retain their existing instructions.
+New chat workspaces receive their role Handbook pack in `AGENTS.md` and `CLAUDE.md`, read by Codex and Claude respectively. The role card names the skills a chat may receive; those enabled for its project are installed for both harnesses. Director chats receive `choose-next`, `check-direction`, `keep-handbook` and `research` alongside their other card skills. Director and project-orchestrator chats receive the `design`, `sign-off`, `keep-moving`, `talk-with-owner`, `diagnose` and `research` skills alongside their other card skills. Project-orchestrator chats also receive `user-story`. Secretary chats receive `intake` and `talk-with-owner`; Factory Manager chats receive `diagnose`. Chat packs include the direction summary when present. [Chat instructions](#chat-instructions) says when an existing chat gets new ones.
 This document covers how Workshop's owner pages load and refresh, how a failed chat
 recovers, how chat events are routed, how Library comments resolve, and how to
 measure page timings. Read it before you change a Workshop page, its API
@@ -56,7 +56,7 @@ Closing clears all provider resume IDs. A missing workspace closes the session,
 clears workspace readiness and opens a new session for the running turn. Changing
 the harness or model closes the session immediately for a chat override, or at
 the next turn for role defaults; changing effort preserves it. Switching back to
-a previous harness always starts fresh. The owner can close a session from the chat menu, with [the chat close command](commands.md#closing-a-chat-session),
+a previous harness always starts fresh. The owner can close a session with *Close session* in the chat's header (on the phone, in its menu), with [the chat close command](commands.md#closing-a-chat-session),
 or by asking the chat to finish. A running turn finishes before the owner close; a
 failed turn closes with its failure reason. The tool refuses automatic turns. A
 queued message runs in a fresh session.
@@ -71,13 +71,43 @@ summary, project chats their project, and other kinds all projects, including op
 slices with no feature. Accepted and dropped slices never count as waiting. Lower-priority
 sections are shortened first. The feature record replaces the opening message.
 A resumed CLI session receives no background. Provider switches and lost folders
-both use the fresh path. Existing workspaces keep their skill snapshot and pass
-the same ownership, mode and export checks as a resumed session. Owner messages
+both use the fresh path. Existing folders pass the same ownership, mode and export
+checks as for a resumed session. Owner messages
 sent from Library use the same recovery path.
 
 Chats call `add_slice` with a brief and a required level (`light`, `standard` or
 `strong`). It creates a ready slice with the stored brief and level; the platform
 chooses its executor. Existing slice executor metadata is retained.
+
+## Chat instructions
+
+A chat reads its role's Handbook pack and its skills from four entries in its
+folder: `AGENTS.md`, `CLAUDE.md`, `.claude` and `.agents`. Before every turn the
+service compares them with what a new folder of this chat would get now: the same
+paths, modes and content. The installed files are the only record; no hash is
+stored. The first line of a pack, `Handbook <commit>`, does not count, so an
+install that changes nothing the chat reads writes nothing. That line can then name
+an older commit, whose content is the same.
+
+A change of the role card, a Handbook layer, the direction summary, a skill's text,
+the card's skills or the project's skill switches reaches the chat at its next turn:
+
+- With an open working memory, that session closes and the turn runs in a fresh one,
+  with the usual note and background. The owner sees
+  `Session closed: the Handbook changed.` in the thread.
+- Without one, as after a close or for a first turn, the files are renewed and the
+  thread shows nothing.
+
+The folder, its repository copies, a Home Lab chat's `planning` and the agent's own
+files stay. The chat record's skill names and version are those of the last fresh
+session.
+
+An entry among the four that the service does not own, that others can write, that
+is a link or that has the wrong type makes the folder unusable. It is handled as a
+lost folder: the session closes with `Session closed: its folder was gone.`, the
+folder is removed with everything in it, and a new one is built. When the comparison or the renewal itself fails, the turn
+runs on the installed instructions and the next turn tries again; a folder without
+instructions fails the turn. See [chat instruction recovery](operations.md#chat-instruction-recovery).
 
 ## Repository copies
 

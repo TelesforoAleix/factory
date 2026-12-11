@@ -319,7 +319,7 @@ def test_invalid_project_repository_does_not_create_chat(pg_store):
     assert not any(p['key'] == 'XYZ' for p in pg_store.library_projects())
 
 
-def test_tool_switch_always_starts_fresh_and_keeps_original_skill_snapshot(pg_store, tmp_path):
+def test_tool_switch_always_starts_fresh(pg_store, tmp_path):
     sid = pg_store.create_session('factory', 'Switch providers', 'codex', 'synthetic', [])
     pg_store.session_messages('factory', sid, 'First')
     first = pg_store.claim_session_turn()
@@ -346,7 +346,7 @@ def test_tool_switch_always_starts_fresh_and_keeps_original_skill_snapshot(pg_st
         assert private not in response.get_data(as_text=True)
 
 
-def test_existing_resumed_chat_upgrades_without_resnapshotting_skills(pg_store):
+def test_chat_from_before_the_skill_record_gets_one_with_its_fresh_session(pg_store):
     sid = pg_store.create_session('factory', 'Old session', 'codex', 'synthetic', [])
     with pg_store.mutation():
         pg_store.connection.execute('ALTER TABLE cplane_sessions DROP COLUMN tool_sessions, DROP COLUMN workspace_ready')
@@ -357,8 +357,9 @@ def test_existing_resumed_chat_upgrades_without_resnapshotting_skills(pg_store):
     assert pg_store.chat_configure(sid, tool='claude', model='synthetic')['cli_session_id'] is None
     pg_store.session_messages('factory', sid, 'Switch')
     turn = pg_store.claim_session_turn()
-    assert turn['session']['skill_names'] is None
-    assert turn['session']['skill_version'] is None
+    names, version = pg_store.session_skills([])
+    assert (turn['session']['skill_names'], turn['session']['skill_version']) == (names, version)
+    assert pg_store.chat_show(sid)['skill_names'] == names
     pg_store.finish_session_turn(turn, 'Reply', 'new-claude')
     assert pg_store.chat_configure(sid, tool='codex')['cli_session_id'] is None
 
