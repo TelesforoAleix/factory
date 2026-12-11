@@ -240,8 +240,8 @@ and a time-out keeps its own text. The failure notice carries that sentence and 
 limit of one per chat and hour.
 
 A message nobody answers sends nothing, so each runner pass looks for an owner message
-queued, or any message running, for more than 45 minutes and appends one `owner-check`
+queued or running for more than 45 minutes and appends one `owner-check`
 notice with `reason: chat-silent` and the text `<title>: no answer since <time>. The
-Director checks it.`, once per message. Queued automatic messages (a paused chat holds
+Director checks it.`, once per message. Automatic messages (a paused chat holds
 them on purpose) and legacy chats are left out. Home shows the notice like a failed
 chat and drops it once the chat has answered.

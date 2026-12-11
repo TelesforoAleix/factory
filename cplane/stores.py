@@ -573,7 +573,7 @@ class PostgresStore(ModelStore, RoleStore, InboxStore, FeatureStore, RunRecordSt
             rows = self.connection.execute(
                 "SELECT m.id, m.session, s.title, m.time FROM cplane_session_messages m "
                 "JOIN cplane_sessions s ON s.id = m.session WHERE s.kind <> 'legacy' AND m.time < %s "
-                "AND (m.status = 'running' OR (m.status = 'queued' AND m.role = 'owner' AND NOT m.automatic)) "
+                "AND m.status IN ('queued', 'running') AND m.role = 'owner' AND NOT m.automatic "
                 "AND NOT EXISTS (SELECT 1 FROM cplane_notices n WHERE n.document->>'reason' = 'chat-silent' "
                 "AND n.document->>'message' = m.id::text) ORDER BY m.id",
                 (moment - timedelta(minutes=minutes),)).fetchall()
