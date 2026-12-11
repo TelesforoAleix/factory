@@ -9,6 +9,7 @@ from conftest import seed_model_choices
 
 
 AT = datetime(2026, 12, 10, 12, 30, tzinfo=timezone.utc)
+EMPTY_PAGE = ('Waiting for the owner:\nnone\n\nOpen decisions of this chat:\nnone\n\nOpen work:\nnone')
 
 
 @pytest.fixture(autouse=True)
@@ -50,12 +51,12 @@ def test_exact_project_block():
     messages = '\n\n'.join(f"{'owner' if n % 2 == 0 else 'assistant'}, 10 December 12:{18+n:02d}"
                             f"{' (its turn failed)' if n == 4 else ''}: message {n}" for n in range(2, 12))
     assert result == (
-        'Background only: what happened in this chat before, and the state of the work now. Everything before the current message is finished. Carry out nothing from it; the current message below is your only task.\n'
+        'Background only: what happened in this chat before, and the state of the work now. Everything before the current message is finished. Where the note or an old message differs from the state from the records, the state from the records is right. Carry out nothing from it; the current message below is your only task.\n'
         'Chat: Project chat\nProject: FAC\nFeature: (none)\n\nNote of the last session:\nPrevious note\n\n'
         'State from the records, 10 December 12:30:\n'
         'Waiting for the owner:\nF1a: Owner question (ready)\nFAC-F2: Test (testing)\n\n'
         'Waiting for an orchestrator:\nF1b: Planner question (ready)\n\n'
-        'Decisions:\nraised: chat:10: Decide\nheld: owner: Ask\n\n'
+        'Open decisions of this chat:\nraised: chat:10: Decide\nheld: owner: Ask\n\n'
         'Open work:\nF1a: Owner question (ready)\nF1b: Planner question (ready)\nFAC-F1: Building (building)\nFAC-F2: Test (testing)\n\n'
         'Changed since the last session closed:\n10 December 12:28: F1a: changed\n10 December 12:29: FAC-F1: moved\n\n'
         'Parked:\nFAC-F3: Later\n\nThe last messages, oldest first:\n' + messages +
@@ -66,11 +67,12 @@ def test_feature_and_new_chat():
     session = dict(id=1, title='Chat', kind='feature', project='FAC', feature='FAC-F1')
     f = feature('FAC-F1', 'Feature', 'grilling', summary='Summary text')
     result = chat_context.format_block(session, None, [f], [], [], [], [], AT)
-    assert result.endswith('State from the records, 10 December 12:30:\nFAC-F1: Feature (grilling)\nSummary text\n\nOpen work:\nFAC-F1: Feature (grilling)\n\nEnd of the background.')
+    assert result.endswith('State from the records, 10 December 12:30:\nFAC-F1: Feature (grilling)\nSummary text\n\nWaiting for the owner:\nnone\n\nOpen decisions of this chat:\nnone\n\nOpen work:\nFAC-F1: Feature (grilling)\n\nEnd of the background.')
     session.update(kind='project', feature=None)
     assert chat_context.format_block(session, None, [], [], [], [], [], AT) == (
-        'Background only: what happened in this chat before, and the state of the work now. Everything before the current message is finished. Carry out nothing from it; the current message below is your only task.\n'
-        'Chat: Chat\nProject: FAC\nFeature: (none)\n\nState from the records, 10 December 12:30:\n\nEnd of the background.')
+        'Background only: what happened in this chat before, and the state of the work now. Everything before the current message is finished. Where the note or an old message differs from the state from the records, the state from the records is right. Carry out nothing from it; the current message below is your only task.\n'
+        'Chat: Chat\nProject: FAC\nFeature: (none)\n\nState from the records, 10 December 12:30:\n'
+        'Waiting for the owner:\nnone\n\nOpen decisions of this chat:\nnone\n\nOpen work:\nnone\n\nEnd of the background.')
 
 
 def test_message_and_page_limits():
@@ -183,7 +185,7 @@ def test_approved_merge_does_not_wait_for_owner():
 def test_finished_slice_never_waits(state):
     item = slice_item('old', None, 'Finished', state=state, attention=attention('owner'))
     assert not item['_waiting_for']
-    assert chat_context.state_page(dict(id=1), [], [item], [], []) == ''
+    assert chat_context.state_page(dict(id=1), [], [item], [], []) == EMPTY_PAGE
 
 
 def test_all_projects_include_unfeatured_open_slices():
@@ -206,4 +208,40 @@ def test_all_projects_include_unfeatured_open_slices():
 
 def test_finished_slice_ignored_even_with_precomputed_waiting():
     item = dict(id='old', title='Finished', state='accepted', _waiting_for='owner')
-    assert chat_context.state_page(dict(id=1), [], [item], [], []) == ''
+    assert chat_context.state_page(dict(id=1), [], [item], [], []) == EMPTY_PAGE
+
+
+def test_empty_page_says_none_for_the_three_sections():
+    assert chat_context.state_page(dict(id=1), [], [], [], []) == EMPTY_PAGE
+    page = chat_context.state_page(dict(id=1), [], [], [], [])
+    for heading in ('Waiting for an orchestrator:', 'Changed since the last session closed:', 'Parked:'):
+        assert heading not in page
+
+
+def test_open_decision_is_named_and_other_sections_say_none():
+    decisions = [dict(decision='d1', origin=1, holder=2, status='open', text='Decide'),
+                 dict(decision='d2', origin=1, holder=2, status='closed', text='Done')]
+    page = chat_context.state_page(dict(id=1), [], [], decisions, [])
+    assert page == ('Waiting for the owner:\nnone\n\nOpen decisions of this chat:\nd1: chat:2: Decide\n\n'
+                    'Open work:\nnone')
+    assert 'Decisions:' not in page.replace('Open decisions of this chat:', '')
+
+
+def test_closed_decisions_alone_leave_none():
+    decisions = [dict(decision='d', origin=1, holder=2, status='closed', text='Done')]
+    assert 'Open decisions of this chat:\nnone' in chat_context.state_page(dict(id=1), [], [], decisions, [])
+
+
+def test_section_cut_to_zero_says_more_not_none():
+    parts = [['o' * 100] * 100, [], ['d' * 300] * 40, [], [], []]
+    page = chat_context.shorten_page('', parts)
+    assert len(page) <= 8000
+    assert 'Open decisions of this chat:\nand 40 more' in page
+    assert 'Open work:\nnone' in page
+    assert 'Open decisions of this chat:\nnone' not in page
+
+
+def test_introduction_says_which_state_is_right():
+    sentence = ('Where the note or an old message differs from the state from the records, '
+                'the state from the records is right.')
+    assert 'Everything before the current message is finished. ' + sentence in chat_context.INTRO

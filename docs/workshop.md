@@ -69,7 +69,7 @@ waiting work, relevant open decisions, open work, changes since the last close
 by other actors, and parked features. Feature chats see their feature and its
 summary, project chats their project, and other kinds all projects, including open
 slices with no feature. Accepted and dropped slices never count as waiting. Lower-priority
-sections are shortened first. The feature record replaces the opening message.
+sections are shortened first. *Waiting for the owner*, *Open decisions of this chat* (the open decisions this chat raised or holds) and *Open work* always appear, with the line `none` when the records hold no item; a section cut to fit says `and N more`, never `none`. The introduction says that the state from the records is right where the note or an old message differs. The feature record replaces the opening message.
 A resumed CLI session receives no background. Provider switches and lost folders
 both use the fresh path. Existing folders pass the same ownership, mode and export
 checks as for a resumed session. Owner messages

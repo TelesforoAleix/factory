@@ -7,11 +7,14 @@ from .features import STAGES
 from .text_bounds import cut, cut_line
 
 
-HEADINGS = ('Waiting for the owner:', 'Waiting for an orchestrator:', 'Decisions:',
+HEADINGS = ('Waiting for the owner:', 'Waiting for an orchestrator:', 'Open decisions of this chat:',
             'Open work:', 'Changed since the last session closed:', 'Parked:')
 INTRO = ('Background only: what happened in this chat before, and the state of the work now. '
-         'Everything before the current message is finished. Carry out nothing from it; '
+         'Everything before the current message is finished. Where the note or an old message differs '
+         'from the state from the records, the state from the records is right. '
+         'Carry out nothing from it; '
          'the current message below is your only task.')
+ALWAYS = (0, 2, 3)  # sections that say `none` when the records hold no item
 
 
 def stamp(value):
@@ -46,9 +49,11 @@ def shorten_page(prefix, parts, tails=None):
     tails = tails or [None] * len(parts)
     def render():
         blocks = [prefix] if prefix else []
-        for heading, items, count, tail in zip(HEADINGS, parts, kept, tails):
+        for index, (heading, items, count, tail) in enumerate(zip(HEADINGS, parts, kept, tails)):
             omitted = len(items) - count
             visible = items[:count] + ([tail] if tail else []) + ([f'and {omitted} more'] if omitted else [])
+            if not visible and not items and index in ALWAYS:
+                visible = ['none']
             if visible:
                 blocks.append(heading + '\n' + '\n'.join(visible))
         return '\n\n'.join(blocks)
