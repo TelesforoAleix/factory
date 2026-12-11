@@ -15,6 +15,10 @@ for the reason the brief expects. Then write the smallest code that makes it pas
 each failure mode the brief pins. Where no test can reach the behaviour, say so in the handover
 instead of writing a test that cannot fail.
 
+When your environment lacks a service that the proving test needs (a database, npm), the test
+skips. Write it first all the same, check it against the code path, and go on: CI runs it and is
+the gate.
+
 ## 3. Build in small checked steps
 
 - One small piece at a time: change, run the tests that cover it, then go on. Run the full test
@@ -52,7 +56,8 @@ Return with a question or an escalation, and change nothing further, when the sl
 
 - a file outside the allowed changes;
 - a check you cannot make pass (never weaken or skip it). A check that fails on the base too is
-  not yours to pass; report it with the base run;
+  not yours to pass; report it with the base run. A check that cannot run in your environment is
+  not such a check: section 2 says how to go on;
 - a change to architecture, a contract, security, stored data or product behaviour beyond the
   brief;
 - a decision the brief leaves open that the next slice or the user would notice;

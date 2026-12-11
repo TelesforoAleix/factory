@@ -55,6 +55,8 @@ It also owns the [automatic-turn setting](docs/workshop.md#automatic-turns) used
 event delivery, inbox wakes and turn claims.
 Sessions refreshes its service-owned repository copies before each turn; see
 [repository copies](docs/workshop.md#repository-copies).
+It also renews a chat's installed Handbook pack and skills when they differ from the
+current ones; see [chat instructions](docs/workshop.md#chat-instructions).
 `contracts` imports only the standard library and `jsonschema`, so other repositories' CI can install and run it.
 
 ## Flow

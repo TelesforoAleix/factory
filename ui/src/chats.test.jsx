@@ -185,9 +185,10 @@ test('close session shows its folded plain-text note and the three button states
   });
   vi.stubGlobal('fetch', fetcher);
   const {container} = render(<MemoryRouter initialEntries={['/chats/7']}><App/></MemoryRouter>);
-  fireEvent.click(await screen.findByText('Chat options'));
-  const button = screen.getByRole('button',{name:'Close session'});
+  const button = await screen.findByRole('button',{name:'Close session'});
   expect(button.disabled).toBe(false);
+  expect(screen.queryByText('Chat options')).toBeNull();
+  expect([...button.parentElement.children].map(e => e.textContent)).toEqual(['Close session','Mark unread','Archive']);
   const line = screen.getByText(/Session closed .* · you closed it · note/);
   expect(line.closest('details').open).toBe(false);
   fireEvent.click(line);
@@ -196,6 +197,13 @@ test('close session shows its folded plain-text note and the three button states
   fireEvent.click(button);
   expect((await screen.findByRole('button',{name:'Closes after this turn'})).disabled).toBe(true);
   expect(fetcher.mock.calls.some(([url,opts]) => url.endsWith('/close') && opts?.headers['X-Factory-UI'] === '1')).toBe(true);
+});
+
+test('close session is disabled without an open session on the Mac', async () => {
+  const chat = {id:7,title:'Mac',kind:'feature',area:'factory',tool:'codex',model:'test',state:'idle',open_session:null};
+  vi.stubGlobal('fetch', async url => ({ok:true,json:async () => url === '/api/projects' ? [] : url === '/api/chats' ? [chat] : url.endsWith('/open') ? {chat,messages:[]} : url.endsWith('/messages') ? [] : chat}));
+  render(<MemoryRouter initialEntries={['/chats/7']}><App/></MemoryRouter>);
+  expect((await screen.findByRole('button',{name:'Close session'})).disabled).toBe(true);
 });
 
 test('close session is disabled without an open session on phone', async () => {

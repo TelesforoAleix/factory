@@ -134,6 +134,40 @@ def repository_fence():
     return Fence(clean_root=sessions_clean_root())
 
 
+CHAT_ROLES = {'orchestrator': 'director', 'project': 'project-orchestrator',
+              'feature': 'project-orchestrator', 'secretary': 'secretary'}
+
+
+def chat_instructions(session):
+    """The skill names and the pack that a folder of this chat gets now."""
+    current = session.get('_current_skills', session)
+    if current is None:
+        raise StateError('Chat skills unavailable')
+    names = current.get('skill_names')
+    if names is None:
+        names = sorted(skills.DEFAULTS)
+    role = CHAT_ROLES.get(session.get('kind'))
+    if not role:
+        return names, ''
+    text, selected = handbook.pack(role, chat=True)
+    return [skill['name'] for skill in selected if skill['name'] in names], text
+
+
+def refresh_instructions(turn, store, folder):
+    """Changed instructions end the working memory that was started on the old ones."""
+    session = turn['session']
+    try:
+        changed = chat_workspace.refresh_instructions(folder, lambda: chat_instructions(session))
+    except skills.InstructionsReplaced:
+        fence.remove(folder, 'work')
+        store.restart_session_workspace(turn)
+        session.update(cli_session_id=None, workspace_ready=False, _restart=True)
+        return
+    if changed and session.get('cli_session_id'):
+        store.restart_session_workspace(turn, 'handbook')
+        session.update(cli_session_id=None, _restart=True)
+
+
 def workspace(session):
     repositories = session['repositories']
     if (not isinstance(repositories, list) or any(
@@ -168,19 +202,9 @@ def workspace(session):
             retry_workspace = False
             session['workspace_ready'] = False
     if session['cli_session_id'] or session.get('workspace_ready') or retry_workspace:
-        # Keep the installed instruction snapshot across provider rollovers.
         info = folder.lstat()
         if not session_directory(info):
             raise StateError('Workspace unavailable')
-        names = session.get('skill_names')
-        # New workspaces contain the card subset; legacy workspaces retain their snapshot.
-        if names is not None and (folder / 'CLAUDE.md').exists():
-            role = {'orchestrator': 'director', 'project': 'project-orchestrator',
-                    'feature': 'project-orchestrator', 'secretary': 'secretary'}.get(session.get('kind'))
-            if role:
-                _, selected = handbook.pack(role)
-                names = [skill['name'] for skill in selected if skill['name'] in names]
-        skills.ensure_readable(folder, names)
     else:
         # mkdir is exclusive: an interrupted or planted workspace is never reused.
         fence.require_ownership_support()
@@ -189,17 +213,14 @@ def workspace(session):
         repos.mkdir(mode=0o755)
         repos.chmod(0o755)
         if session.get('area') == 'homelab':
-            Planning(session).prepare(folder / 'planning')
+            planning = Planning(session)
+            if os.path.lexists(planning.clean):
+                # The clone of a lost folder: it may hold commits that were never pushed.
+                os.rename(planning.clean, planning.clean.with_name(f'{planning.clean.name}.lost-{time.time_ns()}'))
+            planning.prepare(folder / 'planning')
         else:
             (folder / 'planning').symlink_to('repos/' + PLANNING_EXPORT)
-        role = {'orchestrator': 'director', 'project': 'project-orchestrator',
-                'feature': 'project-orchestrator', 'secretary': 'secretary'}.get(session.get('kind'))
-        names = session.get('skill_names') if session.get('skill_names') is not None else sorted(skills.DEFAULTS)
-        if role:
-            text, selected = handbook.pack(role, chat=True)
-            names = [skill['name'] for skill in selected if skill['name'] in names]
-        else:
-            text = ''
+        names, text = chat_instructions(session)
         skills.install(folder, names, text)
         # Transfer planning only while the session is still private to Factory.
         if session.get('area') == 'homelab':
@@ -305,14 +326,16 @@ def _execute_turn(turn, store, accounting):
     reason = 'Workspace could not be prepared.'
     try:
         session = turn['session']
-        if session.get('cli_session_id') or session.get('workspace_ready'):
+        if session.get('cli_session_id') or session.get('workspace_ready') or session.get('_restart'):
             trusted_directory(WORK_ROOT)
             folder = WORK_ROOT / f'session-{session["id"]}'
             try:
                 valid = session_directory(folder.lstat())
             except FileNotFoundError:
                 valid = False
-            if not valid and (session.get('cli_session_id') or not os.path.lexists(folder)):
+            if valid:
+                refresh_instructions(turn, store, folder)
+            elif session.get('cli_session_id') or (session.get('workspace_ready') and not os.path.lexists(folder)):
                 if os.path.lexists(folder):
                     fence.remove(folder, 'work')
                 store.restart_session_workspace(turn)

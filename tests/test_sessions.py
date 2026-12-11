@@ -428,16 +428,11 @@ def test_session_exports_remote_default_and_resume_fetches_once(tmp_path, monkey
         assert {p.parent.name for p in folder.glob('.agents/skills/*/SKILL.md')} == expected
     original_instructions = (folder / 'AGENTS.md').read_bytes()
     monkeypatch.setattr(skills, 'install', Mock(side_effect=AssertionError('resume wrote skills')))
-    readable = Mock()
-    monkeypatch.setattr(skills, 'ensure_readable', readable)
     calls.clear()
     session['cli_session_id'] = resume_id
     session['workspace_ready'] = True
     session['skill_names'] = sorted(skills.DEFAULTS)
     assert sessions.workspace(session) == (folder, paths)
-    resumed_expected = (sorted(skills.DEFAULTS) if kind is None else
-                        [skill['name'] for skill in selected if skill['name'] in skills.DEFAULTS])
-    readable.assert_called_once_with(folder, resumed_expected)
     assert sum(args[0] == 'fetch' for args in calls) == 1
     assert not any(args[0] == 'ls-remote' for args in calls)
     assert (folder / 'AGENTS.md').read_bytes() == original_instructions
@@ -494,7 +489,7 @@ def test_failed_message_rolls_over_once_with_bounded_records(pg_store, tmp_path,
     assert pg_store.claim_session_turn()['session']['cli_session_id'] == 'new-resume'
 
 
-def test_failed_first_turn_restarts_without_resume_or_skill_resnapshot(pg_store):
+def test_failed_first_turn_restarts_without_resume(pg_store):
     sid = create(pg_store)
     pg_store.session_messages('factory', sid, 'First decision')
     first = pg_store.claim_session_turn()
@@ -724,6 +719,7 @@ def test_context_loaded_only_for_fresh_turn_after_workspace(tmp_path, monkeypatc
     if resume:
         monkeypatch.setattr(sessions, 'trusted_directory', lambda _: None)
         monkeypatch.setattr(sessions, 'session_directory', lambda _: True)
+        monkeypatch.setattr(sessions.chat_workspace, 'refresh_instructions', lambda *_: False)
         monkeypatch.setattr(sessions.Path, 'lstat', lambda _: Mock())
     output = ('{"session_id":"new-id","result":"answer"}' if tool == 'claude' else
               '{"type":"thread.started","thread_id":"new-id"}\n'

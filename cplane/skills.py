@@ -1,5 +1,4 @@
 """Repository-owned skills and project switches. No runtime writes to the source."""
-from contextlib import ExitStack
 import json
 import hashlib
 import os
@@ -11,6 +10,8 @@ from .state import StateError
 
 ROOT = Path(__file__).resolve().parent.parent / 'skills'
 DEFAULTS = frozenset(('cut', 'slice-review', 'grilling', 'design', 'brief', 'sign-off', 'keep-moving', 'testing-review', 'talk-with-owner', 'diagnose', 'intake', 'choose-next', 'check-direction', 'keep-handbook', 'research', 'user-story'))
+# The instructions of a chat folder, in the order in which a renewal puts them in place.
+ENTRIES = ('.claude', '.agents', 'CLAUDE.md', 'AGENTS.md')
 
 
 def catalog():
@@ -51,90 +52,100 @@ def render(name, *, text=None, description=None):
     return '---\nname: ' + name + '\ndescription: ' + json.dumps(description) + '\n---\n' + text.partition('\n')[2]
 
 
-def install(folder, names, pack_text=""):
-    """Only called on a new service-owned workspace, before ownership transfer."""
+def instruction_files(names, pack_text=""):
+    """The instructions of a chat folder: each path with its mode and content.
+
+    A directory has no content. AGENTS.md is last, so an installation that stops
+    early has none."""
     available = {skill['name']: skill for skill in catalog()}
     if not isinstance(names, list) or any(name not in available for name in names):
         raise StateError('Unknown skill')
+    files = {}
     lines = ['# Enabled skills', '', 'Read the relevant skill before using it.', '']
     for name in names:
         metadata = available[name]
+        text = render(name, text=(ROOT / (name + '.md')).read_text(), description=metadata['description'])
         for harness in ('.claude', '.agents'):
-            target = folder / harness / 'skills' / name / 'SKILL.md'
-            target.parent.mkdir(parents=True, exist_ok=True)
-            for directory in (folder / harness, folder / harness / 'skills', target.parent):
-                directory.chmod(0o755)
-            target.write_text(render(name))
-            target.chmod(0o644)
+            for directory in (harness, f'{harness}/skills', f'{harness}/skills/{name}'):
+                files[directory] = (0o755, None)
+            files[f'{harness}/skills/{name}/SKILL.md'] = (0o644, text.encode())
         lines.append(f"- {name}: {metadata['description']} (.claude/skills/{name}/SKILL.md)")
     instruction = pack_text + '\n'.join(lines) + '\n'
-    for filename in ('AGENTS.md', 'CLAUDE.md'):
-        (folder / filename).write_text(instruction)
-        (folder / filename).chmod(0o644)
+    for filename in ('CLAUDE.md', 'AGENTS.md'):
+        files[filename] = (0o644, instruction.encode())
+    return files
 
 
-
-def ensure_readable(folder, names):
-    """Repair only trusted instruction modes on resume, never follow agent links.
-
-    The service created these files before transferring the workspace root.
-    Hold descriptors and validate the whole instruction chain before chmod: the
-    agent owns the workspace and may replace its immediate entries at any time.
-    """
-    # Legacy sessions without a skill snapshot predate installed instructions.
-    if names is None:
-        return
-    if not isinstance(names, list) or any(
-            not isinstance(name, str) or not re.fullmatch(r'[a-z0-9]+(?:-[a-z0-9]+)*', name)
-            for name in names):
-        raise StateError('Invalid installed skills')
-    with ExitStack() as stack:
-        def opened(path, *, parent=None, directory=False):
-            flags = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK
-            if directory:
-                flags |= os.O_DIRECTORY
-            fd = os.open(path, flags, dir_fd=parent)
-            stack.callback(os.close, fd)
-            return fd
-
-        root = opened(folder, directory=True)
-        modes = []
-
-        def trusted(path, parent, *, directory=False):
-            fd = opened(path, parent=parent, directory=directory)
-            info = os.fstat(fd)
-            if (info.st_uid not in (0, os.geteuid()) or info.st_gid not in (0, os.getegid())
-                    or info.st_mode & 0o7022
-                    or not (stat.S_ISDIR(info.st_mode) if directory else stat.S_ISREG(info.st_mode))
-                    or (not directory and info.st_nlink != 1)):
-                raise StateError('Installed instructions replaced')
-            modes.append((fd, stat.S_IMODE(info.st_mode), 0o555 if directory else 0o444))
-            return fd
-
-        trusted('AGENTS.md', root)
-        # Old sessions have only AGENTS.md and Claude skills.
-        try:
-            os.stat('CLAUDE.md', dir_fd=root, follow_symlinks=False)
-        except FileNotFoundError:
-            new_layout = False
+def install(folder, names, pack_text=""):
+    """Only called on a new service-owned folder that the agent cannot enter."""
+    for path, (mode, content) in instruction_files(names, pack_text).items():
+        target = folder / path
+        if content is None:
+            target.mkdir(exist_ok=True)
         else:
-            trusted('CLAUDE.md', root)
-            new_layout = True
-        if names:
-            claude = trusted('.claude', root, directory=True)
-            directory = trusted('skills', claude, directory=True)
-        for name in names:
-            skill = trusted(name, directory, directory=True)
-            trusted('SKILL.md', skill)
-        if names and new_layout:
-            agents = trusted('.agents', root, directory=True)
-            directory = trusted('skills', agents, directory=True)
-            for name in names:
-                skill = trusted(name, directory, directory=True)
-                trusted('SKILL.md', skill)
-        for fd, mode, required in modes:
-            if mode & required != required:
-                os.fchmod(fd, mode | required)
+            target.write_bytes(content)
+        target.chmod(mode)
+
+
+class InstructionsReplaced(StateError):
+    """An entry of the instructions is not the service's own."""
+
+
+def installed(folder, entries=ENTRIES):
+    """Read what is installed, in the form of instruction_files; a missing entry is left out.
+
+    The agent can create entries in the folder. Follow no link, open nothing before
+    its owner, mode and type are known, and check again what was opened.
+    """
+    files = {}
+
+    def check(info, directory):
+        if (info.st_uid != os.geteuid() or info.st_gid not in (0, os.getegid())
+                or info.st_mode & 0o7022
+                or not (stat.S_ISDIR(info.st_mode) if directory else stat.S_ISREG(info.st_mode))
+                or (not directory and info.st_nlink != 1)):
+            raise InstructionsReplaced('Installed instructions replaced')
+
+    def read(path, parent, directory=None):
+        name = path.rpartition('/')[2]
+        info = os.stat(name, dir_fd=parent, follow_symlinks=False)
+        if directory is None:
+            directory = stat.S_ISDIR(info.st_mode)
+        check(info, directory)
+        fd = os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK
+                     | (os.O_DIRECTORY if directory else 0), dir_fd=parent)
+        try:
+            info = os.fstat(fd)
+            check(info, directory)
+            mode = stat.S_IMODE(info.st_mode)
+            if directory:
+                files[path] = (mode, None)
+                for child in os.listdir(fd):
+                    read(f'{path}/{child}', fd)
+            else:
+                with open(fd, 'rb', closefd=False) as stream:
+                    files[path] = (mode, stream.read())
+        finally:
+            os.close(fd)
+
+    root = os.open(folder, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    try:
+        present = os.listdir(root)
+        for entry in entries:
+            if entry in present:
+                read(entry, root, directory=not entry.endswith('.md'))
+    finally:
+        os.close(root)
+    return files
+
+
+def same_instructions(one, other):
+    """The first line of a pack names Factory's commit, which changes without the content."""
+    def content(files):
+        return {path: (mode, re.sub(rb'\AHandbook [^\n]*\n', b'', data, count=1)
+                       if path in ('AGENTS.md', 'CLAUDE.md') else data)
+                for path, (mode, data) in files.items()}
+    return content(one) == content(other)
 
 
 class SkillStore:

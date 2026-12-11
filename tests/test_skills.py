@@ -108,14 +108,50 @@ def test_session_project_resolution_and_snapshot(pg_store, extra_skill):
     pg_store.skill_set('extra', 'FAC', False)
     pg_store.session_messages('factory', sid, 'again')
     resumed = pg_store.claim_session_turn()
+    # A resumed session keeps its record; the claim brings the skills of now for the comparison.
     assert resumed['session']['skill_names'] == session['skill_names']
     assert resumed['session']['skill_version'] == session['skill_version']
+    assert resumed['session']['_current_skills'] == dict(
+        skill_names=sorted(skills.DEFAULTS - {'cut'}), skill_version=session['skill_version'])
+    assert pg_store.chat_show(sid)['skill_names'] == session['skill_names']
+    pg_store.restart_session_workspace(resumed, 'handbook')
+    assert resumed['session']['skill_names'] == sorted(skills.DEFAULTS - {'cut'})
+    assert pg_store.chat_show(sid)['skill_names'] == sorted(skills.DEFAULTS - {'cut'})
     assert pg_store.session_skills([])[0] == sorted(skills.DEFAULTS)
     assert pg_store.session_skills(['owner/unknown'])[0] == sorted(skills.DEFAULTS)
     assert pg_store.session_skills(['owner/factory', 'owner/homelab-v2'])[0] == sorted(skills.DEFAULTS)
     with pg_store.mutation():
         pg_store.connection.execute("UPDATE cplane_projects SET repository = 'factory' WHERE key = 'LAB'")
     assert pg_store.session_skills(['owner/factory'])[0] == sorted(skills.DEFAULTS)
+
+
+@pytest.mark.parametrize('opened', [True, False])
+def test_fresh_session_records_the_skills_of_now_and_survives_a_broken_one(pg_store, extra_skill, opened):
+    from conftest import seed_model_choices
+    seed_model_choices(pg_store)
+    sid = pg_store.create_session('factory', 'Synthetic', 'codex', 'model', ['owner/factory'])
+    pg_store.session_messages('factory', sid, 'hello')
+    pg_store.finish_session_turn(pg_store.claim_session_turn(), 'reply', 'resume-id')
+    before = pg_store.chat_show(sid)['skill_names']
+    assert 'extra' not in before
+    if not opened:
+        pg_store.chat_close(sid)
+    pg_store.skill_set('extra', 'FAC', True)
+    original = (extra_skill / 'extra.md').read_text()
+    (extra_skill / 'extra.md').write_text('broken')
+    pg_store.session_messages('factory', sid, 'again')
+    turn = pg_store.claim_session_turn()
+    assert turn['text'] == 'again' and turn['session']['_current_skills'] is None
+    assert turn['session']['skill_names'] == before == pg_store.chat_show(sid)['skill_names']
+    pg_store.finish_session_turn(turn, 'reply', 'resume-id')
+    (extra_skill / 'extra.md').write_text(original)
+    if not opened:
+        pg_store.chat_close(sid)
+    pg_store.session_messages('factory', sid, 'and again')
+    turn = pg_store.claim_session_turn()
+    assert 'extra' in turn['session']['_current_skills']['skill_names']
+    assert ('extra' in turn['session']['skill_names']) == (not opened)
+    assert ('extra' in pg_store.chat_show(sid)['skill_names']) == (not opened)
 
 
 def test_chat_records_snapshot_version():
@@ -175,107 +211,89 @@ def test_private_service_umask_installs_readable_instructions(tmp_path, tool):
     assert '--read-only-path' not in command
 
 
-def test_resumed_skill_modes_repaired_without_refresh_or_extra_access(tmp_path, monkeypatch):
+def own(monkeypatch, uid, gid, only=None):
+    """Give the files another owner, as the service on the node sees them."""
     import os
-    import stat
-    folder = tmp_path / 'workspace'
-    folder.mkdir()
-    skills.install(folder, ['brief', 'testing-review'])
-    paths = [folder / 'AGENTS.md', *folder.glob('.claude/skills/*/SKILL.md')]
-    original = {p: p.read_bytes() for p in paths}
-    for path in paths:
-        path.chmod(0o600)
-    directories = [folder / '.claude', folder / '.claude/skills', *(p.parent for p in paths[1:])]
-    for path in directories:
-        path.chmod(0o700)
-    private = folder / 'private'
-    private.write_text('Private workspace data')
-    private.chmod(0o600)
-    # Model the root service's ownership on non-root CI/test hosts.
-    original_fstat = os.fstat
-    def root_owned(fd):
-        values = list(original_fstat(fd))
-        values[4:6] = [0, 0]
-        return os.stat_result(values)
-    monkeypatch.setattr(skills.os, 'fstat', root_owned)
-    skills.ensure_readable(folder, ['brief', 'testing-review'])
-    assert all(p.read_bytes() == original[p] and stat.S_IMODE(p.stat().st_mode) == 0o644 for p in paths)
-    assert all(stat.S_IMODE(p.stat().st_mode) == 0o755 for p in directories)
-    assert stat.S_IMODE(private.stat().st_mode) == 0o600
-    skills.ensure_readable(folder, ['brief', 'testing-review'])  # Repeat is harmless.
+    monkeypatch.setattr(os, 'geteuid', lambda: 21011)
+    monkeypatch.setattr(os, 'getegid', lambda: 21011)
+    for name in ('stat', 'fstat'):
+        def owned(*args, _original=getattr(os, name), **kwargs):
+            info = _original(*args, **kwargs)
+            fields = list(info)
+            fields[4:6] = (uid, gid) if only in (None, info.st_ino) else (21011, 21011)
+            return os.stat_result(fields)
+        monkeypatch.setattr(os, name, owned)
 
 
-@pytest.mark.parametrize('replacement', ['symlink', 'hardlink', 'agent-owned', 'writable'])
-def test_resume_skill_repair_refuses_replacements_before_chmod(tmp_path, monkeypatch, replacement):
+def test_installed_reads_back_what_was_installed(tmp_path, monkeypatch):
+    skills.install(tmp_path, ['brief', 'testing-review'], 'Handbook one\n\nPack\n')
+    (tmp_path / 'agent.md').write_text('not an instruction')
+    own(monkeypatch, 21011, 21011)
+    wanted = skills.instruction_files(['brief', 'testing-review'], 'Handbook one\n\nPack\n')
+    assert list(wanted)[-1] == 'AGENTS.md'
+    assert skills.installed(tmp_path) == wanted
+    assert skills.installed(tmp_path, ('AGENTS.md',)) == {'AGENTS.md': wanted['AGENTS.md']}
+
+
+def test_installed_without_skills_or_without_anything(tmp_path, monkeypatch):
+    own(monkeypatch, 21011, 21011)
+    assert skills.installed(tmp_path) == {}
+    skills.install(tmp_path, [])
+    assert set(skills.installed(tmp_path)) == {'AGENTS.md', 'CLAUDE.md'}
+
+
+def test_same_instructions_ignores_only_the_first_line_of_the_pack():
+    def files(text, names=('brief',)):
+        return skills.instruction_files(list(names), text)
+    base = files('Handbook one\n\nPack\n')
+    assert skills.same_instructions(base, files('Handbook two\n\nPack\n'))
+    for other in (files('Handbook one\n\nOther\n'), files('Pack\n'), files('Handbook one\nHandbook two\n\nPack\n'),
+                  files('Handbook one\n\nPack\n', ()),
+                  {**base, 'AGENTS.md': (0o600, base['AGENTS.md'][1])},
+                  {path: data for path, data in base.items() if path != 'CLAUDE.md'},
+                  {**base, '.claude/skills/empty': (0o755, None)},
+                  {**base, '.claude/skills/brief/SKILL.md': (0o644, b'Handbook one\n')}):
+        assert not skills.same_instructions(base, other)
+
+
+@pytest.mark.parametrize('replacement', ['symlink', 'hardlink', 'fifo', 'agent-owned', 'writable'])
+def test_replaced_skill_file_is_never_read(tmp_path, monkeypatch, replacement):
     import os
     folder = tmp_path / 'workspace'
     folder.mkdir()
     skills.install(folder, ['brief'])
-    agents = folder / 'AGENTS.md'
-    agents.chmod(0o600)
-    target = folder / '.claude/skills/brief/SKILL.md'
+    target = folder / '.agents/skills/brief/SKILL.md'
     outside = tmp_path / 'outside'
     outside.write_text('Never open access to this file')
     outside.chmod(0o600)
-    original_fstat = os.fstat
-    def synthetic_owner(fd):
-        info = original_fstat(fd)
-        values = list(info)
-        values[4:6] = [21000 if replacement == 'agent-owned' and info.st_ino == target.stat().st_ino else 0, 0]
-        return os.stat_result(values)
-    monkeypatch.setattr(skills.os, 'fstat', synthetic_owner)
-    monkeypatch.setattr(skills.os, 'geteuid', lambda: 21011)
-    monkeypatch.setattr(skills.os, 'getegid', lambda: 21011)
-    if replacement in ('symlink', 'hardlink'):
-        target.unlink()
-        if replacement == 'symlink':
-            target.symlink_to(outside)
-        else:
-            os.link(outside, target)
-    elif replacement == 'writable':
+    if replacement == 'writable':
         target.chmod(0o666)
-    with pytest.raises((OSError, state.StateError)):
-        skills.ensure_readable(folder, ['brief'])
-    assert agents.stat().st_mode & 0o777 == 0o600
+    elif replacement != 'agent-owned':
+        target.unlink()
+        dict(symlink=lambda: target.symlink_to(outside), hardlink=lambda: os.link(outside, target),
+             fifo=lambda: os.mkfifo(target))[replacement]()
+    planted = target.lstat().st_ino
+    own(monkeypatch, 21000, 21000, only=planted if replacement == 'agent-owned' else -1)
+    real_open, opened = os.open, []
+    def track(path, *args, **kwargs):
+        opened.append((path, kwargs.get('dir_fd') is not None))
+        return real_open(path, *args, **kwargs)
+    monkeypatch.setattr(os, 'open', track)
+    with pytest.raises(skills.InstructionsReplaced):
+        skills.installed(folder, ('.agents',))
+    assert ('SKILL.md', True) not in opened
     assert outside.stat().st_mode & 0o777 == 0o600
 
 
-def test_resume_with_no_enabled_skills_or_legacy_snapshot(tmp_path, monkeypatch):
-    import os
-    folder = tmp_path / 'workspace'
-    folder.mkdir()
-    skills.ensure_readable(folder, None)
-    skills.install(folder, [])
-    assert not (folder / '.claude').exists()
-    original_fstat = os.fstat
-    def root_owned(fd):
-        values = list(original_fstat(fd))
-        values[4:6] = [0, 0]
-        return os.stat_result(values)
-    monkeypatch.setattr(skills.os, 'fstat', root_owned)
-    skills.ensure_readable(folder, [])
-    assert not (folder / '.claude').exists()
-
-
 @pytest.mark.parametrize('uid,gid,accepted', [
-    (0, 0, True), (21011, 21011, True), (21011, 0, True),
-    (0, 21011, True), (21000, 21011, False), (21011, 21000, False),
+    (21011, 21011, True), (21011, 0, True), (0, 0, False),
+    (21000, 21011, False), (21011, 21000, False),
 ])
-def test_resume_instructions_service_ownership(tmp_path, monkeypatch, uid, gid, accepted):
-    import os
-    folder = tmp_path / 'workspace'
-    folder.mkdir()
-    skills.install(folder, ['brief'])
-    original_fstat = os.fstat
-    def owner(fd):
-        values = list(original_fstat(fd))
-        values[4:6] = [uid, gid]
-        return os.stat_result(values)
-    monkeypatch.setattr(skills.os, 'fstat', owner)
-    monkeypatch.setattr(skills.os, 'geteuid', lambda: 21011)
-    monkeypatch.setattr(skills.os, 'getegid', lambda: 21011)
+def test_installed_instructions_belong_to_the_service(tmp_path, monkeypatch, uid, gid, accepted):
+    skills.install(tmp_path, ['brief'])
+    own(monkeypatch, uid, gid)
     if accepted:
-        skills.ensure_readable(folder, ['brief'])
+        assert 'AGENTS.md' in skills.installed(tmp_path)
     else:
-        with pytest.raises(state.StateError, match='Installed instructions replaced'):
-            skills.ensure_readable(folder, ['brief'])
+        with pytest.raises(skills.InstructionsReplaced, match='Installed instructions replaced'):
+            skills.installed(tmp_path)

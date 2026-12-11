@@ -134,6 +134,22 @@ step without Git diagnostics, addresses or credentials. Existing chat messages,
 sessions and installed instructions survive refreshes. User-visible freshness and
 outage behaviour are in [repository copies](workshop.md#repository-copies).
 
+## Chat instruction recovery
+
+A renewal builds the new entries in a private `.instructions-` directory inside the
+chat's folder and puts them in place one by one, `AGENTS.md` last. A leftover that
+still holds `AGENTS.md` marks a renewal that stopped halfway; the next turn renews
+again and removes it. No repair by hand is needed.
+
+When a renewal fails, the sessions log names the chat's folder and the failed step,
+without the error's text: `building` points to a broken skill file, role card or
+Handbook layer, `staging` to the disk, and `replacing <entry>` to the folder. The
+chat keeps working on its installed instructions, and each turn tries again.
+
+The planning clone of a lost Home Lab folder is kept beside the new one as
+`session-<id>.lost-<time>`, because it can hold commits that were never pushed.
+Remove it when they are not needed.
+
 ## Runner loop and exports
 
 The `runner` service runs `cplane --actor runner run --every 60`: a pass, then a

@@ -362,3 +362,17 @@ chat. A running turn finishes before the requested owner close; a failed turn
 keeps its failure reason. Queued work starts a fresh session. The closing thread
 message carries its code-written note as plain text, while the page list omits
 closed-session history. The clean-copy lock shares the refresh's 30-second budget.
+
+## 2026-12-11 — A chat's installed files are the record of its instructions
+
+A chat got its Handbook and skills once, when its folder was created, and never
+again. Before each turn the service now builds what a new folder would get and
+compares it with the installed files, so no hash is stored and no migration is
+needed. The commit in the first line does not count: it changes at every install.
+Changed instructions close an open session with the reason `handbook`, because a
+working memory that read the old ones would mix both; the folder stays. The skill
+names recorded for a chat are those of its last fresh session, no longer those of
+its first. An instruction entry that is not the service's own makes the folder a
+lost one, since it would otherwise fail every turn. A failed renewal does not stop
+a turn. This replaces the installed instruction snapshot named in the entry of
+2026-12-10 on repository copies.
