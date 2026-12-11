@@ -876,3 +876,31 @@ def test_off_chat_still_holds_decision_and_command_answers(context, holder, caps
     answer = store.session_messages(chats[origin]['area'], chats[origin]['id'])[-1]
     assert 'Settled' in answer['text'] and answer['status'] == 'done'
     assert store.claim_session_turn() is None
+
+
+@pytest.mark.parametrize('kind', ['feature', 'project', 'orchestrator', 'secretary'])
+@pytest.mark.parametrize('automatic', [False, True])
+def test_close_session_tool_only_owner_turn(context, kind, automatic):
+    store, workshops, chats, _, _, _, documents = context
+    if kind == 'secretary':
+        chats[kind] = store.chats(kind='secretary')[0]
+        workshops[kind] = Workshop(store, chats[kind]['id'], documents)
+    sid = chats[kind]['id']
+    with store.mutation():
+        store.connection.execute("UPDATE cplane_session_messages SET status = 'done' WHERE status = 'queued'")
+    if automatic:
+        store.system_message(sid, 'Automatic')
+    else:
+        store.session_messages(chats[kind]['area'], sid, 'Close please')
+    turn = store.claim_session_turn()
+    assert turn and turn['session']['id'] == sid
+    available = workshops[kind].request(dict(jsonrpc='2.0', id=1, method='tools/list'))['result']['tools']
+    assert 'close_session' in [item['name'] for item in available]
+    result = call(workshops[kind], 'close_session')
+    if automatic:
+        refused(result, 'Only the owner closes a session')
+        assert not store.chat_show(sid)['open_session']['close_requested']
+    else:
+        value(result)
+        assert store.chat_show(sid)['open_session']['close_requested']
+    store.finish_session_turn(turn, 'Done')

@@ -211,7 +211,7 @@ class PostgresStore(ModelStore, RoleStore, InboxStore, FeatureStore, RunRecordSt
                 raise state.StateError('import requires an empty database')
             self.save(data, [notice for _, notice in notices])
 
-    def sessions(self, area=None, session_id=None):
+    def sessions(self, area=None, session_id=None, *, include_closed=True):
         with self.locked():
             rows = self.connection.execute(
                 'SELECT id, area, title, tool, model, state, cli_session_id, repositories, '
@@ -229,11 +229,17 @@ class PostgresStore(ModelStore, RoleStore, InboxStore, FeatureStore, RunRecordSt
             result = [dict(zip(keys, row)) for row in rows]
             for chat in result:
                 self.resolve_chat(chat)
-                closed = self.connection.execute(
-                    'SELECT id, opened_at, closed_at, reason, note, message FROM cplane_chat_sessions '
-                    'WHERE chat = %s AND closed_at IS NOT NULL ORDER BY id', (chat['id'],)).fetchall()
-                chat['closed_sessions'] = [dict(id=r[0], opened_at=r[1].isoformat(), closed_at=r[2].isoformat(),
-                                                reason=r[3], note=r[4], message=r[5]) for r in closed]
+                if include_closed:
+                    closed = self.connection.execute(
+                        'SELECT id, opened_at, closed_at, reason, note, message FROM cplane_chat_sessions '
+                        'WHERE chat = %s AND closed_at IS NOT NULL ORDER BY id', (chat['id'],)).fetchall()
+                    chat['closed_sessions'] = [dict(id=r[0], opened_at=r[1].isoformat(), closed_at=r[2].isoformat(),
+                                                    reason=r[3], note=r[4], message=r[5]) for r in closed]
+                opened = self.connection.execute(
+                    'SELECT opened_at, close_requested FROM cplane_chat_sessions '
+                    'WHERE chat = %s AND closed_at IS NULL', (chat['id'],)).fetchone()
+                chat['open_session'] = (dict(opened_at=opened[0].isoformat(), close_requested=opened[1])
+                                        if opened else None)
                 if chat['last_read_at'] is not None:
                     chat['last_read_at'] = chat['last_read_at'].isoformat()
             return result
@@ -251,6 +257,21 @@ class PostgresStore(ModelStore, RoleStore, InboxStore, FeatureStore, RunRecordSt
                 'INSERT INTO cplane_sessions (area, title, tool, model, repositories, role_overrides) '
                 'VALUES (%s, %s, %s, %s, %s, %s) RETURNING id',
                 (area, title, tool, model, Jsonb(repositories), Jsonb(overrides))).fetchone()[0]
+
+    def chat_close(self, chat_id):
+        with self.mutation():
+            self.chat_show(chat_id)
+            row = self.connection.execute(
+                'SELECT id FROM cplane_chat_sessions WHERE chat = %s AND closed_at IS NULL',
+                (chat_id,)).fetchone()
+            if row is None:
+                raise state.StateError('No open session')
+            running = self.connection.execute(
+                "SELECT 1 FROM cplane_session_messages WHERE session = %s AND status = 'running'", (chat_id,)).fetchone()
+            if running:
+                self.connection.execute('UPDATE cplane_chat_sessions SET close_requested = true WHERE id = %s', (row[0],))
+                return None
+            return self.close_chat_session(chat_id, 'owner')
 
     def close_chat_session(self, chat_id, reason, *, cause=None):
         """Close one working memory under the caller's mutation."""
@@ -329,9 +350,12 @@ class PostgresStore(ModelStore, RoleStore, InboxStore, FeatureStore, RunRecordSt
                     (session_id, text))
                 self.connection.execute('UPDATE cplane_sessions SET auto_turns = 0, auto_paused = NOT automatic WHERE id = %s', (session_id,))
             rows = self.connection.execute(
-                'SELECT id, role, text, status, time, automatic FROM cplane_session_messages WHERE session = %s ORDER BY id',
+                'SELECT m.id, m.role, m.text, m.status, m.time, m.automatic, c.note '
+                'FROM cplane_session_messages m LEFT JOIN cplane_chat_sessions c ON c.message = m.id '
+                'WHERE m.session = %s ORDER BY m.id',
                 (session_id,))
-            return [dict(id=r[0], role=r[1], text=r[2], status=r[3], time=r[4].isoformat(), automatic=r[5]) for r in rows]
+            return [dict(id=r[0], role=r[1], text=r[2], status=r[3], time=r[4].isoformat(), automatic=r[5],
+                         **({'note': r[6]} if r[6] is not None else {})) for r in rows]
 
     def chat_automatic(self, chat_id, automatic, *, actor='owner'):
         from .times import now
@@ -491,6 +515,10 @@ class PostgresStore(ModelStore, RoleStore, InboxStore, FeatureStore, RunRecordSt
                 ('idle', cli_id, cli_id, cli_id, cli_id, turn['session']['id']))
             if failed:
                 self.close_chat_session(turn['session']['id'], 'failed', cause=reply)
+            elif self.connection.execute(
+                'SELECT close_requested FROM cplane_chat_sessions WHERE chat = %s AND closed_at IS NULL',
+                (turn['session']['id'],)).fetchone() == (True,):
+                self.close_chat_session(turn['session']['id'], 'owner')
             if failed and turn['session']['kind'] != 'legacy':
                 from .times import now
                 chat = turn['session']

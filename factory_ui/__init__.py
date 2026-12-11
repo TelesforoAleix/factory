@@ -417,8 +417,9 @@ def create_app(store=None):
             archived = request.args.get('archived')
             if archived is not None and archived not in ('true', 'false'):
                 raise ValueError('Archived must be true or false')
-            return backend().chats(kind=request.args.get('kind'), project=request.args.get('project'),
-                                   archived=None if archived is None else archived == 'true')
+            rows = backend().chats(kind=request.args.get('kind'), project=request.args.get('project'),
+                                   archived=None if archived is None else archived == 'true', include_closed=False)
+            return [{k: v for k, v in row.items() if k != 'closed_sessions'} for row in rows]
         return chat_response(operation, project_names=True)
 
     @app.post('/api/chats/project')
@@ -470,6 +471,15 @@ def create_app(store=None):
                     result[str(reply['id'])] = dict(tokens=record['turn_tokens'], seconds=record['seconds'])
             return result
         return chat_response(operation)
+
+    @app.post('/api/chats/<int:chat_id>/close')
+    def close_chat(chat_id):
+        def operation():
+            store = backend()
+            with store.mutation():
+                store.chat_close(chat_id)
+                return store.chat_show(chat_id)
+        return chat_response(operation, project_names=True)
 
     @app.post('/api/chats/<int:chat_id>/open')
     def open_chat(chat_id):

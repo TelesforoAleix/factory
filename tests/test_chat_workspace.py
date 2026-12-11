@@ -358,16 +358,31 @@ def test_interrupted_journal_write_removed_before_refresh(chat):
     assert not stage.exists()
 
 
-def test_busy_clean_clone_falls_back_without_waiting(chat):
+def test_busy_clean_clone_waits_for_release(chat):
     import fcntl
-    import time
+    import threading
     prepare(chat)
     clean = chat['adapter'].clean('owner/repo')
     with (clean.parent / '.repo.git.lock').open('r') as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
-        started = time.monotonic()
+        timer = threading.Timer(0.1, lambda: fcntl.flock(lock, fcntl.LOCK_UN))
+        timer.start()
+        try:
+            sessions.workspace(chat['session'])
+        finally:
+            timer.join()
+    assert 'could not be updated' not in prompt(chat)
+
+
+def test_busy_clean_clone_times_out(chat, monkeypatch):
+    import fcntl
+    from cplane import chat_workspace
+    prepare(chat)
+    monkeypatch.setattr(chat_workspace, 'REFRESH_TIMEOUT', 0.1)
+    clean = chat['adapter'].clean('owner/repo')
+    with (clean.parent / '.repo.git.lock').open('r') as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
         sessions.workspace(chat['session'])
-        assert time.monotonic() - started < 1
     assert 'repo could not be updated: you read commit ' in prompt(chat)
 
 

@@ -39,6 +39,7 @@ def string():
 
 
 TOOLS = [
+    tool('close_session', 'Close the session after this owner turn.'),
     tool('board', 'Read the Workshop board.'),
     tool('feature', 'Read one feature in full.', dict(feature=string()), ('feature',)),
     tool('slices', 'Read the slices linked to a feature.', dict(feature=string()), ('feature',)),
@@ -119,7 +120,7 @@ class Workshop:
                 response['result'] = {}
             elif method == 'tools/list':
                 kind = self.store.chat_show(self.chat_id)['kind']
-                allowed = (READS | SECRETARY_WRITES if kind == 'secretary' else SCHEMAS.keys() - SECRETARY_WRITES)
+                allowed = (READS | SECRETARY_WRITES | {'close_session'} if kind == 'secretary' else SCHEMAS.keys() - SECRETARY_WRITES)
                 import copy
                 tools = copy.deepcopy([t for t in TOOLS if t['name'] in allowed])
                 response['result'] = dict(tools=tools)
@@ -163,7 +164,7 @@ class Workshop:
             if chat['kind'] not in KINDS:
                 raise StateError('This chat has no workshop access')
             actor = f'chat:{self.chat_id}'
-            if chat['kind'] == 'secretary' and name not in READS | SECRETARY_WRITES:
+            if chat['kind'] == 'secretary' and name not in READS | SECRETARY_WRITES | {'close_session'}:
                 raise StateError('Secretary cannot perform this operation')
             if name in SECRETARY_WRITES and chat['kind'] != 'secretary':
                 raise StateError('This operation belongs to the Secretary')
@@ -183,7 +184,15 @@ class Workshop:
                 if chat['kind'] == 'project' and project != chat['project']:
                     raise StateError('This chat can only write inside its project')
 
-            if name in ('inbox_list', 'inbox_show', 'inbox_file', 'idea_list', 'idea_show', 'secretary_question'):
+            if name == 'close_session':
+                running = self.store.connection.execute(
+                    "SELECT automatic FROM cplane_session_messages WHERE session = %s AND status = 'running'",
+                    (self.chat_id,)).fetchone()
+                if running is None or running[0]:
+                    raise StateError('Only the owner closes a session')
+                self.store.chat_close(self.chat_id)
+                result = dict(close_requested=True)
+            elif name in ('inbox_list', 'inbox_show', 'inbox_file', 'idea_list', 'idea_show', 'secretary_question'):
                 result = getattr(self.store, name)(**args)
             elif name in ('inbox_route', 'inbox_answer'):
                 result = getattr(self.store, name)(**args, actor=actor)

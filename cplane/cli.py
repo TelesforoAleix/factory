@@ -714,11 +714,8 @@ def main(argv=None):
             elif command == 'close':
                 if getattr(args, 'actor', 'owner') not in ('owner', 'chat:orchestrator'):
                     raise state.StateError('chat close actor must be owner or chat:orchestrator')
-                with backend.mutation():
-                    backend.chat_show(args.id)
-                    note = backend.close_chat_session(args.id, 'owner')
-                if note is not None:
-                    print(note)
+                note = backend.chat_close(args.id)
+                print(note if note is not None else 'The session closes when the running turn ends.')
                 return 0
             elif command in ('read', 'unread'):
                 result = backend.chat_read(args.id, unread=command == 'unread')

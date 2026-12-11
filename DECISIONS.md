@@ -354,3 +354,11 @@ refresh failure. A 30-second budget includes authentication and Git; an occupied
 clone lock falls back immediately. Other repositories continue refreshing. A
 missing required copy prevents the turn. No refresh touches the writable
 Home Lab planning clone or the installed instruction snapshot.
+
+## 2026-12-11 — Owner-requested chat session closure
+
+The owner can close a chat session from Workshop, the command, or by asking the
+chat. A running turn finishes before the requested owner close; a failed turn
+keeps its failure reason. Queued work starts a fresh session. The closing thread
+message carries its code-written note as plain text, while the page list omits
+closed-session history. The clean-copy lock shares the refresh's 30-second budget.

@@ -14,8 +14,9 @@ The Secretary uses Codex `gpt-6-luna` at low effort. Its tool/model can be confi
 through the existing chat configuration/defaults commands. It has a Factory-area
 workspace with read-only planning exports, rather than the Development
 Orchestrator's writable homelab planning workspace. It receives the existing
-Workshop reads plus inbox/idea reads, and only three writes: `inbox_route`,
-`inbox_answer`, `secretary_question`. Host authorization checks each call even if
+Workshop reads plus inbox/idea reads, inbox writes `inbox_route`,
+`inbox_answer`, `secretary_question`, and `close_session` for an owner turn;
+automatic turns cannot request closure. Host authorization checks each call even if
 an agent invokes a tool absent from its advertised list. Its questions can target
 only the Development Orchestrator or a project orchestrator. With automatic turns on, new arrival turns do not count toward the automatic-turn limit and are handled even when the Secretary is paused. Switching automatic turns off also stops arrival wakes; entries and messages are retained. See [automatic turns](workshop.md#automatic-turns). The Secretary’s questions and returned orchestrator answers remain automatic turns subject to the pause limit. The Secretary
 cannot be archived. A fresh arrival after a failed Secretary turn starts a fresh

@@ -19,12 +19,12 @@ def chat_added(item):
 
 
 class ChatStore:
-    def chats(self, *, kind=None, project=None, archived=None):
+    def chats(self, *, kind=None, project=None, archived=None, include_closed=True):
         if kind is not None and kind not in KINDS:
             raise StateError('Unknown chat kind')
         if archived is not None and type(archived) is not bool:
             raise StateError('Archived must be a boolean')
-        return [chat for chat in self.sessions()
+        return [chat for chat in self.sessions(include_closed=include_closed)
                 if (kind is None or chat['kind'] == kind)
                 and (project is None or chat['project'] == project)
                 and (archived is None or chat['archived'] == archived)]

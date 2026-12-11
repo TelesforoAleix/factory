@@ -10,7 +10,11 @@ from cplane import prompts, sessions
 
 @pytest.fixture
 def original_prompts():
-    return json.loads((Path(__file__).parent / 'fixtures/prompts.json').read_text())
+    result = json.loads((Path(__file__).parent / 'fixtures/prompts.json').read_text())
+    sentence = "When the owner says that the conversation is finished, finish the open records, call `close_session` as the last step, and say it in one line; never propose or do it without the owner's word."
+    for name in ('chat', 'secretary'):
+        result[name] += '\n\n' + sentence
+    return result
 
 
 def test_prompt_catalog_and_hashes(original_prompts):
