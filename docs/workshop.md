@@ -41,8 +41,10 @@ cleared to the role default; planned and ready slices can select an executor lev
 The chat is the long-lived thread; each session records one CLI working memory.
 Claiming a turn opens a session if needed. Closing records its times, reason, a
 bounded note assembled from messages and changes by that chat, and the ID of its
-`Session closed: …` thread message. The chat list and open-chat API and CLI include
-these records as `closed_sessions`, without provider resume IDs.
+`Session closed: …` thread message. The open-chat API and CLI include these records as `closed_sessions`, without
+provider resume IDs; the page list omits them. Chat records expose `open_session`
+with its opening time and whether a close is requested. The closing message
+carries its note; the thread folds it as plain text behind the close line.
 
 A failed turn closes its session and leaves the chat idle. Queued messages stay
 queued, including automatic messages to every unarchived chat kind. Recovery after
@@ -54,8 +56,10 @@ Closing clears all provider resume IDs. A missing workspace closes the session,
 clears workspace readiness and opens a new session for the running turn. Changing
 the harness or model closes the session immediately for a chat override, or at
 the next turn for role defaults; changing effort preserves it. Switching back to
-a previous harness always starts fresh. The owner can also close an idle session
-with [the chat close command](commands.md#closing-a-chat-session).
+a previous harness always starts fresh. The owner can close a session from the chat menu, with [the chat close command](commands.md#closing-a-chat-session),
+or by asking the chat to finish. A running turn finishes before the owner close; a
+failed turn closes with its failure reason. The tool refuses automatic turns. A
+queued message runs in a fresh session.
 Messages are never rewritten or deleted. After workspace preparation, each fresh
 CLI session receives a marked background followed by the current message. It
 contains the last close note, a current state page and up to ten earlier owner
@@ -91,7 +95,7 @@ remaining count. The planning copy is named `planning`. When the old commit is
 unknown or gone, the notice says the changed files are not known. Fresh sessions
 receive no movement notice.
 
-A GitHub or briefs-clone wait is bounded to 30 seconds per copy. A refresh failure
+A GitHub or briefs-clone wait, including waiting for the clean-clone lock, is bounded to 30 seconds per copy. A refresh failure
 keeps the existing copy and tells both fresh and resumed sessions which commit
 they read, with its commit time in UTC when available. Other repositories still
 refresh. A required repository without a copy fails the turn through normal chat

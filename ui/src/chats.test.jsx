@@ -175,3 +175,34 @@ test('chat with automatic turns off shows a line under its title', async () => {
   expect(await screen.findByText('Automatic turns are off.')).toBeTruthy();
   expect(screen.getByText('Automatic turns are off.').closest('.chat-header').querySelector('h1').textContent).toBe('Manual chat');
 });
+
+test('close session shows its folded plain-text note and the three button states', async () => {
+  let chat = {id:7,title:'Example',kind:'feature',area:'factory',tool:'codex',model:'test',state:'idle',open_session:{opened_at:'2026-01-01T12:00:00Z',close_requested:false}};
+  const messages = [{id:1,role:'system',automatic:true,time:'2026-01-01T12:41:00Z',text:'Session closed: you closed it.',note:'**literal** <script>bad()</script>'}];
+  const fetcher = vi.fn(async (url, opts) => {
+    if (url.endsWith('/close') && opts?.method === 'POST') chat = {...chat,open_session:{...chat.open_session,close_requested:true}};
+    return {ok:true,json:async () => url === '/api/projects' ? [] : url === '/api/chats' ? [chat] : url.endsWith('/open') ? {chat,messages} : url.endsWith('/messages') ? messages : chat};
+  });
+  vi.stubGlobal('fetch', fetcher);
+  const {container} = render(<MemoryRouter initialEntries={['/chats/7']}><App/></MemoryRouter>);
+  fireEvent.click(await screen.findByText('Chat options'));
+  const button = screen.getByRole('button',{name:'Close session'});
+  expect(button.disabled).toBe(false);
+  const line = screen.getByText(/Session closed .* · you closed it · note/);
+  expect(line.closest('details').open).toBe(false);
+  fireEvent.click(line);
+  expect(screen.getByText('**literal** <script>bad()</script>')).toBeTruthy();
+  expect(container.querySelector('script')).toBeNull();
+  fireEvent.click(button);
+  expect((await screen.findByRole('button',{name:'Closes after this turn'})).disabled).toBe(true);
+  expect(fetcher.mock.calls.some(([url,opts]) => url.endsWith('/close') && opts?.headers['X-Factory-UI'] === '1')).toBe(true);
+});
+
+test('close session is disabled without an open session on phone', async () => {
+  vi.stubGlobal('matchMedia', () => ({matches:true, addEventListener:vi.fn(), removeEventListener:vi.fn()}));
+  const chat = {id:7,title:'Phone',kind:'feature',area:'factory',tool:'codex',model:'test',state:'idle',open_session:null};
+  vi.stubGlobal('fetch', async url => ({ok:true,json:async () => url === '/api/projects' ? [] : url === '/api/chats' ? [chat] : url.endsWith('/open') ? {chat,messages:[]} : url.endsWith('/messages') ? [] : chat}));
+  render(<MemoryRouter initialEntries={['/chats/7']}><App/></MemoryRouter>);
+  fireEvent.click(await screen.findByRole('button',{name:'Chat options'}));
+  expect(screen.getByRole('button',{name:'Close session'}).disabled).toBe(true);
+});

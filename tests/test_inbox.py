@@ -123,7 +123,7 @@ def test_secretary_refuses_all_nonpermitted_operations(store):
 
     for spec in TOOLS:
         name = spec["name"]
-        if name in READS | SECRETARY_WRITES:
+        if name in READS | SECRETARY_WRITES | {"close_session"}:
             continue
         properties = spec["inputSchema"]["properties"]
         args = {
@@ -142,7 +142,7 @@ def test_secretary_refuses_all_nonpermitted_operations(store):
     listed = workshop.request(dict(jsonrpc="2.0", id=1, method="tools/list"))["result"][
         "tools"
     ]
-    assert {t["name"] for t in listed} == READS | SECRETARY_WRITES
+    assert {t["name"] for t in listed} == READS | SECRETARY_WRITES | {"close_session"}
     assert store.feature_board()["features"] == []
     other = Workshop(store, store.chats(kind="orchestrator")[0]["id"], None)
     with pytest.raises(StateError, match="belongs to the Secretary"):

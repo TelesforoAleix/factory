@@ -163,7 +163,8 @@ def test_close_command_authority_and_public_history(pg_store, capsys):
     for path in ('/api/chats', f'/api/chats/{sid}', f'/api/chats/{sid}/open', '/api/factory/sessions'):
         response = client.post(path, headers={'X-Factory-UI': '1'}) if path.endswith('/open') else client.get(path)
         assert response.status_code == 200
-        assert 'closed_sessions' in response.text and 'private-id' not in response.text
+        assert ('closed_sessions' in response.text) == (path != '/api/chats')
+        assert 'private-id' not in response.text
 
 
 def test_migration_from_previous_schema_and_old_writers(pg_store):
@@ -216,3 +217,54 @@ def test_migration_from_previous_schema_and_old_writers(pg_store):
     ]:
         with pytest.raises(StateError), store.mutation():
             store.connection.execute(statement, (ids[0],))
+
+
+def test_owner_close_waits_and_preserves_queued_turn(pg_store):
+    sid = chat(pg_store)
+    with pytest.raises(StateError, match='No open session'):
+        pg_store.chat_close(sid)
+    pg_store.session_messages('factory', sid, 'First')
+    turn = pg_store.claim_session_turn()
+    assert pg_store.chat_close(sid) is None
+    assert pg_store.chat_close(sid) is None
+    assert pg_store.chat_show(sid)['open_session']['close_requested']
+    pg_store.session_messages('factory', sid, 'Next')
+    pg_store.finish_session_turn(turn, 'Reply')
+    closed = pg_store.chat_show(sid)['closed_sessions'][-1]
+    assert closed['reason'] == 'owner' and 'Reply' in closed['note']
+    assert pg_store.session_messages('factory', sid)[-1]['note'] == closed['note']
+    assert pg_store.claim_session_turn()['text'] == 'Next'
+
+
+def test_owner_close_idle_and_failed_turn(pg_store, capsys):
+    sid = chat(pg_store)
+    pg_store.session_messages('factory', sid, 'First')
+    pg_store.finish_session_turn(pg_store.claim_session_turn(), 'Reply')
+    assert pg_store.chat_show(sid)['open_session']['close_requested'] is False
+    assert main(['chat', 'close', str(sid)]) == 0
+    assert capsys.readouterr().out.startswith('Session from ')
+    assert pg_store.chat_show(sid)['open_session'] is None
+    assert main(['chat', 'close', str(sid)]) == 1
+    assert 'No open session' in capsys.readouterr().err
+    pg_store.session_messages('factory', sid, 'Fail')
+    turn = pg_store.claim_session_turn()
+    assert main(['chat', 'close', str(sid)]) == 0
+    assert capsys.readouterr().out.strip() == 'The session closes when the running turn ends.'
+    pg_store.finish_session_turn(turn, 'Synthetic failure', failed=True)
+    assert pg_store.chat_show(sid)['closed_sessions'][-1]['reason'] == 'failed'
+
+
+def test_close_endpoint_and_list_projection(pg_store):
+    from factory_ui import create_app
+    sid = chat(pg_store)
+    pg_store.session_messages('factory', sid, 'First')
+    pg_store.finish_session_turn(pg_store.claim_session_turn(), 'Reply')
+    client = create_app(pg_store).test_client()
+    assert client.post(f'/api/chats/{sid}/close').status_code == 403
+    response = client.post(f'/api/chats/{sid}/close', headers={'X-Factory-UI': '1'})
+    assert response.status_code == 200 and response.json['open_session'] is None
+    rows = client.get('/api/chats').json
+    assert 'closed_sessions' not in next(row for row in rows if row['id'] == sid)
+    messages = client.get(f'/api/factory/sessions/{sid}/messages').json
+    assert messages[-1]['note'] == pg_store.chat_show(sid)['closed_sessions'][-1]['note']
+    assert client.post(f'/api/chats/{sid}/close', headers={'X-Factory-UI': '1'}).status_code == 400

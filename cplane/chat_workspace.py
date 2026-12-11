@@ -15,6 +15,7 @@ from pathlib import Path
 from .state import StateError
 from .stores import REPOSITORY
 
+REFRESH_TIMEOUT = 30
 LOG = logging.getLogger(__name__)
 HEAD = 'refs/factory/chat-head'
 STAGING = '.refresh:'  # ':' cannot occur in a repository name.
@@ -182,7 +183,7 @@ def refresh(session, folder):
     for name, repository in wanted.items():
         destination = repos / name
         label = 'planning' if repository is None else name
-        deadline = time.monotonic() + 30
+        deadline = time.monotonic() + REFRESH_TIMEOUT
         def remaining():
             return max(0, deadline - time.monotonic())
         def git(*args):

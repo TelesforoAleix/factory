@@ -286,9 +286,10 @@ Secretary arrivals, Home cards and waiting marks.
 ## Closing a chat session
 
 `cplane chat close <id>` closes an open session with reason `owner` and prints its
-recorded note. Only actors `owner` and `chat:orchestrator` may call it. A running
-turn refuses the close; a chat without an open session changes nothing. The next
-message starts a fresh CLI working memory in the same chat. `chat list` and
+recorded note. Only actors `owner` and `chat:orchestrator` may call it. If a turn
+is running, it prints `The session closes when the running turn ends.`; the reply
+is saved before closing. A chat without an open session refuses with `No open session`.
+Queued messages start a fresh CLI working memory in the same chat. `chat list` and
 `chat open` include closed-session records; see [chat recovery](workshop.md#chat-recovery)
 for the automatic close reasons and background supplied to fresh sessions.
 

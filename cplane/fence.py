@@ -290,7 +290,18 @@ class Fence:
         try:
             if not stat.S_ISREG(os.fstat(fd).st_mode):
                 raise StateError("invalid clean clone lock")
-            fcntl.flock(fd, fcntl.LOCK_EX | (fcntl.LOCK_NB if timeout is not None else 0))
+            if deadline is None:
+                fcntl.flock(fd, fcntl.LOCK_EX)
+            else:
+                while True:
+                    try:
+                        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                        break
+                    except BlockingIOError:
+                        remaining = deadline - time.monotonic()
+                        if remaining <= 0:
+                            raise
+                        time.sleep(min(0.05, remaining))
             if fetch:
                 if os.path.lexists(clean):
                     trusted_directory(clean)

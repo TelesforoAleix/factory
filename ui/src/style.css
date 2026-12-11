@@ -609,3 +609,7 @@ header .project-nav { margin-left: auto; min-width: 0; overflow-x: auto; flex-wr
 }
 
 .prompt-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+
+.chat-close-menu { position: relative; }
+.chat-close-menu summary { cursor: pointer; }
+.chat-close-menu > div { position: absolute; z-index: 5; right: 0; min-width: 180px; padding: 8px; background: var(--background); border: 1px solid var(--rule); box-shadow: 0 4px 16px #0002; }
