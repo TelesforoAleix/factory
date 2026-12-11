@@ -44,6 +44,47 @@ second command"},{"title":"Another fix","files":["b.py"],"change":"Change it","c
     assert answer['tickets'][0]['check'] == 'first command\nsecond command'
 
 
+TICKET = dict(title='Fix', files=['docs/claims.json'], change='Move the range', check='pytest')
+
+
+def verdict(answer):
+    return review.verdict('```json\n' + json.dumps(answer) + '\n```\nProse.')
+
+
+def test_fix_without_test_files_keeps_its_tickets():
+    assert verdict(dict(verdict='fix', tickets=[TICKET], test_files=[]))['tickets'] == [TICKET]
+
+
+@pytest.mark.parametrize('ticket', [
+    {k: v for k, v in TICKET.items() if k != 'title'},
+    {**TICKET, 'id': 1},
+    {**{k: v for k, v in TICKET.items() if k != 'change'}, 'body': 'Move the range'},
+    {**TICKET, 'files': ['../outside.py']}])
+def test_fix_with_a_format_error_stays_a_fix(ticket):
+    answer = verdict(dict(verdict='fix', tickets=[ticket], test_files=[]))
+    assert answer['verdict'] == 'fix' and answer['test_files'] == []
+    [only] = answer['tickets']
+    assert only['title'] == 'The review asks for a fix'
+    assert 'docs/claims.json' in only['change'] or '../outside.py' in only['change']
+    assert only['change'].endswith('Prose.')
+
+
+def test_unreadable_fix_stays_a_fix():
+    body = '```json\n{"verdict": "fix", "tickets": [\n```'
+    assert review.verdict(body)['tickets'][0]['change'] == body
+
+
+def test_pass_drops_other_fields():
+    reviewed = dict(verdict='pass', title='Reviewed', body='Passed')
+    assert verdict({**reviewed, 'node_steps': None, 'test_files': ['a.py']}) == reviewed
+
+
+@pytest.mark.parametrize('body', ['No verdict.', '```json\n{"verdict": "pass"}\n```', '```json\n[]\n```'])
+def test_answer_without_a_verdict_is_refused(body):
+    with pytest.raises(StateError):
+        review.verdict(body)
+
+
 def test_non_json_fenced_review_is_rejected():
     with pytest.raises(StateError, match='invalid review: expected leading fenced JSON'):
         review.parse('```json\nnot JSON\n```')

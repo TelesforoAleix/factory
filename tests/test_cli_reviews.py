@@ -80,6 +80,15 @@ def test_fix_sends_one_repair_then_new_tip_review_pass_merges(setup):
     gh.merge.assert_called_once_with('example/repo', 12, expected=NEW_TIP)
 
 
+def test_fix_with_a_format_error_reaches_the_executor(setup):
+    ticket = dict(files=['docs/claims.json'], change='Move the range', check='pytest')
+    r, api, gh, slice_run = opened(setup, block(dict(verdict='fix', tickets=[ticket], test_files=[])))
+    assert r.jobs['voice/W1']['review_verdict'] == 'fix'
+    assert 'review: fix, repair 1 sent' in events(r)
+    [text] = messages(api, slice_run)
+    assert 'Move the range' in text
+
+
 def second_fix(setup):
     r, api, gh, slice_run = opened(setup, block(dict(verdict='fix', **PLAN)))
     deliver_tip(r, api, gh, slice_run, NEW_TIP)

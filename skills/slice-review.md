@@ -69,7 +69,8 @@ End with kind "handover" whose body begins with a fenced JSON block matching
 - **fix:** `verdict`, `tickets` and `test_files`. At most ten tickets, one per finding. Each
   ticket has the exact files, a concrete change with the decision already made, and a `check`
   that is **one line**: a single command, or the name of a test that must pass. No line breaks
-  inside any JSON string. `test_files` lists existing test files the repair must not change.
+  inside any JSON string. `test_files` lists existing test files the repair must not change, or is
+  an empty list.
 
 After the JSON you may add prose. Put problems outside the slice there, under the heading
 *Reports*, one line each with the file and what you saw.
