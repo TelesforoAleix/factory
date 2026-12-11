@@ -788,3 +788,33 @@ def test_document_reads_that_do_not_return(tmp_path, monkeypatch):
     assert 'secret' not in str(error.value) and error.value.__suppress_context__
     assert limits == [60, 5, 60]
     assert not (tmp_path / 'export').exists()
+
+
+SECRET = 'sk-made-up-secret-123'
+CODEX_LIMIT = '{"type":"turn.failed","error":{"message":"You hit your usage limit. ' + SECRET + ' try again at Dec 12th"}}'
+CODEX_LOGIN = '{"type":"turn.failed","error":{"message":"401 Unauthorized: please log in again ' + SECRET + '"}}'
+CLAUDE_LIMIT = '{"is_error":true,"result":"You\'ve hit your weekly limit \u00b7 resets Dec 12, 6am ' + SECRET + '"}'
+CLAUDE_LOGIN = '{"is_error":true,"result":"Invalid API key \u00b7 Please run /login ' + SECRET + '"}'
+
+
+@pytest.mark.parametrize('tool,output,code,expected', [
+    ('codex', CODEX_LIMIT, 1, 'Codex has reached its usage limit.'),
+    ('codex', CODEX_LOGIN, 1, 'The Codex login on the node has ended.'),
+    ('claude', CLAUDE_LIMIT, 1, 'Claude has reached its usage limit.'),
+    ('claude', CLAUDE_LOGIN, 1, 'The Claude login on the node has ended.'),
+    ('claude', CLAUDE_LIMIT, 0, 'Claude has reached its usage limit.'),
+    ('claude', CLAUDE_LOGIN, 0, 'The Claude login on the node has ended.'),
+    ('codex', '{"type":"turn.failed","error":{"message":"boom ' + SECRET + '"}}', 1, 'The model tool exited with an error.'),
+    ('claude', '{"is_error":true,"result":"boom ' + SECRET + '"}', 0, 'The model tool could not complete the turn.'),
+])
+def test_failed_turn_names_its_cause_without_the_tool_text(tmp_path, monkeypatch, caplog, tool, output, code, expected):
+    store = Mock()
+    store.fresh_session_context.return_value = 'background'
+    turn = dict(id=5, text='synthetic', session=dict(tool=tool, model='synthetic', effort='medium', cli_session_id=None))
+    monkeypatch.setattr(sessions, 'workspace', lambda _: (tmp_path, []))
+    monkeypatch.setattr(sessions, 'RUNS', tmp_path)
+    monkeypatch.setattr(sessions.subprocess, 'run', lambda *a, **k: subprocess.CompletedProcess(a, code, output, ''))
+    sessions.execute_turn(turn, store)
+    args = store.finish_session_turn.call_args
+    assert args.args[1] == expected and args.kwargs['failed']
+    assert SECRET not in repr(store.mock_calls) and SECRET not in caplog.text

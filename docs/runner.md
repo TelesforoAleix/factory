@@ -77,7 +77,13 @@ own blocking review and repair and is not gated here.
   and a further `fix` escalates again.
 - **First `missing` on a tip:** Factory clears the verdict, launches a new review
   on the same tip and logs `review: missing, retried`. A second `missing` on that
-  tip raises escalation attention starting `Review missing twice`.
+  tip raises escalation attention starting `Review missing twice on <tip>: it ended
+  after <n> seconds without a verdict.` or `… it ran out of time after <n> minutes.`,
+  then the `cplane review` command; when both attempts ended within 60 seconds it adds
+  `Check the reviewer's login on the node.` Each pass the runner also appends one
+  `owner-check` notice (`reason: chat-silent`, id `chat:<id>`) for an owner message
+  queued, or any message running, for more than 45 minutes, once per message; automatic
+  queued messages and legacy chats are left out.
 - **Override:** `cplane review <id> pass` on any of these three escalations records
   the orchestrator's pass. The runner clears the attention, logs
   `review: pass recorded by <actor>`, saves the pass for the current tip in the job

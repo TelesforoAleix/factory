@@ -406,3 +406,14 @@ Git without a caller's limit, and bundle exports, have 300 seconds; local reads 
 60 seconds; a chat turn's launch 1500 seconds, above the launcher's own 20 minutes,
 and each cleanup 120 seconds. The limits are constants, not settings, and no thread or
 new retry was added. Messages name the step, never the command's arguments or output.
+
+## 2026-12-11 — A silent chat and a review that cannot run say why
+
+When Codex reached its usage limit every chat turn ended in seconds as `The model tool
+exited with an error.`, and a review whose login had ended escalated without saying how it
+ended. A failed turn now names a usage limit or an ended login from the tool's output, as
+one of four fixed sentences; the tool's own text is only matched, never shown. A message
+nobody answers (queued or running over 45 minutes) raises one `owner-check` notice with
+`reason: chat-silent`. `Review missing twice` now says how the second attempt ended and
+suggests checking the reviewer's login when both ended within 60 seconds. No new event,
+migration or retry was added.

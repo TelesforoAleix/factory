@@ -126,3 +126,61 @@ def test_failed_chat_card_ends_when_later_turn_succeeds(pg_store):
     pg_store.finish_session_turn(pg_store.claim_session_turn(), 'Failed once more', failed=True)
     assert any('chat failed' in item['text'] for item in client.get('/api/home').json['attention'])
     assert sum(n['event'] == 'owner-check' and n.get('reason') == 'chat-failed' for _, n in pg_store.notices()) == 1
+
+
+def test_silent_chat_notice_once_and_ends_with_an_answer(pg_store):
+    from datetime import datetime, timedelta, timezone
+    from conftest import seed_model_choices
+    from factory_ui import create_app
+    seed_model_choices(pg_store)
+    with pg_store.mutation():
+        pg_store.connection.execute('UPDATE cplane_projects SET repository = NULL')
+    chat = pg_store.create_project_chat('FAC')['id']
+    pg_store.session_messages('factory', chat, 'Hello')
+    queued = pg_store.connection.execute('SELECT max(id) FROM cplane_session_messages').fetchone()[0]
+    now = datetime.now(timezone.utc)
+
+    def age(minutes):
+        with pg_store.mutation():
+            pg_store.connection.execute('UPDATE cplane_session_messages SET time = %s WHERE id = %s',
+                                        (now - timedelta(minutes=minutes), queued))
+
+    def sweep():
+        notices = pg_store.silent_chat_notices(now.isoformat())
+        pg_store.append_notices(notices)
+        return notices
+
+    age(44)
+    assert sweep() == []
+    age(46)
+    [notice] = sweep()
+    assert notice['id'] == f'chat:{chat}' and notice['chat'] == chat and notice['event'] == 'owner-check'
+    assert notice['reason'] == 'chat-silent' and notice['message'] == queued
+    assert notice['text'].endswith(': no answer since ' + notice['text'].split('since ')[1])
+    assert 'The Director checks it.' in notice['text']
+    assert sweep() == []
+    client = create_app(pg_store).test_client()
+    assert any('no answer since' in a['text'] for a in client.get('/api/home').json['attention'])
+    pg_store.finish_session_turn(pg_store.claim_session_turn(), 'Answered')
+    assert not any('no answer since' in a['text'] for a in client.get('/api/home').json['attention'])
+
+
+def test_silent_notice_skips_automatic_queue_and_running_counts(pg_store):
+    from datetime import datetime, timedelta, timezone
+    from conftest import seed_model_choices
+    seed_model_choices(pg_store)
+    with pg_store.mutation():
+        pg_store.connection.execute('UPDATE cplane_projects SET repository = NULL')
+    chat = pg_store.create_project_chat('FAC')['id']
+    now = datetime.now(timezone.utc)
+    with pg_store.mutation():
+        pg_store.connection.execute(
+            "INSERT INTO cplane_session_messages (session, role, text, status, automatic, time) "
+            "VALUES (%s, 'system', 'auto', 'queued', true, %s)", (chat, now - timedelta(hours=2)))
+    assert pg_store.silent_chat_notices(now.isoformat()) == []
+    with pg_store.mutation():
+        pg_store.connection.execute("UPDATE cplane_session_messages SET status = 'running' WHERE session = %s", (chat,))
+    assert len(pg_store.silent_chat_notices(now.isoformat())) == 1
+    with pg_store.mutation():
+        pg_store.connection.execute("UPDATE cplane_sessions SET kind = 'legacy' WHERE id = %s", (chat,))
+    assert pg_store.silent_chat_notices(now.isoformat()) == []

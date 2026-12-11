@@ -564,6 +564,23 @@ class PostgresStore(ModelStore, RoleStore, InboxStore, FeatureStore, RunRecordSt
                 self.finish_inbox_turn(turn, reply)
             self.chat_can_take(turn['session']['id'])
 
+    def silent_chat_notices(self, at, minutes=45):
+        """Notices for owner messages queued, or any message running, past the limit; once per message."""
+        from datetime import datetime, timedelta
+        from .times import LOCAL
+        moment = datetime.fromisoformat(at)
+        with self.locked():
+            rows = self.connection.execute(
+                "SELECT m.id, m.session, s.title, m.time FROM cplane_session_messages m "
+                "JOIN cplane_sessions s ON s.id = m.session WHERE s.kind <> 'legacy' AND m.time < %s "
+                "AND (m.status = 'running' OR (m.status = 'queued' AND m.role = 'owner' AND NOT m.automatic)) "
+                "AND NOT EXISTS (SELECT 1 FROM cplane_notices n WHERE n.document->>'reason' = 'chat-silent' "
+                "AND n.document->>'message' = m.id::text) ORDER BY m.id",
+                (moment - timedelta(minutes=minutes),)).fetchall()
+        return [dict(at=at, id=f'chat:{chat}', chat=chat, event='owner-check', message=message, reason='chat-silent',
+                     text=f"{title}: no answer since {sent.astimezone(LOCAL).strftime('%H:%M')}. The Director checks it.")
+                for message, chat, title, sent in rows]
+
     def interrupted_session_turns(self):
         with self.locked():
             rows = list(self.connection.execute(

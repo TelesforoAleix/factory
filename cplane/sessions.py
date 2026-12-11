@@ -322,6 +322,37 @@ def parse_reply(tool, output):
     return cli_id, text
 
 
+def failure_cause(tool, output):
+    """Return a fixed sentence for a known cause of a failed turn, else None.
+
+    The tool's own text is only matched, never returned.
+    """
+    name = 'Codex' if tool == 'codex' else 'Claude'
+    messages = []
+    if tool == 'claude':
+        try:
+            reply = json.loads(output)
+        except (ValueError, TypeError):
+            return None
+        if isinstance(reply, dict) and reply.get('is_error') and isinstance(reply.get('result'), str):
+            messages.append(reply['result'])
+    else:
+        for line in (output or '').splitlines():
+            try:
+                event = json.loads(line)
+            except (ValueError, TypeError):
+                continue
+            error = event.get('error') if isinstance(event, dict) and event.get('type') == 'turn.failed' else None
+            if isinstance(error, dict) and isinstance(error.get('message'), str):
+                messages.append(error['message'])
+    for message in messages:
+        if re.search(r'usage limit|(weekly|daily|hourly|session|rate) limit|limit reached', message, re.IGNORECASE):
+            return f'{name} has reached its usage limit.'
+        if re.search(r'/login|log in|login|authenticat|unauthorized|invalid api key|\b401\b', message, re.IGNORECASE):
+            return f'The {name} login on the node has ended.'
+    return None
+
+
 class CleanupError(RuntimeError):
     pass
 
@@ -386,8 +417,13 @@ def _execute_turn(turn, store, accounting):
             raise CleanupError('Container cleanup failed')
         if result.returncode:
             LOG.error('Session turn %s exited %s', turn['id'], result.returncode)
-            reply = 'Turn timed out after 20 minutes.' if result.returncode == 124 else 'The model tool exited with an error.'
+            reply = ('Turn timed out after 20 minutes.' if result.returncode == 124 else
+                     failure_cause(turn['session']['tool'], result.stdout) or 'The model tool exited with an error.')
             store.finish_session_turn(turn, reply, failed=True)
+            return
+        cause = failure_cause(turn['session']['tool'], result.stdout)
+        if cause:
+            store.finish_session_turn(turn, cause, failed=True)
             return
         cli_id, reply = parse_reply(turn['session']['tool'], result.stdout)
         accounting['outcome'] = 'completed'
