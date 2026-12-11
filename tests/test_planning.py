@@ -971,3 +971,35 @@ def test_launcher_gets_the_folders_of_a_renewal(home_lab, monkeypatch):
                         dict(op='remove', role='run', folder_id=output),
                         dict(op='own', role='work', folder_id='session-1/planning.next'),
                         dict(op='remove', role='work', folder_id='session-1/planning.previous')]
+
+
+@pytest.mark.parametrize('network,message', [
+    (None, 'Planning Git operation failed; no delivery confirmed.'),
+    ('fetch', 'Planning fetch failed; no delivery confirmed.'),
+    ('push', 'Planning push failed; no delivery confirmed.')])
+def test_git_without_a_limit_times_out_as_its_failed_step(delivery, monkeypatch, network, message):
+    adapter = delivery['adapter']
+    launch = []
+    def run(args, **kwargs):
+        launch.append(kwargs['timeout'])
+        raise subprocess.TimeoutExpired(args, kwargs['timeout'], 'secret-output')
+    monkeypatch.setattr(subprocess, 'run', run)
+    with pytest.raises(StateError) as error:
+        adapter.git('fetch', 'secret-argument', network=network)
+    assert str(error.value) == message and error.value.__suppress_context__
+    assert launch == [300]
+    with pytest.raises(subprocess.TimeoutExpired):
+        adapter.git('fetch', network=network, timeout=5)
+    assert launch[-1] == 5
+
+
+def test_bundle_time_out_is_refused(delivery, monkeypatch):
+    d = delivery
+    launch = []
+    def run(args, **kwargs):
+        launch.append(kwargs.get('timeout'))
+        raise subprocess.TimeoutExpired(args, kwargs.get('timeout'), 'secret-output')
+    monkeypatch.setattr(subprocess, 'run', run)
+    with pytest.raises(StateError, match='^Planning bundle export refused; nothing pushed.$') as error:
+        d['adapter'].copy_tip(d['copy'], d['run'])
+    assert launch == [300] and error.value.__suppress_context__

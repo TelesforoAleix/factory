@@ -22,6 +22,8 @@ DELIVERED = 'refs/factory/delivered'
 IMPORTED = 'refs/factory/import'  # The tip of the copy when it was last read.
 NEXT = 'refs/factory/next'  # The base of a renewal that has not ended.
 FETCH_TIMEOUT = 30
+GIT_TIMEOUT = 300
+BUNDLE_TIMEOUT = 300
 LOG = logging.getLogger(__name__)
 
 
@@ -108,18 +110,23 @@ class Planning:
         if network:
             # Only the push receives the write identity, in its private environment.
             env['GIT_SSH_COMMAND'] = ssh_command(write=network == 'push')
-        result = subprocess.run(
-            ['git', '-C', str(self.clean), *fence.git_options(),
-             '-c', 'protocol.file.allow=always', '-c', 'user.name=Factory',
-             '-c', 'user.email=factory@localhost', *map(str, args)],
-            capture_output=True, text=True, env=env,
-            **({'timeout': timeout} if timeout is not None else {}),
-            **({'input': input} if input is not None else {}))
+        message = {
+            'fetch': 'Planning fetch failed; no delivery confirmed.',
+            'push': 'Planning push failed; no delivery confirmed.',
+        }.get(network, 'Planning Git operation failed; no delivery confirmed.')
+        try:
+            result = subprocess.run(
+                ['git', '-C', str(self.clean), *fence.git_options(),
+                 '-c', 'protocol.file.allow=always', '-c', 'user.name=Factory',
+                 '-c', 'user.email=factory@localhost', *map(str, args)],
+                capture_output=True, text=True, env=env,
+                timeout=timeout if timeout is not None else GIT_TIMEOUT,
+                **({'input': input} if input is not None else {}))
+        except subprocess.TimeoutExpired:
+            if timeout is not None:
+                raise
+            raise StateError(message) from None
         if result.returncode and not allow_failure:
-            message = {
-                'fetch': 'Planning fetch failed; no delivery confirmed.',
-                'push': 'Planning push failed; no delivery confirmed.',
-            }.get(network, 'Planning Git operation failed; no delivery confirmed.')
             raise StateError(message)
         return result
 
@@ -157,9 +164,13 @@ class Planning:
 
     def copy_tip(self, copy, run):
         """The tip of the agent's copy, from a bundle that a container made in it."""
-        result = subprocess.run([*fence.fence_command(), 'bundle', '--repo', str(copy),
-                                 '--run', str(run / 'io'), '--branch', self.branch],
-                                cwd=run, capture_output=True, env=fence.host_environment())
+        try:
+            result = subprocess.run([*fence.fence_command(), 'bundle', '--repo', str(copy),
+                                     '--run', str(run / 'io'), '--branch', self.branch],
+                                    cwd=run, capture_output=True, env=fence.host_environment(),
+                                    timeout=BUNDLE_TIMEOUT)
+        except subprocess.TimeoutExpired:
+            raise StateError('Planning bundle export refused; nothing pushed.') from None
         if result.returncode:
             raise StateError('Planning bundle export refused; nothing pushed.')
         bundle = fence.snapshot_bundle(run)

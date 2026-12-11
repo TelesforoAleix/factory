@@ -1832,3 +1832,53 @@ def test_old_job_file_resumes_with_original_request(setup):
     r.run()
     assert api.calls[0]['work']['goal'] == 'Legacy pasted instructions'
     assert api.calls[0]['assets'] == []
+
+
+def test_github_time_out_retries_slice_next_pass_and_others_go_on(
+    tmp_path, slice_data, make_state
+):
+    from cplane.runner import GitHubReadError
+
+    slice_data.update(slot=NOW.isoformat(), stop_before_merge=False)
+    second = {**copy.deepcopy(slice_data), "id": "voice/W2", "brief": "briefs/W2.md",
+              "repo": "example/other"}
+    path = make_state([slice_data, second])
+    (tmp_path / "briefs").mkdir()
+    for name in ("W1", "W2"):
+        (tmp_path / f"briefs/{name}.md").write_text("# Task\n\n## Fixed decisions\nKeep.\n")
+    api, github = FakeRuns(), Mock()
+    github.is_public.return_value = False
+    github.default_tip.return_value = BASE
+    empty = Snapshot(BASE, lambda path: None)
+    empty.paths, empty.modes = (), {}
+    github.snapshot.return_value = empty
+    github.branch_tip.return_value = TIP
+    github.changes.return_value = (1, [])
+    github.checks.return_value = ("pending", "")
+    github.owner_approval.return_value = None
+    opened = []
+
+    def open_pr(repo, request):
+        opened.append(request["branch"])
+        if request["branch"] == "slice/voice-W1" and opened.count("slice/voice-W1") == 1:
+            raise GitHubReadError("gh operation timed out")
+        return 12 if request["branch"] == "slice/voice-W1" else 13
+
+    github.open.side_effect = open_pr
+    r = Runner(path, run_client=api, github=github, git=Mock(), clock=lambda: NOW,
+               runs=tmp_path / "runs", repos=tmp_path / "repos")
+    r.repos.mkdir()
+    r.run()
+    for key, request in list(api.requests.items()):
+        branch = request["branch"]
+        api.finish(key, body=block({"branch": branch, "title": "Deliver slice",
+                                    "body": "Implemented.", "node_steps": None}))
+    r.run()
+    slices = {s["id"]: s for s in state.load(r.path)["slices"]}
+    assert slices["voice/W2"]["pr"] == 13
+    assert slices["voice/W1"]["pr"] is None and slices["voice/W1"]["attention"] is None
+    assert r.jobs["voice/W1"]["github_read_failure_since"]
+    r.run()
+    slices = {s["id"]: s for s in state.load(r.path)["slices"]}
+    assert slices["voice/W1"]["pr"] == 12 and slices["voice/W1"]["attention"] is None
+    assert opened.count("slice/voice-W1") == 2 and opened.count("slice/voice-W2") == 1

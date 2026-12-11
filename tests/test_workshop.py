@@ -458,7 +458,7 @@ def test_restart_cleans_interrupted_socket(tmp_path, monkeypatch):
     sessions.cleanup_interrupted_turn(dict(id=7))
     assert not path.exists()
     launch.assert_called_once_with(['homelab-fence', 'session-cleanup', '7'], check=True,
-                                   stdout=subprocess.DEVNULL)
+                                   stdout=subprocess.DEVNULL, timeout=120)
     # Missing old run directories are harmless; replaced ancestors are refused.
     sessions.cleanup_interrupted_turn(dict(id=8))
     outside = tmp_path / 'outside'

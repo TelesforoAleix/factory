@@ -420,6 +420,10 @@ def run_loop(
             signal.signal(sig, handler)
 
 
+PULL_TIMEOUT = 60
+GH_TIMEOUT = 60
+
+
 class Git:
     def tidy(self, path, *, now=None):
         return
@@ -429,22 +433,26 @@ class Git:
             fence.trusted_directory(path.parent)
             env = fence.host_environment()
             env["GIT_SSH_COMMAND"] = ssh_command()
-            result = subprocess.run(
-                [
-                    "git",
-                    "-C",
-                    str(path.parent),
-                    "-c",
-                    "core.hooksPath=/dev/null",
-                    "-c",
-                    "core.fsmonitor=false",
-                    "pull",
-                    "--ff-only",
-                ],
-                capture_output=True,
-                text=True,
-                env=env,
-            )
+            try:
+                result = subprocess.run(
+                    [
+                        "git",
+                        "-C",
+                        str(path.parent),
+                        "-c",
+                        "core.hooksPath=/dev/null",
+                        "-c",
+                        "core.fsmonitor=false",
+                        "pull",
+                        "--ff-only",
+                    ],
+                    capture_output=True,
+                    text=True,
+                    env=env,
+                    timeout=PULL_TIMEOUT,
+                )
+            except subprocess.TimeoutExpired:
+                raise state.StateError("briefs pull timed out") from None
             if result.returncode:
                 raise state.StateError("briefs fast-forward pull failed")
 
@@ -703,7 +711,15 @@ class GitHub:
         attempts = 3 if read else 1
         for attempt in range(attempts):
             fence.record_github_call()
-            result = subprocess.run(command, text=True, capture_output=True, **options)
+            try:
+                result = subprocess.run(
+                    command, text=True, capture_output=True, timeout=GH_TIMEOUT, **options
+                )
+            except subprocess.TimeoutExpired:
+                if not read or attempt + 1 == attempts:
+                    raise GitHubReadError("gh operation timed out") from None
+                time.sleep(5)
+                continue
             if not result.returncode:
                 if read:
                     self.successful_reads += 1
@@ -748,6 +764,8 @@ class GitHub:
                     "--body",
                     request["body"],
                 )
+            except GitHubReadError:
+                raise
             except state.StateError as error:
                 raise state.StateError("PR edit failed") from error
             return number

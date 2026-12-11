@@ -268,8 +268,8 @@
         {
           "path": "cplane/runner.py",
           "lines": [
-            1616,
-            1618
+            1634,
+            1636
           ]
         }
       ]
@@ -286,29 +286,29 @@
         {
           "path": "cplane/runner.py",
           "lines": [
-            1223,
-            1254
+            1241,
+            1272
           ]
         },
         {
           "path": "cplane/runner.py",
           "lines": [
-            1663,
-            1681
+            1681,
+            1699
           ]
         },
         {
           "path": "cplane/runner.py",
           "lines": [
-            1720,
-            1774
+            1738,
+            1792
           ]
         },
         {
           "path": "cplane/runner.py",
           "lines": [
-            1872,
-            1894
+            1890,
+            1912
           ]
         }
       ]
@@ -325,29 +325,29 @@
         {
           "path": "cplane/runner.py",
           "lines": [
-            1666,
-            1667
+            1684,
+            1685
           ]
         },
         {
           "path": "cplane/runner.py",
           "lines": [
-            1667,
-            1678
+            1685,
+            1696
           ]
         },
         {
           "path": "cplane/runner.py",
           "lines": [
-            1864,
-            1884
-          ]
-        },
-        {
-          "path": "cplane/runner.py",
-          "lines": [
-            1897,
+            1882,
             1902
+          ]
+        },
+        {
+          "path": "cplane/runner.py",
+          "lines": [
+            1915,
+            1920
           ]
         }
       ]
@@ -364,22 +364,22 @@
         {
           "path": "cplane/runner.py",
           "lines": [
-            2739,
-            2744
+            2757,
+            2762
           ]
         },
         {
           "path": "cplane/runner.py",
           "lines": [
-            1663,
-            1665
+            1681,
+            1683
           ]
         },
         {
           "path": "cplane/runner.py",
           "lines": [
-            1864,
-            1866
+            1882,
+            1884
           ]
         }
       ]
@@ -396,15 +396,15 @@
         {
           "path": "cplane/runner.py",
           "lines": [
-            2613,
-            2649
+            2631,
+            2667
           ]
         },
         {
           "path": "cplane/runner.py",
           "lines": [
-            2713,
-            2726
+            2731,
+            2744
           ]
         }
       ]
@@ -582,22 +582,22 @@
         {
           "path": "cplane/runner.py",
           "lines": [
-            1069,
-            1090
+            1087,
+            1108
           ]
         },
         {
           "path": "cplane/runner.py",
           "lines": [
-            892,
-            912
+            910,
+            930
           ]
         },
         {
           "path": "cplane/runner.py",
           "lines": [
-            1289,
-            1310
+            1307,
+            1328
           ]
         }
       ]
@@ -1142,22 +1142,22 @@
         {
           "path": "cplane/runner.py",
           "lines": [
-            2651,
-            2682
+            2669,
+            2700
           ]
         },
         {
           "path": "cplane/runner.py",
           "lines": [
-            2735,
-            2740
+            2753,
+            2758
           ]
         },
         {
           "path": "cplane/runner.py",
           "lines": [
-            2782,
-            2795
+            2800,
+            2813
           ]
         }
       ]
@@ -1174,8 +1174,8 @@
         {
           "path": "cplane/runner.py",
           "lines": [
-            1466,
-            1469
+            1484,
+            1487
           ]
         }
       ]
@@ -1192,8 +1192,8 @@
         {
           "path": "cplane/runner.py",
           "lines": [
-            1357,
-            1360
+            1375,
+            1378
           ]
         }
       ]
@@ -1210,8 +1210,8 @@
         {
           "path": "cplane/runner.py",
           "lines": [
-            1069,
-            1090
+            1087,
+            1108
           ]
         }
       ]
@@ -1228,8 +1228,8 @@
         {
           "path": "cplane/runner.py",
           "lines": [
-            948,
-            957
+            966,
+            975
           ]
         }
       ]
@@ -1246,8 +1246,8 @@
         {
           "path": "cplane/runner.py",
           "lines": [
-            1108,
-            1113
+            1126,
+            1131
           ]
         }
       ]
@@ -1264,8 +1264,8 @@
         {
           "path": "cplane/runner.py",
           "lines": [
-            1603,
-            1621
+            1621,
+            1639
           ]
         }
       ]
@@ -1282,15 +1282,15 @@
         {
           "path": "cplane/runner.py",
           "lines": [
-            1069,
-            1090
+            1087,
+            1108
           ]
         },
         {
           "path": "cplane/runner.py",
           "lines": [
-            1110,
-            1111
+            1128,
+            1129
           ]
         }
       ]
@@ -1360,8 +1360,8 @@
         {
           "path": "cplane/runner.py",
           "lines": [
-            2178,
-            2197
+            2196,
+            2215
           ]
         }
       ]
@@ -1513,8 +1513,8 @@
         {
           "path": "cplane/runner.py",
           "lines": [
-            1925,
-            1928
+            1943,
+            1946
           ]
         }
       ]
@@ -1670,8 +1670,8 @@
         {
           "path": "cplane/runner.py",
           "lines": [
-            2184,
-            2193
+            2202,
+            2211
           ]
         }
       ]
@@ -1688,15 +1688,15 @@
         {
           "path": "cplane/runner.py",
           "lines": [
-            1606,
-            1611
+            1624,
+            1629
           ]
         },
         {
           "path": "cplane/runner.py",
           "lines": [
-            1884,
-            1884
+            1902,
+            1902
           ]
         },
         {
@@ -1830,8 +1830,8 @@
         {
           "path": "cplane/runner.py",
           "lines": [
-            1645,
-            1649
+            1663,
+            1667
           ]
         }
       ]
@@ -2156,15 +2156,15 @@
         {
           "path": "cplane/runner.py",
           "lines": [
-            2142,
-            2159
+            2160,
+            2177
           ]
         },
         {
           "path": "cplane/runner.py",
           "lines": [
-            2163,
-            2176
+            2181,
+            2194
           ]
         }
       ]
@@ -2181,8 +2181,8 @@
         {
           "path": "cplane/runner.py",
           "lines": [
-            2184,
-            2184
+            2202,
+            2202
           ]
         }
       ]
@@ -2199,15 +2199,15 @@
         {
           "path": "cplane/runner.py",
           "lines": [
-            1771,
-            1771
+            1789,
+            1789
           ]
         },
         {
           "path": "cplane/runner.py",
           "lines": [
-            1807,
-            1816
+            1825,
+            1834
           ]
         }
       ]
@@ -2659,8 +2659,8 @@
         {
           "path": "cplane/runner.py",
           "lines": [
-            2651,
-            2662
+            2669,
+            2680
           ]
         }
       ]
@@ -3156,15 +3156,15 @@
         {
           "path": "cplane/runner.py",
           "lines": [
-            1452,
-            1452
+            1470,
+            1470
           ]
         },
         {
           "path": "cplane/runner.py",
           "lines": [
-            1408,
-            1408
+            1426,
+            1426
           ]
         }
       ]
@@ -3181,15 +3181,15 @@
         {
           "path": "cplane/runner.py",
           "lines": [
-            1093,
-            1115
+            1111,
+            1133
           ]
         },
         {
           "path": "cplane/runner.py",
           "lines": [
-            1169,
-            1176
+            1187,
+            1194
           ]
         }
       ]
@@ -3595,29 +3595,29 @@
         {
           "path": "cplane/runner.py",
           "lines": [
-            1023,
-            1024
+            1041,
+            1042
           ]
         },
         {
           "path": "cplane/runner.py",
           "lines": [
-            1634,
-            1650
+            1652,
+            1668
           ]
         },
         {
           "path": "cplane/runner.py",
           "lines": [
-            1921,
-            1927
+            1939,
+            1945
           ]
         },
         {
           "path": "cplane/runner.py",
           "lines": [
-            1884,
-            1895
+            1902,
+            1913
           ]
         }
       ]
@@ -3738,11 +3738,36 @@
       ]
     },
     {
-      "id": "ops-run-once",
+      "id": "ops-briefs-pull-limit",
       "doc": "docs/operations.md",
       "doc_lines": [
         195,
         196
+      ],
+      "text": "A briefs pull that takes over 60 seconds fails the pass like any other failure.",
+      "sources": [
+        {
+          "path": "cplane/runner.py",
+          "lines": [
+            423,
+            424
+          ]
+        },
+        {
+          "path": "cplane/runner.py",
+          "lines": [
+            431,
+            457
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ops-run-once",
+      "doc": "docs/operations.md",
+      "doc_lines": [
+        198,
+        199
       ],
       "text": "Without `--every`, `run` makes one runner pass.",
       "sources": [
@@ -3759,8 +3784,8 @@
       "id": "ops-bot-export",
       "doc": "docs/operations.md",
       "doc_lines": [
-        200,
-        201
+        203,
+        204
       ],
       "text": "After every pass the runner writes `slices.json` and `slices.json.outbox.jsonl` of the bot export to the directory in `CPLANE_BOT_EXPORT`.",
       "sources": [
@@ -3781,8 +3806,8 @@
         {
           "path": "cplane/runner.py",
           "lines": [
-            2651,
-            2662
+            2669,
+            2680
           ]
         }
       ]
@@ -3791,8 +3816,8 @@
       "id": "ops-daily-export",
       "doc": "docs/operations.md",
       "doc_lines": [
-        202,
-        204
+        205,
+        207
       ],
       "text": "The first loop pass after 03:45 local time each day exports `factory-YYYY-MM-DD.json` and its outbox to `CPLANE_EXPORT_DIR` with mode 0600, keeping the seven newest.",
       "sources": [
@@ -3837,8 +3862,8 @@
       "id": "ops-hourly-export",
       "doc": "docs/operations.md",
       "doc_lines": [
-        205,
-        206
+        208,
+        209
       ],
       "text": "The runner checks whether an export is due when the local hour changes.",
       "sources": [
@@ -3855,8 +3880,8 @@
       "id": "ops-hourly-trigger",
       "doc": "docs/operations.md",
       "doc_lines": [
-        205,
-        205
+        208,
+        208
       ],
       "text": "When the local hour changes, the loop calls hourly(path), which is hourly_export.",
       "sources": [
@@ -3887,8 +3912,8 @@
       "id": "ops-hourly-publish",
       "doc": "docs/operations.md",
       "doc_lines": [
-        205,
-        206
+        208,
+        209
       ],
       "text": "The feature export renders features and their briefs and pushes the commit to the remote in CPLANE_PLANNING_REMOTE.",
       "sources": [
@@ -3919,8 +3944,8 @@
       "id": "ops-export-process",
       "doc": "docs/operations.md",
       "doc_lines": [
-        208,
-        209
+        211,
+        212
       ],
       "text": "The loop keeps `last_day` and `last_hour` only in local variables that start as `None`, so a restart exports again in the same day or hour.",
       "sources": [
@@ -3944,16 +3969,16 @@
       "id": "ops-orders-first",
       "doc": "docs/operations.md",
       "doc_lines": [
-        213,
-        215
+        216,
+        218
       ],
       "text": "Each pass collects orders right after pulling state, and an empty `CPLANE_ORDERS_URL` skips collection.",
       "sources": [
         {
           "path": "cplane/runner.py",
           "lines": [
-            2669,
-            2670
+            2687,
+            2688
           ]
         },
         {
@@ -3969,8 +3994,8 @@
       "id": "ops-orders-match",
       "doc": "docs/operations.md",
       "doc_lines": [
-        213,
-        214
+        216,
+        217
       ],
       "text": "An order is dropped with a notice unless the slice exists with the expected state, pause flag and attention kind and time.",
       "sources": [
@@ -3994,8 +4019,8 @@
       "id": "ops-orders-actor",
       "doc": "docs/operations.md",
       "doc_lines": [
-        214,
-        215
+        217,
+        218
       ],
       "text": "Orders are applied through `state.update_locked` with actor `frontline`.",
       "sources": [
@@ -4012,8 +4037,8 @@
       "id": "ops-orders-tmux",
       "doc": "docs/operations.md",
       "doc_lines": [
-        216,
-        217
+        219,
+        220
       ],
       "text": "An `orchestrator` order opens a tmux window, and is refused when `CPLANE_FENCE=1`.",
       "sources": [
@@ -4044,8 +4069,8 @@
       "id": "ops-orders-timeout",
       "doc": "docs/operations.md",
       "doc_lines": [
-        219,
-        219
+        222,
+        222
       ],
       "text": "Order requests use a ten-second timeout.",
       "sources": [
@@ -4062,8 +4087,8 @@
       "id": "ops-prime",
       "doc": "docs/operations.md",
       "doc_lines": [
-        221,
-        222
+        224,
+        225
       ],
       "text": "`prime` sends one minimal `Reply with: ok` request to Claude and then to Codex.",
       "sources": [
@@ -4094,8 +4119,8 @@
       "id": "ops-primer-times",
       "doc": "docs/operations.md",
       "doc_lines": [
-        222,
-        224
+        225,
+        227
       ],
       "text": "`install-primer` installs a launchd job for 06:00, 11:00, 16:00 and 21:00, and `uninstall-primer` removes it.",
       "sources": [
@@ -4112,8 +4137,8 @@
       "id": "ops-wake-times",
       "doc": "docs/operations.md",
       "doc_lines": [
-        226,
-        227
+        229,
+        230
       ],
       "text": "The wake daemon schedules wakes at 05:59, 10:59, 15:59 and 20:59.",
       "sources": [
@@ -4303,22 +4328,22 @@
         {
           "path": "cplane/runner.py",
           "lines": [
-            2205,
-            2208
+            2223,
+            2226
+          ]
+        },
+        {
+          "path": "cplane/runner.py",
+          "lines": [
+            2231,
+            2231
           ]
         },
         {
           "path": "cplane/runner.py",
           "lines": [
             2213,
-            2213
-          ]
-        },
-        {
-          "path": "cplane/runner.py",
-          "lines": [
-            2195,
-            2197
+            2215
           ]
         }
       ]
@@ -4335,8 +4360,8 @@
         {
           "path": "cplane/runner.py",
           "lines": [
-            1610,
-            1628
+            1628,
+            1646
           ]
         }
       ]
@@ -4353,8 +4378,8 @@
         {
           "path": "cplane/runner.py",
           "lines": [
-            1466,
-            1469
+            1484,
+            1487
           ]
         }
       ]
@@ -4371,8 +4396,8 @@
         {
           "path": "cplane/runner.py",
           "lines": [
-            1357,
-            1360
+            1375,
+            1378
           ]
         }
       ]
@@ -4760,8 +4785,8 @@
         {
           "path": "cplane/runner.py",
           "lines": [
-            2651,
-            2662
+            2669,
+            2680
           ]
         }
       ]
@@ -4978,8 +5003,8 @@
         {
           "path": "cplane/runner.py",
           "lines": [
-            2651,
-            2662
+            2669,
+            2680
           ]
         },
         {
@@ -5010,8 +5035,8 @@
         {
           "path": "cplane/runner.py",
           "lines": [
-            2178,
-            2182
+            2196,
+            2200
           ]
         },
         {
@@ -5053,8 +5078,8 @@
         {
           "path": "cplane/runner.py",
           "lines": [
-            2651,
-            2662
+            2669,
+            2680
           ]
         }
       ]
@@ -5160,15 +5185,15 @@
         {
           "path": "cplane/runner.py",
           "lines": [
-            1466,
-            1469
+            1484,
+            1487
           ]
         },
         {
           "path": "cplane/runner.py",
           "lines": [
-            723,
-            765
+            739,
+            783
           ]
         }
       ]
@@ -5327,8 +5352,8 @@
         {
           "path": "cplane/runner.py",
           "lines": [
-            2178,
-            2199
+            2196,
+            2217
           ]
         }
       ]
@@ -5391,8 +5416,8 @@
         {
           "path": "cplane/runner.py",
           "lines": [
-            2659,
-            2661
+            2677,
+            2679
           ]
         }
       ]
@@ -5626,15 +5651,15 @@
         {
           "path": "cplane/runner.py",
           "lines": [
-            1496,
-            1498
+            1514,
+            1516
           ]
         },
         {
           "path": "cplane/runner.py",
           "lines": [
-            2674,
-            2674
+            2692,
+            2692
           ]
         },
         {
@@ -5690,8 +5715,8 @@
         {
           "path": "cplane/runner.py",
           "lines": [
-            2653,
-            2661
+            2671,
+            2679
           ]
         },
         {
@@ -5729,15 +5754,15 @@
         {
           "path": "cplane/runner.py",
           "lines": [
-            1073,
-            1076
+            1091,
+            1094
           ]
         },
         {
           "path": "cplane/runner.py",
           "lines": [
-            1117,
-            1167
+            1135,
+            1185
           ]
         }
       ]
@@ -5953,29 +5978,29 @@
         {
           "path": "cplane/runner.py",
           "lines": [
-            644,
-            644
+            652,
+            652
           ]
         },
         {
           "path": "cplane/runner.py",
           "lines": [
-            671,
-            682
+            679,
+            690
           ]
         },
         {
           "path": "cplane/runner.py",
           "lines": [
-            1073,
-            1076
+            1091,
+            1094
           ]
         },
         {
           "path": "cplane/runner.py",
           "lines": [
-            1117,
-            1167
+            1135,
+            1185
           ]
         }
       ]
@@ -5992,8 +6017,8 @@
         {
           "path": "cplane/runner.py",
           "lines": [
-            2654,
-            2667
+            2672,
+            2685
           ]
         },
         {
@@ -6009,8 +6034,8 @@
       "id": "operations-install-check",
       "doc": "docs/operations.md",
       "doc_lines": [
-        241,
-        244
+        244,
+        247
       ],
       "text": "The runner checks installed revisions best effort, records a baseline, and does not gate installs.",
       "sources": [
@@ -6031,8 +6056,8 @@
         {
           "path": "cplane/runner.py",
           "lines": [
-            2654,
-            2668
+            2672,
+            2686
           ]
         }
       ]
@@ -6081,8 +6106,8 @@
         {
           "path": "cplane/runner.py",
           "lines": [
-            1552,
-            1573
+            1570,
+            1591
           ]
         }
       ]
@@ -6163,8 +6188,8 @@
         {
           "path": "cplane/sessions.py",
           "lines": [
-            434,
-            446
+            458,
+            470
           ]
         },
         {
@@ -6195,8 +6220,8 @@
         {
           "path": "cplane/sessions.py",
           "lines": [
-            344,
-            346
+            356,
+            358
           ]
         },
         {
@@ -6383,22 +6408,22 @@
         {
           "path": "cplane/sessions.py",
           "lines": [
-            231,
-            249
+            243,
+            261
           ]
         },
         {
           "path": "cplane/sessions.py",
           "lines": [
-            344,
-            344
+            356,
+            356
           ]
         },
         {
           "path": "cplane/chat_workspace.py",
           "lines": [
-            226,
-            240
+            232,
+            246
           ]
         }
       ]
@@ -6415,29 +6440,29 @@
         {
           "path": "cplane/sessions.py",
           "lines": [
-            204,
-            204
+            216,
+            216
           ]
         },
         {
           "path": "cplane/sessions.py",
           "lines": [
-            231,
-            231
+            243,
+            243
           ]
         },
         {
           "path": "cplane/chat_workspace.py",
           "lines": [
-            266,
-            268
+            272,
+            274
           ]
         },
         {
           "path": "cplane/planning.py",
           "lines": [
-            231,
-            269
+            242,
+            280
           ]
         }
       ]
@@ -6461,15 +6486,15 @@
         {
           "path": "cplane/chat_workspace.py",
           "lines": [
-            171,
-            185
+            177,
+            191
           ]
         },
         {
           "path": "cplane/chat_workspace.py",
           "lines": [
-            282,
-            288
+            288,
+            294
           ]
         },
         {
@@ -6500,8 +6525,8 @@
         {
           "path": "cplane/chat_workspace.py",
           "lines": [
-            284,
-            298
+            290,
+            304
           ]
         },
         {
@@ -6525,8 +6550,8 @@
         {
           "path": "cplane/chat_workspace.py",
           "lines": [
-            290,
-            292
+            296,
+            298
           ]
         },
         {
@@ -6565,28 +6590,28 @@
           "path": "cplane/chat_workspace.py",
           "lines": [
             99,
-            105
+            111
           ]
         },
         {
           "path": "cplane/chat_workspace.py",
           "lines": [
-            163,
-            195
+            169,
+            201
           ]
         },
         {
           "path": "cplane/chat_workspace.py",
           "lines": [
-            217,
-            240
+            223,
+            246
           ]
         },
         {
           "path": "cplane/fence.py",
           "lines": [
-            270,
-            279
+            272,
+            281
           ]
         }
       ]
@@ -6603,15 +6628,15 @@
         {
           "path": "cplane/sessions.py",
           "lines": [
-            119,
-            119
+            131,
+            131
           ]
         },
         {
           "path": "cplane/chat_workspace.py",
           "lines": [
-            294,
-            295
+            300,
+            301
           ]
         }
       ]
@@ -6628,8 +6653,8 @@
         {
           "path": "cplane/chat_workspace.py",
           "lines": [
-            241,
-            248
+            247,
+            254
           ]
         },
         {
@@ -6653,15 +6678,15 @@
         {
           "path": "cplane/sessions.py",
           "lines": [
-            204,
-            208
+            216,
+            220
           ]
         },
         {
           "path": "cplane/chat_workspace.py",
           "lines": [
-            160,
-            210
+            166,
+            216
           ]
         },
         {
@@ -6685,22 +6710,22 @@
         {
           "path": "cplane/sessions.py",
           "lines": [
-            337,
-            338
+            349,
+            350
           ]
         },
         {
           "path": "cplane/sessions.py",
           "lines": [
-            141,
-            168
+            153,
+            180
           ]
         },
         {
           "path": "cplane/chat_workspace.py",
           "lines": [
-            351,
-            373
+            357,
+            379
           ]
         },
         {
@@ -6731,15 +6756,15 @@
         {
           "path": "cplane/chat_workspace.py",
           "lines": [
-            360,
-            373
+            366,
+            379
           ]
         },
         {
           "path": "cplane/chat_workspace.py",
           "lines": [
-            312,
-            320
+            318,
+            326
           ]
         },
         {
@@ -6763,15 +6788,15 @@
         {
           "path": "cplane/chat_workspace.py",
           "lines": [
-            323,
-            333
+            329,
+            339
           ]
         },
         {
           "path": "cplane/chat_workspace.py",
           "lines": [
-            353,
-            373
+            359,
+            379
           ]
         }
       ]
@@ -6788,8 +6813,8 @@
         {
           "path": "cplane/chat_workspace.py",
           "lines": [
-            350,
-            381
+            356,
+            387
           ]
         }
       ]
@@ -6806,15 +6831,15 @@
         {
           "path": "cplane/sessions.py",
           "lines": [
-            216,
-            221
+            228,
+            233
           ]
         },
         {
           "path": "cplane/planning.py",
           "lines": [
-            91,
-            98
+            93,
+            100
           ]
         }
       ]
@@ -6838,36 +6863,36 @@
         {
           "path": "cplane/planning.py",
           "lines": [
-            91,
-            98
+            93,
+            100
           ]
         },
         {
           "path": "cplane/planning.py",
           "lines": [
-            173,
-            174
+            184,
+            185
           ]
         },
         {
           "path": "cplane/planning.py",
           "lines": [
-            176,
-            183
+            187,
+            194
           ]
         },
         {
           "path": "cplane/planning.py",
           "lines": [
-            256,
-            269
+            267,
+            280
           ]
         },
         {
           "path": "cplane/planning.py",
           "lines": [
-            319,
-            319
+            330,
+            330
           ]
         }
       ]
@@ -6884,29 +6909,29 @@
         {
           "path": "cplane/planning.py",
           "lines": [
-            66,
-            73
+            68,
+            75
           ]
         },
         {
           "path": "cplane/planning.py",
           "lines": [
-            76,
-            81
+            78,
+            83
           ]
         },
         {
           "path": "cplane/planning.py",
           "lines": [
-            185,
-            200
+            196,
+            211
           ]
         },
         {
           "path": "cplane/planning.py",
           "lines": [
-            231,
-            243
+            242,
+            254
           ]
         }
       ]
@@ -6923,15 +6948,15 @@
         {
           "path": "cplane/chat_workspace.py",
           "lines": [
-            135,
-            151
+            141,
+            157
           ]
         },
         {
           "path": "cplane/planning.py",
           "lines": [
-            215,
-            269
+            226,
+            280
           ]
         }
       ]
@@ -6948,22 +6973,22 @@
         {
           "path": "cplane/planning.py",
           "lines": [
-            56,
-            63
+            58,
+            65
           ]
         },
         {
           "path": "cplane/planning.py",
           "lines": [
-            203,
-            213
+            214,
+            224
           ]
         },
         {
           "path": "cplane/chat_workspace.py",
           "lines": [
-            143,
-            143
+            149,
+            149
           ]
         }
       ]
@@ -6980,15 +7005,15 @@
         {
           "path": "cplane/planning.py",
           "lines": [
-            139,
-            145
+            146,
+            152
           ]
         },
         {
           "path": "cplane/planning.py",
           "lines": [
-            256,
-            267
+            267,
+            278
           ]
         },
         {
@@ -7001,8 +7026,8 @@
         {
           "path": "cplane/fence.py",
           "lines": [
-            50,
-            63
+            52,
+            65
           ]
         }
       ]
@@ -7019,8 +7044,8 @@
         {
           "path": "cplane/planning.py",
           "lines": [
-            256,
-            266
+            267,
+            277
           ]
         }
       ]
@@ -7047,8 +7072,8 @@
         {
           "path": "cplane/runner.py",
           "lines": [
-            2601,
-            2613
+            2619,
+            2631
           ]
         },
         {
@@ -7080,8 +7105,8 @@
         {
           "path": "cplane/runner.py",
           "lines": [
-            2911,
-            2916
+            2929,
+            2934
           ]
         },
         {
@@ -7200,8 +7225,8 @@
         {
           "path": "cplane/sessions.py",
           "lines": [
-            432,
-            432
+            456,
+            456
           ]
         }
       ]
@@ -7278,8 +7303,8 @@
         {
           "path": "cplane/runner.py",
           "lines": [
-            1544,
-            1592
+            1562,
+            1610
           ]
         }
       ]
@@ -7311,29 +7336,29 @@
         {
           "path": "cplane/sessions.py",
           "lines": [
-            141,
-            153
+            153,
+            165
           ]
         },
         {
           "path": "cplane/sessions.py",
           "lines": [
-            224,
-            225
+            236,
+            237
           ]
         },
         {
           "path": "cplane/sessions.py",
           "lines": [
-            337,
-            338
+            349,
+            350
           ]
         },
         {
           "path": "cplane/chat_workspace.py",
           "lines": [
-            352,
-            359
+            358,
+            365
           ]
         }
       ]
@@ -7365,8 +7390,8 @@
         {
           "path": "cplane/runner.py",
           "lines": [
-            2131,
-            2148
+            2149,
+            2166
           ]
         }
       ]
@@ -7442,29 +7467,29 @@
         {
           "path": "cplane/runner.py",
           "lines": [
-            1609,
-            1609
+            1627,
+            1627
           ]
         },
         {
           "path": "cplane/runner.py",
           "lines": [
-            1863,
-            1863
+            1881,
+            1881
           ]
         },
         {
           "path": "cplane/runner.py",
           "lines": [
-            1835,
-            1835
+            1853,
+            1853
           ]
         },
         {
           "path": "cplane/runner.py",
           "lines": [
-            2570,
-            2570
+            2588,
+            2588
           ]
         }
       ]
@@ -7568,8 +7593,8 @@
         {
           "path": "cplane/fence.py",
           "lines": [
-            29,
-            32
+            31,
+            34
           ]
         },
         {
@@ -7690,8 +7715,8 @@
         {
           "path": "cplane/runner.py",
           "lines": [
-            2077,
-            2097
+            2095,
+            2115
           ]
         }
       ],
@@ -7722,8 +7747,8 @@
         {
           "path": "cplane/runner.py",
           "lines": [
-            1710,
-            1713
+            1728,
+            1731
           ]
         }
       ],
@@ -7847,15 +7872,15 @@
         {
           "path": "cplane/runner.py",
           "lines": [
-            1099,
-            1099
+            1117,
+            1117
           ]
         },
         {
           "path": "cplane/runner.py",
           "lines": [
-            1115,
-            1115
+            1133,
+            1133
           ]
         },
         {

@@ -618,3 +618,13 @@ def test_install_check_storage_and_inspect_role(pg_store):
     assert pg_store.slice_review('factory/example')['review_verdict'] == 'pass'
     add_record(pg_store, role='inspect')
     assert pg_store.run_record_list()[-1]['role'] == 'inspect'
+
+
+def test_starting_commit_that_does_not_return(tmp_path, monkeypatch):
+    limits = []
+    def run(args, **kwargs):
+        limits.append(kwargs['timeout'])
+        raise subprocess.TimeoutExpired(args, kwargs['timeout'])
+    monkeypatch.setattr(run_records.subprocess, 'run', run)
+    assert run_records.starting_commit(tmp_path) is None
+    assert limits == [30]

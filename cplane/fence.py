@@ -24,6 +24,8 @@ WORK_ROOT = Path("/srv/factory/work")
 CLEAN_ROOT = Path("/srv/factory/clean")
 LOGIN_ROOT = Path("/srv/factory/logins")
 TOKEN = Path("/etc/factory/github-token")
+GIT_TIMEOUT = 300
+BUNDLE_TIMEOUT = 300
 
 
 def fence_command():
@@ -366,10 +368,14 @@ class Fence:
                 encoding="utf-8",
                 errors="surrogateescape",
                 env=env,
-                **({"timeout": max(0, deadline - time.monotonic())} if deadline is not None else {}),
+                timeout=max(0, deadline - time.monotonic()) if deadline is not None else GIT_TIMEOUT,
             )
         except OSError:
             raise StateError("fenced Git could not run") from None
+        except subprocess.TimeoutExpired:
+            if timeout is not None:
+                raise
+            raise StateError("fenced Git timed out") from None
         if result.returncode and not allow_failure:
             # Like the DB adapter, suppress diagnostics, which can echo credentials.
             raise StateError("fenced Git operation failed")
@@ -569,21 +575,25 @@ class Fence:
             )
         self.clean(job["repository"])
         folder = trusted_directory(Path(job["run"]))
-        result = subprocess.run(
-            [
-                *fence_command(),
-                "bundle",
-                "--repo",
-                job["repo"],
-                "--run",
-                str(folder / "io"),
-                "--branch",
-                job["branch"],
-            ],
-            cwd=folder,
-            capture_output=True,
-            env=host_environment(),
-        )
+        try:
+            result = subprocess.run(
+                [
+                    *fence_command(),
+                    "bundle",
+                    "--repo",
+                    job["repo"],
+                    "--run",
+                    str(folder / "io"),
+                    "--branch",
+                    job["branch"],
+                ],
+                cwd=folder,
+                capture_output=True,
+                env=host_environment(),
+                timeout=BUNDLE_TIMEOUT,
+            )
+        except subprocess.TimeoutExpired:
+            raise StateError("fenced bundle export failed") from None
         if result.returncode:
             raise StateError("fenced bundle export failed")
         with self.locked_clean(job["repository"], fetch=False) as clean:

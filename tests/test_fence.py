@@ -2,6 +2,7 @@
 
 import os
 from pathlib import Path
+from unittest.mock import Mock
 
 import pytest
 from test_fenced_runner import delivery  # noqa: F401
@@ -270,3 +271,40 @@ def test_git_deadline_kills_waiting_children(tmp_path, monkeypatch, auth):
     with pytest.raises(subprocess.TimeoutExpired):
         adapter.git(clean, 'fetch', auth=auth, timeout=0.15)
     assert time.monotonic() - started < 1
+
+
+@pytest.mark.parametrize('auth', [False, True])
+def test_git_default_limit_counts_from_git_start(tmp_path, monkeypatch, auth):
+    import subprocess
+    root = tmp_path / 'clean'
+    root.mkdir(mode=0o700)
+    adapter = fence.Fence(clean_root=root)
+    clean = adapter.clean('example/repo')
+    clean.mkdir(mode=0o700)
+    calls = []
+    def run(command, **kwargs):
+        calls.append(kwargs)
+        raise subprocess.TimeoutExpired(command, kwargs['timeout'], 'secret-output')
+    monkeypatch.setattr(fence.subprocess, 'run', run)
+    monkeypatch.setattr(fence, 'github_environment', lambda repos: {})
+    with pytest.raises(state.StateError, match='^fenced Git timed out$') as error:
+        adapter.git(clean, 'fetch', 'secret-argument', auth=auth)
+    assert [call['timeout'] for call in calls] == [300]
+    assert 'secret' not in str(error.value) and error.value.__suppress_context__
+
+
+def test_bundle_export_time_out_is_refused(tmp_path, monkeypatch):
+    import subprocess
+    root = tmp_path / 'clean'
+    root.mkdir(mode=0o700)
+    run = tmp_path / 'run'
+    run.mkdir(mode=0o700)
+    adapter = fence.Fence(clean_root=root)
+    launch = Mock(side_effect=subprocess.TimeoutExpired(['fence', 'secret-argument'], 300))
+    monkeypatch.setattr(fence.subprocess, 'run', launch)
+    job = dict(branch='slice/x', default='main', repository='example/repo',
+               run=str(run), repo=str(tmp_path / 'copy'))
+    with pytest.raises(state.StateError, match='^fenced bundle export failed$') as error:
+        adapter.publish(job, dict(branch='slice/x'))
+    assert launch.call_args.kwargs['timeout'] == 300
+    assert error.value.__suppress_context__

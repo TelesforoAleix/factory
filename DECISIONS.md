@@ -392,3 +392,17 @@ copy is in place after a crash. A copy with commits on top of `next` also ends t
 renewal: the turn after the crash may run without a check, and dropping `next` then
 would refuse every later delivery. A failed renewal does not stop a turn. This replaces
 what the entry of 2026-12-10 on repository copies says about the planning clone.
+
+## 2026-12-11 — Every git and GitHub call has a time limit
+
+A runner pass holds the one lock for all records and makes its git and `gh` calls
+inside it, and none of them had a time limit: one hung call stopped Factory, the
+commands and Workshop's writes. Each call now has one. A `gh` attempt has 60 seconds;
+a read that runs out counts as a failed attempt, and a write that runs out is not
+sent again but raises a GitHub read failure, so the slice is tried in the next pass.
+That is safe because opening a PR first looks for an open one and a merge first reads
+the PR's state. The briefs pull has 60 seconds and fails the pass. Fenced and planning
+Git without a caller's limit, and bundle exports, have 300 seconds; local reads 30 to
+60 seconds; a chat turn's launch 1500 seconds, above the launcher's own 20 minutes,
+and each cleanup 120 seconds. The limits are constants, not settings, and no thread or
+new retry was added. Messages name the step, never the command's arguments or output.

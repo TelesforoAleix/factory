@@ -55,10 +55,15 @@ def export_tree(clone, destination, ref, *, markdown_only=False, owner_uid=None,
     """Only trusted clone Git; omit links and reject unsafe archive entries."""
     _trusted_export_clone(clone, owner_uid)
     safe = ['-c', f'safe.directory={clone}'] if owner_uid is not None else []
-    result = subprocess.run(['git', '-C', str(clone), *safe, '-c', 'core.hooksPath=/dev/null',
-                             '-c', 'core.fsmonitor=false', 'archive', '--format=tar', ref],
-                            capture_output=True, check=True, env=host_environment(),
-                            **({"timeout": timeout} if timeout is not None else {}))
+    try:
+        result = subprocess.run(['git', '-C', str(clone), *safe, '-c', 'core.hooksPath=/dev/null',
+                                 '-c', 'core.fsmonitor=false', 'archive', '--format=tar', ref],
+                                capture_output=True, check=True, env=host_environment(),
+                                timeout=timeout if timeout is not None else LOCAL_GIT_TIMEOUT)
+    except subprocess.TimeoutExpired:
+        if timeout is not None:
+            raise
+        raise StateError('Export timed out') from None
     with tarfile.open(fileobj=io.BytesIO(result.stdout)) as archive:
         members = []
         for member in archive.getmembers():
@@ -77,6 +82,9 @@ def export_tree(clone, destination, ref, *, markdown_only=False, owner_uid=None,
         return archive.pax_headers.get('comment')
 
 
+LOCAL_GIT_TIMEOUT = 60
+TURN_TIMEOUT = 1500  # Above the launcher's own 20-minute limit.
+CLEANUP_TIMEOUT = 120
 UI_DOCS = Path(os.environ.get('CPLANE_UI_DOCS', '/var/lib/factory/ui-docs'))
 
 
@@ -90,11 +98,15 @@ class DocumentExporter:
     def refresh(self):
         owner_uid = _briefs_owner_uid()
         _trusted_export_clone(self.clone, owner_uid)
-        head = subprocess.run(
-            ['git', '-C', str(self.clone), '-c', f'safe.directory={self.clone}',
-             '-c', 'core.hooksPath=/dev/null',
-             '-c', 'core.fsmonitor=false', 'rev-parse', '--verify', 'HEAD^{commit}'],
-            capture_output=True, check=True, text=True, env=host_environment()).stdout.strip()
+        try:
+            head = subprocess.run(
+                ['git', '-C', str(self.clone), '-c', f'safe.directory={self.clone}',
+                 '-c', 'core.hooksPath=/dev/null',
+                 '-c', 'core.fsmonitor=false', 'rev-parse', '--verify', 'HEAD^{commit}'],
+                capture_output=True, check=True, text=True, env=host_environment(),
+                timeout=LOCAL_GIT_TIMEOUT).stdout.strip()
+        except subprocess.TimeoutExpired:
+            raise StateError('Export HEAD read timed out') from None
         if head == self.head:
             return False
         parent = self.destination.parent
@@ -355,9 +367,18 @@ def _execute_turn(turn, store, accounting):
                                    Documents(UI_DOCS))
                     if turn['session'].get('kind') in WORKSHOP_KINDS else nullcontext())
         with workshop:
-            result = subprocess.run(command,
-                                    stdin=subprocess.DEVNULL, capture_output=True, text=True,
-                                    env=host_environment())
+            try:
+                result = subprocess.run(command,
+                                        stdin=subprocess.DEVNULL, capture_output=True, text=True,
+                                        env=host_environment(), timeout=TURN_TIMEOUT)
+            except subprocess.TimeoutExpired:
+                result = None
+        if result is None:
+            accounting['ended'] = time.time()
+            LOG.error('Session turn %s timed out', turn['id'])
+            cleanup_interrupted_turn(turn)
+            store.finish_session_turn(turn, 'Turn timed out after 20 minutes.', failed=True)
+            return
         accounting['output'] = result.stdout
         accounting['ended'] = time.time()
         if result.returncode == 125:
@@ -394,8 +415,11 @@ def _execute_turn(turn, store, accounting):
 
 
 def cleanup_interrupted_turn(turn):
-    subprocess.run([*fence.fence_command(), 'session-cleanup', str(turn['id'])], check=True,
-                   stdout=subprocess.DEVNULL)
+    try:
+        subprocess.run([*fence.fence_command(), 'session-cleanup', str(turn['id'])], check=True,
+                       stdout=subprocess.DEVNULL, timeout=CLEANUP_TIMEOUT)
+    except subprocess.TimeoutExpired:
+        raise CleanupError('Container cleanup timed out') from None
     run = RUNS / f'session-turn-{turn["id"]}'
     if run.exists():
         # Service termination closes the listener but can leave its directory
