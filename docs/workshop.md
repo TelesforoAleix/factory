@@ -228,3 +228,20 @@ The `ui-readonly` service runs this copy for the platform browser.
 
 A slice detail shows its install check verdict, report and time when recorded.
 The report is cleaned like the final message; slice lists do not carry it.
+
+## Failed and silent chats
+
+A failed turn's reply names the cause when the tool's output shows one, in a fixed
+sentence: `Codex has reached its usage limit.`, `Claude has reached its usage limit.`,
+`The Codex login on the node has ended.` or `The Claude login on the node has ended.`
+The tool's own text never reaches a reply, a notice or a log. Otherwise the reply is
+`The model tool exited with an error.` or `The model tool could not complete the turn.`,
+and a time-out keeps its own text. The failure notice carries that sentence and keeps its
+limit of one per chat and hour.
+
+A message nobody answers sends nothing, so each runner pass looks for an owner message
+queued or running for more than 45 minutes and appends one `owner-check`
+notice with `reason: chat-silent` and the text `<title>: no answer since <time>. The
+Director checks it.`, once per message. Automatic messages (a paused chat holds
+them on purpose) and legacy chats are left out. Home shows the notice like a failed
+chat and drops it once the chat has answered.

@@ -2456,6 +2456,11 @@ class Runner:
         run_records.review_outcome(self, job, item=item)
         return True
 
+    @staticmethod
+    def review_seconds(job):
+        ended, started = job.get("review_ended_at"), job.get("review_requested_at")
+        return max(0, int(ended - started)) if ended is not None and started is not None else 0
+
     def review_gate(self, item, job):
         """Whole-slice merges go on only after a pass on the current tip.
 
@@ -2471,14 +2476,23 @@ class Runner:
             retries = job.get("review_retries") or {}
             count = retries.get("count", 0) if retries.get("tip") == job["tip"] else 0
             if count:
+                seconds = self.review_seconds(job)
+                timeout = max(1, int(os.environ.get("CPLANE_REVIEW_TIMEOUT_SECONDS", "1200")))
+                ended = (
+                    f"it ran out of time after {seconds // 60} minutes"
+                    if seconds >= timeout
+                    else f"it ended after {seconds} seconds without a verdict"
+                )
+                quick = seconds <= 60 and retries.get("first", 0) <= 60 and retries.get("tip") == job["tip"]
                 self.attention(
                     item,
                     "escalation",
-                    f"{REVIEW_MISSING_TWICE} on {job['tip']}: the review failed or timed out again. "
-                    f"`cplane review {item['id']} pass` merges after CI and any owner approval.",
+                    f"{REVIEW_MISSING_TWICE} on {job['tip']}: {ended}. "
+                    f"`cplane review {item['id']} pass` merges after CI and any owner approval."
+                    + (" Check the reviewer's login on the node." if quick and "first" in retries else ""),
                 )
                 return False
-            job["review_retries"] = {"tip": job["tip"], "count": count + 1}
+            job["review_retries"] = {"tip": job["tip"], "count": count + 1, "first": self.review_seconds(job)}
             for key in self.REVIEW_KEYS:
                 job.pop(key, None)
             job["review_requested_at"] = self.instant.timestamp()
@@ -2957,6 +2971,8 @@ class Runner:
                     self.notices.append({"at": self.at, "id": period[0], "event": "unstuck",
                                          "text": f'"{next((item["title"] for item in self.data["slices"] if item["id"] == period[0]), period[0])}" is no longer stuck. Nothing to do.',
                                          "since": period[1], "rule": 2})
+            if state.postgres() and hasattr(state.store(self.path), "silent_chat_notices"):
+                self.notices.extend(state.store(self.path).silent_chat_notices(self.at))
             from . import digest
 
             local = self.instant.astimezone(digest.LOCAL)

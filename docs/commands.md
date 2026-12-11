@@ -81,7 +81,7 @@ that attention. It appends a notice, `Reviewed <id>: <first line of verdict>`.
 Setting new attention replaces any previous review.
 
 `review <id> pass` also works on a PR review escalation: attention whose body
-starts `Review still asks for fixes after one repair`, `Review missing twice` or
+starts `Review still asks for fixes after one repair`, `Review missing twice` (followed by how the review ended) or
 `Review asks for fixes; the slice run is not resumable`. There it accepts only the
 verdict `pass` and records it the same way. The runner then treats the current tip
 as reviewed and merges after CI and any owner approval; the class 4 and

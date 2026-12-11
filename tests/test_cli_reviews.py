@@ -117,7 +117,7 @@ def test_missing_review_is_retried_once_then_escalates(setup):
     r, api, gh, slice_run = opened(setup, 'Malformed verdict')
     job = r.jobs['voice/W1']
     assert 'review: missing' in events(r) and 'review: missing, retried' in events(r)
-    assert job['review_retries'] == {'tip': 'b' * 40, 'count': 1}
+    assert job['review_retries'] == {'tip': 'b' * 40, 'count': 1, 'first': 0}
     assert job['requests']['review-2']['request']['base_commit'] == 'b' * 40
     assert 'review_verdict' not in job
     gh.merge.assert_not_called()
@@ -129,6 +129,26 @@ def test_missing_review_is_retried_once_then_escalates(setup):
     r.run()
     gh.merge.assert_not_called()
     assert messages(api, slice_run) == []
+
+
+def test_missing_twice_says_how_it_ended(setup):
+    r, api, gh, _ = opened(setup, 'Malformed verdict')
+    api.finish(r.jobs['voice/W1']['requests']['review-2']['run_id'], body='Still malformed')
+    r.run()
+    body = item(r)['attention']['body']
+    assert body.startswith('Review missing twice on ' + 'b' * 40 + ': it ended after 0 seconds without a verdict. `cplane review ')
+    assert body.endswith("Check the reviewer's login on the node.")
+
+
+def test_missing_twice_after_a_time_out_names_minutes(setup):
+    from datetime import timedelta
+    from test_run_api_runner import NOW
+    r, api, gh, _ = opened(setup, 'Malformed verdict')
+    r.clock = lambda: NOW + timedelta(minutes=30)
+    r.run()
+    body = item(r)['attention']['body']
+    assert body.startswith('Review missing twice on ' + 'b' * 40 + ': it ran out of time after 30 minutes. `cplane review ')
+    assert "login" not in body
 
 
 def test_tests_only_move_after_pass_merges_without_new_review(setup):

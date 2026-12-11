@@ -96,7 +96,7 @@ def home_data(store, board, clean, view):
                        or datetime.fromisoformat(c['last_read_at']) < datetime.fromisoformat(n['at'])))
         duplicate = any(n.get('text', '').startswith('Decision: ' + identifier + '\n') for identifier in decisions)
         success = successes.get(n.get('chat'))
-        recovered = (n.get('reason') == 'chat-failed' and success
+        recovered = (n.get('reason') in ('chat-failed', 'chat-silent') and success
                      and datetime.fromisoformat(success) > datetime.fromisoformat(n['at']))
         decision = n.get('event') in ('owner-check', 'chat-failure') and unread and not duplicate and not recovered
         needs_help = c and c['kind'] in ('project', 'orchestrator')
