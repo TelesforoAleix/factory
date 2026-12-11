@@ -1,7 +1,6 @@
 """Database-driven fenced conversation turns. No web execution path."""
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import nullcontext
-import ctypes
 from datetime import datetime, timezone
 import fcntl
 import io
@@ -17,7 +16,7 @@ import tarfile
 import time
 
 from .fence import Fence, trusted_directory, host_environment, WORK_ROOT, own
-from . import handbook, prompts, run_records, skills
+from . import chat_workspace, handbook, prompts, run_records, skills
 from .workshop import WorkshopServer, KINDS as WORKSHOP_KINDS
 from factory_ui.documents import Documents
 from .planning import Planning, sessions_clean_root
@@ -52,13 +51,14 @@ def _trusted_export_clone(clone, owner_uid):
     return clone
 
 
-def export_tree(clone, destination, ref, *, markdown_only=False, owner_uid=None):
+def export_tree(clone, destination, ref, *, markdown_only=False, owner_uid=None, timeout=None):
     """Only trusted clone Git; omit links and reject unsafe archive entries."""
     _trusted_export_clone(clone, owner_uid)
     safe = ['-c', f'safe.directory={clone}'] if owner_uid is not None else []
     result = subprocess.run(['git', '-C', str(clone), *safe, '-c', 'core.hooksPath=/dev/null',
                              '-c', 'core.fsmonitor=false', 'archive', '--format=tar', ref],
-                            capture_output=True, check=True, env=host_environment())
+                            capture_output=True, check=True, env=host_environment(),
+                            **({"timeout": timeout} if timeout is not None else {}))
     with tarfile.open(fileobj=io.BytesIO(result.stdout)) as archive:
         members = []
         for member in archive.getmembers():
@@ -116,12 +116,7 @@ class DocumentExporter:
                 if self.destination.exists():
                     if not self.destination.is_dir():
                         raise StateError('Invalid document export destination')
-                    # Linux rename exchange leaves the public path present even
-                    # across a process crash. Both trees are plain directories.
-                    libc = ctypes.CDLL(None, use_errno=True)
-                    if libc.renameat2(-100, os.fsencode(tree), -100,
-                                      os.fsencode(self.destination), 2) != 0:
-                        raise OSError(ctypes.get_errno(), 'Document exchange failed')
+                    chat_workspace.exchange_directories(tree, self.destination)
                 else:
                     os.rename(tree, self.destination)
                 self.head = head
@@ -159,9 +154,7 @@ def workspace(session):
         info = folder.lstat()
         reusable = (retry_workspace or session.get('workspace_ready')) and session_directory(info)
         if reusable:
-            components = [folder / 'repos', *(folder / 'repos' / r.split('/')[1] for r in repositories)]
-            if session.get('area') != 'homelab':
-                components.append(folder / 'repos' / PLANNING_EXPORT)
+            components = [folder / 'repos']
             try:
                 for component in components:
                     info = component.lstat()
@@ -175,8 +168,7 @@ def workspace(session):
             retry_workspace = False
             session['workspace_ready'] = False
     if session['cli_session_id'] or session.get('workspace_ready') or retry_workspace:
-        # Never refresh or walk the workspace on resume. Only Factory-owned
-        # installed instructions may have their read modes repaired.
+        # Keep the installed instruction snapshot across provider rollovers.
         info = folder.lstat()
         if not session_directory(info):
             raise StateError('Workspace unavailable')
@@ -199,23 +191,7 @@ def workspace(session):
         if session.get('area') == 'homelab':
             Planning(session).prepare(folder / 'planning')
         else:
-            # Reuse the existing read-only repository mount contract. Repository
-            # The reserved export name is rejected in repository lists.
-            export_tree(BRIEFS, repos / PLANNING_EXPORT, 'HEAD', owner_uid=_briefs_owner_uid())
-            (repos / PLANNING_EXPORT).chmod(0o755)
             (folder / 'planning').symlink_to('repos/' + PLANNING_EXPORT)
-        adapter = repository_fence() if session['repositories'] else None
-        for repository in session['repositories']:
-            _, name = repository.split('/')
-            with adapter.locked_clean(repository) as clean:
-                head = adapter.git(clean, 'ls-remote', '--symref', 'origin', 'HEAD', auth=True).stdout
-                match = re.search(r'^ref: refs/heads/([^\s]+)\s+HEAD$', head, re.M)
-                if not match:
-                    raise StateError('GitHub default branch unavailable')
-                commit = export_tree(clean, repos / name, f'refs/remotes/origin/{match[1]}')
-                if len(repositories) == 1:
-                    session['_starting_commit'] = commit
-                (repos / name).chmod(0o755)
         role = {'orchestrator': 'director', 'project': 'project-orchestrator',
                 'feature': 'project-orchestrator', 'secretary': 'secretary'}.get(session.get('kind'))
         names = session.get('skill_names') if session.get('skill_names') is not None else sorted(skills.DEFAULTS)
@@ -230,6 +206,9 @@ def workspace(session):
             own(folder / 'planning', 'work', recursive=True)
         os.chown(folder, -1, fence.CLI_GID)
         folder.chmod(0o1770)
+    chat_workspace.refresh(session, folder)
+    if not session_directory(folder.lstat()):
+        raise StateError('Workspace unavailable')
     paths = []
     for repository in session['repositories']:
         path = folder / 'repos' / repository.split('/')[1]
@@ -284,6 +263,8 @@ def turn_command(turn, folder, paths, run, *, accounting=None):
         loaded_prompts.append('homelab')
     if accounting is not None:
         accounting['context'] = run_records.chat_context(folder, session, loaded_prompts)
+    if session.get('_workspace_notice'):
+        prompt = session['_workspace_notice'] + '\n\n' + prompt
     return [*args, '--', *command, '--', prompt]
 
 

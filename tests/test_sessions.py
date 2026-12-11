@@ -106,6 +106,15 @@ def choices(request):
 @pytest.fixture(autouse=True)
 def synthetic_root(monkeypatch):
     monkeypatch.setattr('cplane.fence.ROOT_UID', os.getuid())
+    original = Path.lstat
+    def grouped(path):
+        info = original(path)
+        if path.parent == sessions.WORK_ROOT and path.name.removeprefix('session-').isdigit():
+            fields = list(info)
+            fields[5] = sessions.fence.CLI_GID
+            return os.stat_result(fields)
+        return info
+    monkeypatch.setattr(Path, 'lstat', grouped)
 
 
 def create(store, area='factory'):
@@ -340,7 +349,7 @@ def test_concurrent_claims_respect_global_capacity(pg_store):
 
 @pytest.mark.parametrize('resume_id', ['saved-id', None])
 @pytest.mark.parametrize('kind,tool', [(None, None), ('project', 'codex'), ('orchestrator', 'claude')])
-def test_session_exports_remote_default_and_resume_does_not_fetch(tmp_path, monkeypatch, resume_id, kind, tool):
+def test_session_exports_remote_default_and_resume_fetches_once(tmp_path, monkeypatch, resume_id, kind, tool):
     from cplane import fence
 
     source = tmp_path / 'source'
@@ -429,12 +438,15 @@ def test_session_exports_remote_default_and_resume_does_not_fetch(tmp_path, monk
     resumed_expected = (sorted(skills.DEFAULTS) if kind is None else
                         [skill['name'] for skill in selected if skill['name'] in skills.DEFAULTS])
     readable.assert_called_once_with(folder, resumed_expected)
-    assert calls == []
+    assert sum(args[0] == 'fetch' for args in calls) == 1
+    assert not any(args[0] == 'ls-remote' for args in calls)
     assert (folder / 'AGENTS.md').read_bytes() == original_instructions
     # A historical first turn can have failed before saving its CLI ID.
+    calls.clear()
     session.update(cli_session_id=None, workspace_ready=False, _restart=True)
     assert sessions.workspace(session) == (folder, paths)
-    assert calls == []
+    assert sum(args[0] == 'fetch' for args in calls) == 1
+    assert not any(args[0] == 'ls-remote' for args in calls)
     assert (folder / 'AGENTS.md').read_bytes() == original_instructions
 
 
@@ -506,6 +518,7 @@ def test_restart_removes_unsuitable_workspace(tmp_path, monkeypatch):
     def export(_clone, destination, _ref, **_kwargs):
         destination.mkdir()
     monkeypatch.setattr(sessions, 'export_tree', export)
+    monkeypatch.setattr(sessions.chat_workspace, 'local_git', lambda *args, **kwargs: 'a' * 40)
     monkeypatch.setattr(sessions.skills, 'install', lambda *_args: None)
     monkeypatch.setattr(sessions.os, 'chown', lambda *_args, **_kwargs: None)
     # This fixture substitutes direct ownership; real privilege checks have separate coverage.
@@ -540,6 +553,7 @@ def test_old_resume_workspace_resets_context(tmp_path, monkeypatch):
     monkeypatch.setattr(sessions, 'WORK_ROOT', tmp_path)
     monkeypatch.setattr(sessions, 'RUNS', tmp_path)
     monkeypatch.setattr(sessions, 'export_tree', lambda clone, dest, ref, **kwargs: dest.mkdir())
+    monkeypatch.setattr(sessions.chat_workspace, 'local_git', lambda *args, **kwargs: 'a' * 40)
     monkeypatch.setattr(sessions.skills, 'install', lambda *args: None)
     monkeypatch.setattr(sessions.fence, 'require_ownership_support', lambda: None)
     monkeypatch.setattr(sessions.os, 'chown', lambda *args, **kwargs: None)
@@ -622,6 +636,7 @@ def test_missing_ready_workspace_runs_fresh(tmp_path, monkeypatch, tool, resume)
     monkeypatch.setattr(sessions, 'WORK_ROOT', tmp_path)
     monkeypatch.setattr(sessions, 'RUNS', tmp_path)
     monkeypatch.setattr(sessions, 'export_tree', lambda clone, dest, ref, **kwargs: dest.mkdir())
+    monkeypatch.setattr(sessions.chat_workspace, 'local_git', lambda *args, **kwargs: 'a' * 40)
     monkeypatch.setattr(sessions.skills, 'install', lambda *args: None)
     monkeypatch.setattr(sessions.fence, 'require_ownership_support', lambda: None)
     monkeypatch.setattr(sessions.os, 'chown', lambda *args, **kwargs: None)

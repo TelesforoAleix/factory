@@ -76,6 +76,8 @@ def shorten_page(prefix, parts, tails=None):
 def state_page(session, features, slices, decisions, changes):
     parts = [[] for _ in HEADINGS]
     for item in slices:
+        if item['state'] in ('accepted', 'dropped'):
+            continue
         title = line(item['title'])
         entry = f"{item['id']}: {title} ({item['state']})"
         waiting_for = item.get('_waiting_for')
@@ -131,7 +133,7 @@ def prepare_slices(slices):
     result = []
     for item in slices:
         attention = item['attention']
-        unanswered = attention and (not attention['approved'] if attention['kind'] == 'merge'
+        unanswered = item['state'] not in ('accepted', 'dropped') and attention and (not attention['approved'] if attention['kind'] == 'merge'
                                     else attention['answer'] is None)
         result.append(dict(item, _waiting_for=recipient(item, attention) if unanswered else None))
     return result
@@ -150,7 +152,8 @@ def build(store, session, message_id):
     if session.get('kind') == 'feature':
         features = [f for f in features if session.get('feature') in (f['id'], *f['aliases'])]
     ids = {identifier for feature in features for identifier in (feature['id'], *feature['aliases'])}
-    slices = prepare_slices([item for item in store.page_state()['slices'] if item.get('feature_id') in ids])
+    slices = prepare_slices([item for item in store.page_state()['slices'] if item.get('feature_id') in ids or (
+        session.get('kind') not in ('project', 'feature') and not item.get('feature_id'))])
     decisions = {}
     for _, notice in store.notices():
         if notice.get('event') == 'workshop-decision':

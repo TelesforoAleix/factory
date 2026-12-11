@@ -177,3 +177,33 @@ def test_approved_merge_does_not_wait_for_owner():
     waiting = chat_context.state_page(session, [], items, [], []).split('Open work:')[0]
     assert 'F1a' not in waiting
     assert 'F1b: Needs approval (ready)' in waiting
+
+
+@pytest.mark.parametrize('state', ['accepted', 'dropped'])
+def test_finished_slice_never_waits(state):
+    item = slice_item('old', None, 'Finished', state=state, attention=attention('owner'))
+    assert not item['_waiting_for']
+    assert chat_context.state_page(dict(id=1), [], [item], [], []) == ''
+
+
+def test_all_projects_include_unfeatured_open_slices():
+    from unittest.mock import Mock
+    store = Mock()
+    store.connection.execute.return_value.fetchone.return_value = None
+    store.connection.execute.return_value.fetchall.return_value = []
+    store.feature_list.return_value = []
+    store.page_state.return_value = dict(slices=[
+        dict(id='open', title='Unfeatured', feature_id=None, state='ready', attention=None, log=[]),
+        dict(id='closed', title='Finished', feature_id=None, state='accepted', attention=attention('owner'), log=[])])
+    store.notices.return_value = []
+    for kind in ('orchestrator', 'secretary', 'legacy', 'manager'):
+        page = chat_context.build(store, dict(id=1, title='All', kind=kind), 1)
+        assert 'open: Unfeatured (ready)' in page
+        assert 'closed:' not in page
+    for kind in ('project', 'feature'):
+        assert 'Unfeatured' not in chat_context.build(store, dict(id=1, title='Scoped', kind=kind), 1)
+
+
+def test_finished_slice_ignored_even_with_precomputed_waiting():
+    item = dict(id='old', title='Finished', state='accepted', _waiting_for='owner')
+    assert chat_context.state_page(dict(id=1), [], [item], [], []) == ''

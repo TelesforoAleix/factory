@@ -117,6 +117,23 @@ chat after rollback; the migration is never reversed. See
 - **Backups.** The platform's `homelab-dump` dumps every database, including
   `factory`, daily, and the platform's restore rehearsal is the restore proof for it.
 
+## Chat export recovery
+
+The sessions service keeps each read-only copy's commit in the service-owned
+`repos/.commits.json`, replaced atomically with mode 644. An old copy without an
+entry is refreshed from an unknown commit; no migration is needed. A replacement
+is staged inside `repos` under a reserved `.refresh:` name and exchanged atomically
+with the published directory. Its swap journal identifies the incoming directory
+by device and inode, so the next refresh can finish a swap interrupted before the
+commit file was written, then remove the old tree. Refreshes never read agent
+writable planning or workspace files. The directory exchange is shared with the
+Workshop document exporter.
+
+Keep this metadata with the copies during recovery. Logs identify a failed refresh
+step without Git diagnostics, addresses or credentials. Existing chat messages,
+sessions and installed instructions survive refreshes. User-visible freshness and
+outage behaviour are in [repository copies](workshop.md#repository-copies).
+
 ## Runner loop and exports
 
 The `runner` service runs `cplane --actor runner run --every 60`: a pass, then a

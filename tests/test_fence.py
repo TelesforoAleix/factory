@@ -246,3 +246,27 @@ def test_trusted_work_root_sticky_exception(tmp_path, monkeypatch, mode, uid, is
     else:
         with pytest.raises(state.StateError, match='trusted directory'):
             fence.trusted_directory(path)
+
+
+@pytest.mark.parametrize('auth', [False, True])
+def test_git_deadline_kills_waiting_children(tmp_path, monkeypatch, auth):
+    import subprocess
+    import time
+    root = tmp_path / 'clean'
+    root.mkdir(mode=0o700)
+    adapter = fence.Fence(clean_root=root)
+    clean = adapter.clean('example/repo')
+    clean.mkdir(mode=0o700)
+    binary = tmp_path / 'bin'
+    binary.mkdir()
+    name = 'auth-helper' if auth else 'git'
+    program = binary / name
+    program.write_text('#!/bin/sh\nsleep 2\n')
+    program.chmod(0o755)
+    monkeypatch.setenv('PATH', str(binary) + ':' + os.environ['PATH'])
+    if auth:
+        monkeypatch.setattr(fence.sys, 'executable', str(program))
+    started = time.monotonic()
+    with pytest.raises(subprocess.TimeoutExpired):
+        adapter.git(clean, 'fetch', auth=auth, timeout=0.15)
+    assert time.monotonic() - started < 1

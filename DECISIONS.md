@@ -340,3 +340,17 @@ nullable reply-origin field separates owner replies from automatic replies when
 projecting waiting marks; old replies remain unknown. Node steps belong to the
 orchestrator even for installable repositories, unless addressed to the owner;
 failed installs stay with the owner.
+
+
+## 2026-12-10 — Refresh the repositories a chat reads before each turn
+
+Long-lived chats must read current code without losing their working memory.
+One workspace path refreshes each repository from the remote default `HEAD` in
+one fetch and refreshes the read-only planning copy from the local briefs clone.
+Directory exchange keeps published copies intact, with a service-owned commit
+file and a swap journal for interrupted replacements. Resumed sessions receive
+bounded changed-file notices; all sessions receive a stale-copy notice after a
+refresh failure. A 30-second budget includes authentication and Git; an occupied
+clone lock falls back immediately. Other repositories continue refreshing. A
+missing required copy prevents the turn. No refresh touches the writable
+Home Lab planning clone or the installed instruction snapshot.
