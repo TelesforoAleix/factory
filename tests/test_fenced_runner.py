@@ -14,7 +14,7 @@ import pytest
 
 from cplane import deny, executors, fence, review, state
 from cplane.executors import Processes, command
-from cplane.runner import Git, GitHub
+from cplane.runner import Git, GitHub, GitHubReadError
 
 
 @pytest.fixture
@@ -711,3 +711,56 @@ def test_review_fetch_and_clone_hold_clean_lock(delivery, monkeypatch):
     result = review.prepare(d['adapter'], d['job'], 'review-lock-test')
     assert result['tip'] == d['tip']
     assert {'fetch', 'rev-parse', 'merge-base', 'update-ref', 'clone'} <= set(calls)
+
+
+def test_fenced_gh_read_time_out_is_an_attempt(delivery, monkeypatch):
+    sleep = Mock()
+    monkeypatch.setattr(time, 'sleep', sleep)
+    expired = subprocess.TimeoutExpired(['gh', 'secret-argument'], 60, 'secret-output')
+    run = Mock(side_effect=[expired, expired, subprocess.CompletedProcess([], 0, 'ok', '')])
+    monkeypatch.setattr(subprocess, 'run', run)
+    assert GitHub().call('example/repo', 'pr', 'view', '1') == 'ok'
+    assert run.call_count == 3
+    assert all(call.kwargs['timeout'] == 60 for call in run.call_args_list)
+    assert sleep.call_count == 2
+    run.reset_mock(side_effect=True)
+    run.side_effect = expired
+    with pytest.raises(GitHubReadError, match='^gh operation timed out$') as error:
+        GitHub().call('example/repo', 'pr', 'view', '1')
+    assert run.call_count == 3
+    assert error.value.__cause__ is None and error.value.__suppress_context__
+    assert 'secret' not in str(error.value)
+
+
+@pytest.mark.parametrize('args', [('pr', 'create'), ('pr', 'merge', '1'),
+                                  ('api', '-X', 'PUT', 'repos/example/repo/pulls/1/update-branch')])
+def test_fenced_gh_write_time_out_is_sent_once(delivery, monkeypatch, args):
+    monkeypatch.setattr(time, 'sleep', Mock())
+    run = Mock(side_effect=subprocess.TimeoutExpired(['gh', 'secret-argument'], 60, 'secret-output'))
+    monkeypatch.setattr(subprocess, 'run', run)
+    with pytest.raises(GitHubReadError, match='^gh operation timed out$') as error:
+        GitHub().call('example/repo', *args)
+    assert run.call_count == 1
+    assert 'secret' not in str(error.value) and error.value.__suppress_context__
+
+
+def test_fenced_pr_edit_time_out_is_not_an_edit_failure(monkeypatch):
+    gh = GitHub()
+    def call(repo, *args):
+        if args[:2] == ('pr', 'list'):
+            return '[{"number": 7}]'
+        raise GitHubReadError('gh operation timed out')
+    monkeypatch.setattr(gh, 'call', call)
+    with pytest.raises(GitHubReadError, match='^gh operation timed out$'):
+        gh.open('example/repo', dict(branch='slice/x', title='T', body='B'))
+
+
+def test_briefs_pull_time_out(tmp_path, monkeypatch):
+    clone = tmp_path / 'briefs'
+    (clone / '.git').mkdir(parents=True)
+    run = Mock(side_effect=subprocess.TimeoutExpired(['git', 'secret-argument'], 60, 'secret-output'))
+    monkeypatch.setattr(subprocess, 'run', run)
+    with pytest.raises(state.StateError, match='^briefs pull timed out$') as error:
+        Git().pull(clone / 'slices.json')
+    assert run.call_args.kwargs['timeout'] == 60
+    assert error.value.__suppress_context__

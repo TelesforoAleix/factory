@@ -99,10 +99,16 @@ def recover(repos, commits):
 def local_git(clone, *args, owner_uid=None, timeout=None):
     from . import sessions
     sessions._trusted_export_clone(clone, owner_uid)
-    return subprocess.run(
-        ['git', '-C', str(clone), '-c', f'safe.directory={clone}',
-         '-c', 'core.hooksPath=/dev/null', '-c', 'core.fsmonitor=false', *args],
-        capture_output=True, check=True, text=True, env=sessions.host_environment(), timeout=timeout).stdout
+    try:
+        return subprocess.run(
+            ['git', '-C', str(clone), '-c', f'safe.directory={clone}',
+             '-c', 'core.hooksPath=/dev/null', '-c', 'core.fsmonitor=false', *args],
+            capture_output=True, check=True, text=True, env=sessions.host_environment(),
+            timeout=timeout if timeout is not None else sessions.LOCAL_GIT_TIMEOUT).stdout
+    except subprocess.TimeoutExpired:
+        if timeout is not None:
+            raise
+        raise StateError('Local Git timed out') from None
 
 
 def moved(name, old, new, git):

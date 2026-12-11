@@ -481,3 +481,15 @@ def test_home_lab_proxy_returns_safe_error(monkeypatch, failure):
     assert result.status_code == 502 and result.json == {'error': 'Home Lab unavailable'}
     if failure == 'scheme':
         fetch.assert_not_called()
+
+
+def test_cleanup_that_does_not_return_is_a_failed_cleanup(monkeypatch):
+    calls = []
+    def run(args, **kwargs):
+        calls.append(args[-1])
+        assert kwargs['timeout'] == 120
+        raise subprocess.TimeoutExpired(args, kwargs['timeout'])
+    monkeypatch.setattr(models.subprocess, 'run', run)
+    with pytest.raises(subprocess.TimeoutExpired):
+        models.cleanup_runs([['stop', 'models-a'], ['stop', 'models-b']])
+    assert calls == ['models-a', 'models-b']

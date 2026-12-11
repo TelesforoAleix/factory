@@ -116,6 +116,42 @@ Their private adapter stops at the PR boundary, runs sealed grading and deletes
 the attempt branch; it never opens a PR or changes scheduler slices. Chats retain
 the sessions service and launcher. The deny-list mount still protects PR metadata.
 
+## GitHub calls and Git time limits
+
+A pass holds the one lock for all records while it calls git and `gh`, so every
+such call has a time limit and a hung call cannot stop Factory, the commands or
+Workshop's writes.
+
+- **`gh` calls:** each attempt has 60 seconds. A read that runs out of time is a
+  failed attempt: it waits 5 seconds and tries again, three attempts in all. When
+  the last read attempt runs out of time, and at once for a write, the call raises
+  `gh operation timed out` as a GitHub read failure. A write is never sent twice
+  in one call. The slice is tried again in the next pass; the other slices of the
+  pass go on, and after 25 minutes of failures the runner raises attention. This is
+  safe for writes because opening a PR first looks for an open PR of the branch and
+  a merge first reads the PR's state. A timed-out PR edit is not turned into
+  `PR edit failed`.
+- **Briefs pull:** 60 seconds, then `briefs pull timed out`, which fails the pass
+  ([operations](operations.md#runner-loop-and-exports)).
+- **Fenced Git** (clean clones): a command without a caller's limit has 300 seconds
+  from its own start, then `fenced Git timed out`; the App login stays in the
+  process. A caller that passes a limit, such as a chat's repository refresh, keeps
+  its own deadline. The bundle export of a delivery has 300 seconds and is refused
+  like a failed bundle.
+- **Planning Git:** a command without a caller's limit has 300 seconds and fails
+  with the message of its step; the planning bundle has 300 seconds and is refused
+  like a failed bundle.
+- **Local reads:** chat repository reads and exports 60 seconds, the briefs `HEAD`
+  read of the document export 60 seconds, a run record's starting commit 30 seconds
+  (none on failure).
+- **Chats:** a turn's launch has 1500 seconds, above the launcher's own 20 minutes;
+  when it runs out the turn ends with `Turn timed out after 20 minutes.` after the
+  session cleanup. Each session cleanup and each model probe cleanup has 120
+  seconds; running out is a failed cleanup.
+
+No message, log line or record carries a timed-out command's arguments, output or
+environment.
+
 ## Failing passes and the heartbeat
 
 `run_loop` prints `cplane: run failed: <ExceptionClass>` for a failed pass, never the

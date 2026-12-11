@@ -735,3 +735,56 @@ def test_context_loaded_only_for_fresh_turn_after_workspace(tmp_path, monkeypatc
     else:
         store.fresh_session_context.assert_called_once_with(turn)
         assert prompt == 'End of the background.\n\nCurrent message:\nyes'
+
+
+def test_turn_launch_that_does_not_return_ends_the_turn(tmp_path, monkeypatch):
+    store = Mock()
+    store.fresh_session_context.return_value = 'background'
+    turn = dict(id=5, text='synthetic', session=dict(tool='codex', model='synthetic', effort='medium', cli_session_id=None))
+    monkeypatch.setattr(sessions, 'workspace', lambda _: (tmp_path, []))
+    monkeypatch.setattr(sessions, 'RUNS', tmp_path)
+    recorded = []
+    monkeypatch.setattr(sessions.run_records, 'chat_record', lambda store, turn, accounting: recorded.append(accounting))
+    calls = []
+    def run(args, **kwargs):
+        calls.append((args, kwargs))
+        if 'session-cleanup' in args:
+            return subprocess.CompletedProcess(args, 0)
+        raise subprocess.TimeoutExpired(args, kwargs['timeout'], 'secret-output')
+    monkeypatch.setattr(sessions.subprocess, 'run', run)
+    sessions.execute_turn(turn, store)
+    assert calls[0][1]['timeout'] == 1500
+    assert calls[1][0][-2:] == ['session-cleanup', '5'] and calls[1][1]['timeout'] == 120
+    assert store.finish_session_turn.call_args.args[1] == 'Turn timed out after 20 minutes.'
+    assert store.finish_session_turn.call_args.kwargs['failed']
+    assert recorded[0].get('output') is None and 'ended' in recorded[0]
+
+
+def test_cleanup_that_does_not_return_is_a_failed_cleanup(tmp_path, monkeypatch):
+    monkeypatch.setattr(sessions, 'RUNS', tmp_path)
+    def run(args, **kwargs):
+        raise subprocess.TimeoutExpired(args, kwargs['timeout'], 'secret-output')
+    monkeypatch.setattr(sessions.subprocess, 'run', run)
+    with pytest.raises(sessions.CleanupError) as error:
+        sessions.cleanup_interrupted_turn(dict(id=7))
+    assert 'session-cleanup' not in str(error.value) and error.value.__suppress_context__
+
+
+def test_document_reads_that_do_not_return(tmp_path, monkeypatch):
+    monkeypatch.setattr(sessions, '_trusted_export_clone', lambda clone, owner_uid: clone)
+    monkeypatch.setattr(sessions, '_briefs_owner_uid', lambda: None)
+    limits = []
+    def run(args, **kwargs):
+        limits.append(kwargs['timeout'])
+        raise subprocess.TimeoutExpired(args, kwargs['timeout'], 'secret-output')
+    monkeypatch.setattr(sessions.subprocess, 'run', run)
+    with pytest.raises(sessions.StateError) as error:
+        sessions.export_tree(tmp_path / 'secret-clone', tmp_path / 'export', 'HEAD')
+    assert 'secret' not in str(error.value) and error.value.__suppress_context__
+    with pytest.raises(subprocess.TimeoutExpired):
+        sessions.export_tree(tmp_path / 'secret-clone', tmp_path / 'export', 'HEAD', timeout=5)
+    with pytest.raises(sessions.StateError) as error:
+        sessions.DocumentExporter(tmp_path / 'secret-clone', tmp_path / 'docs').refresh()
+    assert 'secret' not in str(error.value) and error.value.__suppress_context__
+    assert limits == [60, 5, 60]
+    assert not (tmp_path / 'export').exists()

@@ -116,7 +116,7 @@ def starting_commit(repository):
     try:
         result = subprocess.run(['git', '-C', str(repository), '-c', 'core.hooksPath=/dev/null',
                                  '-c', 'core.fsmonitor=false', 'rev-parse', '--verify', 'HEAD^{commit}'],
-                                capture_output=True, text=True)
+                                capture_output=True, text=True, timeout=30)
         return result.stdout.strip() if result.returncode == 0 else None
     except Exception:
         return None

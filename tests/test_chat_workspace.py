@@ -960,3 +960,19 @@ def test_copy_that_a_turn_needs_is_missing_renews_no_planning(chat, monkeypatch)
     chat['session']['repositories'] = []
     sessions.workspace(chat['session'])
     assert renewed.call_args.args[:2] == (chat['session'], folder)
+
+
+def test_local_git_that_does_not_return(tmp_path, monkeypatch):
+    from cplane import chat_workspace
+    monkeypatch.setattr(sessions, '_trusted_export_clone', lambda clone, owner_uid: clone)
+    limits = []
+    def run(args, **kwargs):
+        limits.append(kwargs['timeout'])
+        raise subprocess.TimeoutExpired(args, kwargs['timeout'], 'secret-output')
+    monkeypatch.setattr(chat_workspace.subprocess, 'run', run)
+    with pytest.raises(sessions.StateError) as error:
+        chat_workspace.local_git(tmp_path / 'secret-clone', 'rev-parse', 'HEAD')
+    assert 'secret' not in str(error.value) and error.value.__suppress_context__
+    with pytest.raises(subprocess.TimeoutExpired):
+        chat_workspace.local_git(tmp_path / 'secret-clone', 'rev-parse', 'HEAD', timeout=5)
+    assert limits == [60, 5]

@@ -56,7 +56,7 @@ def cleanup_runs(commands):
         try:
             subprocess.run([*fence.fence_command(), *command], check=True,
                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                           env=fence.host_environment())
+                           env=fence.host_environment(), timeout=120)
         except (OSError, subprocess.SubprocessError) as error:
             failure = failure or error
     if failure is not None:
