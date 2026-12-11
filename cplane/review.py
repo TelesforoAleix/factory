@@ -17,8 +17,7 @@ def validate(answer, *, store=None, job=None):
     if not VALIDATOR.is_valid(answer):
         raise StateError('invalid review: expected pass with title/body or fix with tickets/test_files')
     if answer['verdict'] == 'fix':
-        cut.validate_plan({**{key: answer[key] for key in ('tickets', 'test_files')},
-                           'node_steps': None})
+        cut.check_paths(answer)
 
     if store is not None and job is not None:
         from .run_records import outcome
@@ -50,6 +49,25 @@ def prepare(adapter, previous, copy_id):
         fence.own(copy, 'work', recursive=True)
         return {**{key: previous[key] for key in ('repository', 'branch', 'base', 'default')},
                 'repo': str(copy), 'tip': tip}
+
+
+def verdict(body):
+    """Read a slice review's answer. A "fix" is never lost to a format error.
+
+    Extra fields on a pass are dropped. A fix whose tickets do not match the schema
+    becomes one ticket that carries the reviewer's whole answer.
+    """
+    try:
+        answer = parse(body)
+        if answer.get('verdict') == 'pass':
+            answer = {key: answer[key] for key in ('verdict', 'title', 'body') if key in answer}
+        validate(answer)
+        return answer
+    except StateError:
+        if not re.search(r'"verdict"\s*:\s*"fix"', body):
+            raise
+    return {'verdict': 'fix', 'test_files': [], 'tickets': [
+        {'title': 'The review asks for a fix', 'files': ['.'], 'change': body.strip(), 'check': ''}]}
 
 
 def planner_change(args):

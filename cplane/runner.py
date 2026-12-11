@@ -2421,8 +2421,7 @@ class Runner:
                 if record.get("status") in ("done", "waiting") and final.get(
                     "kind"
                 ) in ("handover", "waiting"):
-                    answer = reviewer.parse(final["body"])
-                    reviewer.validate(answer)
+                    answer = reviewer.verdict(final["body"])
             except (ValueError, KeyError, state.StateError):
                 answer = None
         if expired:

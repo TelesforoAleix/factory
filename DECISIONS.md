@@ -417,3 +417,12 @@ nobody answers (an owner message queued or running over 45 minutes) raises one `
 `reason: chat-silent`. `Review missing twice` now says how the second attempt ended and
 suggests checking the reviewer's login when both ended within 60 seconds. No new event,
 migration or retry was added.
+
+## 2026-12-11 — A review's "fix" is never lost to a format error
+
+Between 2026-12-03 and 2026-12-11 six of nineteen `fix` verdicts did not match the review
+schema, were logged as `review: missing` and were replaced by another review, which could
+pass. The main cause was the schema itself: it refused an empty `test_files`, while a
+repair that touches only documents has none. An empty list is now valid, and a readable
+`fix` with any other format error becomes one ticket carrying the whole answer. A pass
+keeps its strict title and body; extra fields on it are dropped.

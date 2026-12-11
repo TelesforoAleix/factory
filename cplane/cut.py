@@ -64,6 +64,10 @@ def validate_plan(plan):
         elif error.validator == "required":
             location = next((key for key in error.validator_value if key not in error.instance), "plan")
         raise StateError(f"invalid plan: {location}")
+    check_paths(plan)
+
+
+def check_paths(plan):
     for name, paths in [("test_files", plan["test_files"])]+[(f"tickets position {i} files", ticket["files"]) for i, ticket in enumerate(plan["tickets"], 1)]:
         for path in paths:
             parsed = PurePosixPath(path)

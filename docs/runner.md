@@ -84,6 +84,9 @@ own blocking review and repair and is not gated here.
   `owner-check` notice (`reason: chat-silent`, id `chat:<id>`) for an owner message
   queued or running for more than 45 minutes, once per message; automatic messages
   and legacy chats are left out.
+- **A format error never turns a `fix` into `missing`:** extra fields on a pass are
+  dropped; a fix whose tickets do not match the schema becomes one ticket carrying
+  the reviewer's whole answer. `missing` means no verdict could be read.
 - **Override:** `cplane review <id> pass` on any of these three escalations records
   the orchestrator's pass. The runner clears the attention, logs
   `review: pass recorded by <actor>`, saves the pass for the current tip in the job
