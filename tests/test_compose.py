@@ -109,7 +109,7 @@ def test_contained_services():
     for name, service in config['services'].items():
         # Reject alternate Compose mechanisms (extends, lifecycle hooks, API
         # socket injection, etc.) that could bypass the reviewed fields below.
-        fields = {'image', 'read_only', 'tmpfs', 'cap_drop', 'security_opt',
+        fields = {'image', 'init', 'read_only', 'tmpfs', 'cap_drop', 'security_opt',
                   'mem_limit', 'pids_limit', 'restart', 'logging', 'networks',
                   'user', 'command', 'environment', 'volumes', 'healthcheck'}
         if name in ('ui', 'ui-readonly', 'sessions', 'runner'):
@@ -120,6 +120,7 @@ def test_contained_services():
             fields.add('group_add')
         assert set(service) == fields
         assert service['image'] == IMAGE
+        assert service['init'] is True
         assert service['command'] == COMMANDS['ui' if name == 'ui-readonly' else name]
         assert service['user'] == USERS[name]
         assert int(service['user'].split(':')[0]) != 0

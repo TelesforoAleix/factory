@@ -3,6 +3,7 @@
 services:
   ui:
     image: homelab-deployer-factory:${HOMELAB_DEPLOY_TAG:?commit required}
+    init: true
     read_only: true
     tmpfs: [/tmp]
     cap_drop: [ALL]
@@ -58,6 +59,7 @@ services:
       start_period: 20s
   ui-readonly:
     image: homelab-deployer-factory:${HOMELAB_DEPLOY_TAG:?commit required}
+    init: true
     read_only: true
     tmpfs: [/tmp]
     cap_drop: [ALL]
@@ -112,6 +114,7 @@ services:
       start_period: 20s
   intake:
     image: homelab-deployer-factory:${HOMELAB_DEPLOY_TAG:?commit required}
+    init: true
     read_only: true
     tmpfs: [/tmp]
     cap_drop: [ALL]
@@ -157,6 +160,7 @@ services:
       start_period: 20s
   sessions:
     image: homelab-deployer-factory:${HOMELAB_DEPLOY_TAG:?commit required}
+    init: true
     read_only: true
     tmpfs: [/tmp]
     cap_drop: [ALL]
@@ -286,6 +290,7 @@ services:
       start_period: 20s
   runner:
     image: homelab-deployer-factory:${HOMELAB_DEPLOY_TAG:?commit required}
+    init: true
     read_only: true
     tmpfs: [/tmp]
     cap_drop: [ALL]

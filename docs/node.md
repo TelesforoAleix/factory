@@ -82,7 +82,8 @@ The service accounts are `factory-sessions` 21011:21011 and `factory-runner`
 21010:21010. The image includes both accounts with home
 `/tmp` and no login shell, so SSH and Python can resolve these UIDs. These are
 distinct from fence agent UID/GID 21000:21000 and proxy UID 21001. Every service
-has a read-only root, tmpfs `/tmp`,
+has `init: true`, so Docker's init program is process 1 and collects orphaned processes such as those `gh` leaves behind, which would otherwise each hold a process slot until restart.
+Every service also has a read-only root, tmpfs `/tmp`,
 all capabilities dropped, no-new-privileges, journald logging and
 `restart: unless-stopped`. UI, intake and sessions each have 512 MiB memory and
 128 PIDs; runner has 1 GiB and 256 PIDs. These limits cover service processes;

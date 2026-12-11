@@ -996,15 +996,15 @@
         {
           "path": "compose.yaml",
           "lines": [
-            187,
-            187
+            191,
+            191
           ]
         },
         {
           "path": "compose.yaml",
           "lines": [
-            190,
-            192
+            194,
+            196
           ]
         }
       ]
@@ -1021,8 +1021,8 @@
         {
           "path": "compose.yaml",
           "lines": [
-            300,
-            305
+            305,
+            310
           ]
         },
         {
@@ -1385,29 +1385,29 @@
         {
           "path": "compose.yaml",
           "lines": [
-            59,
-            60
+            60,
+            61
           ]
         },
         {
           "path": "compose.yaml",
           "lines": [
-            113,
-            114
+            115,
+            116
           ]
         },
         {
           "path": "compose.yaml",
           "lines": [
-            158,
-            159
+            161,
+            162
           ]
         },
         {
           "path": "compose.yaml",
           "lines": [
-            287,
-            288
+            291,
+            292
           ]
         }
       ]
@@ -1431,15 +1431,15 @@
         {
           "path": "compose.yaml",
           "lines": [
-            14,
-            14
+            15,
+            15
           ]
         },
         {
           "path": "compose.yaml",
           "lines": [
-            61,
-            61
+            63,
+            63
           ]
         }
       ]
@@ -1631,29 +1631,29 @@
         {
           "path": "compose.yaml",
           "lines": [
-            59,
-            60
+            60,
+            61
           ]
         },
         {
           "path": "compose.yaml",
           "lines": [
-            113,
-            114
+            115,
+            116
           ]
         },
         {
           "path": "compose.yaml",
           "lines": [
-            158,
-            159
+            161,
+            162
           ]
         },
         {
           "path": "compose.yaml",
           "lines": [
-            287,
-            288
+            291,
+            292
           ]
         }
       ]
@@ -1934,8 +1934,8 @@
         {
           "path": "compose.yaml",
           "lines": [
-            322,
-            322
+            327,
+            327
           ]
         },
         {
@@ -2752,36 +2752,36 @@
         {
           "path": "compose.yaml",
           "lines": [
-            31,
-            33
+            32,
+            34
           ]
         },
         {
           "path": "compose.yaml",
           "lines": [
-            190,
-            190
+            194,
+            194
           ]
         },
         {
           "path": "compose.yaml",
           "lines": [
-            190,
-            192
+            194,
+            196
           ]
         },
         {
           "path": "compose.yaml",
           "lines": [
-            330,
-            330
+            335,
+            335
           ]
         },
         {
           "path": "compose.yaml",
           "lines": [
-            330,
-            332
+            335,
+            337
           ]
         }
       ]
@@ -3360,8 +3360,8 @@
         {
           "path": "docs/node.md",
           "lines": [
-            320,
-            331
+            321,
+            332
           ]
         }
       ]
@@ -3478,29 +3478,29 @@
         {
           "path": "compose.yaml",
           "lines": [
-            54,
-            54
+            55,
+            55
           ]
         },
         {
           "path": "compose.yaml",
           "lines": [
-            103,
-            108
+            105,
+            110
           ]
         },
         {
           "path": "compose.yaml",
           "lines": [
-            275,
-            281
+            279,
+            285
           ]
         },
         {
           "path": "compose.yaml",
           "lines": [
-            434,
-            439
+            439,
+            444
           ]
         },
         {
@@ -3531,29 +3531,29 @@
         {
           "path": "compose.yaml",
           "lines": [
-            49,
-            54
+            50,
+            55
           ]
         },
         {
           "path": "compose.yaml",
           "lines": [
-            103,
-            109
+            105,
+            111
           ]
         },
         {
           "path": "compose.yaml",
           "lines": [
-            275,
-            281
+            279,
+            285
           ]
         },
         {
           "path": "compose.yaml",
           "lines": [
-            434,
-            439
+            439,
+            444
           ]
         },
         {
@@ -3577,8 +3577,8 @@
         {
           "path": "compose.yaml",
           "lines": [
-            307,
-            307
+            312,
+            312
           ]
         }
       ]
@@ -4242,8 +4242,8 @@
         {
           "path": "docs/node.md",
           "lines": [
-            327,
-            331
+            328,
+            332
           ]
         }
       ]
@@ -7586,8 +7586,8 @@
         {
           "path": "compose.yaml",
           "lines": [
-            133,
-            133
+            136,
+            136
           ]
         },
         {
@@ -7677,15 +7677,15 @@
         {
           "path": "compose.yaml",
           "lines": [
-            23,
-            23
+            24,
+            24
           ]
         },
         {
           "path": "compose.yaml",
           "lines": [
-            44,
-            45
+            45,
+            46
           ]
         },
         {
