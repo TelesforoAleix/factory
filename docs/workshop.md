@@ -116,7 +116,7 @@ branch) from GitHub. The same workspace path refreshes resumed sessions, fresh
 sessions in existing folders and new folders. Gained repositories get a copy;
 lost ones are removed. Copies stay fixed throughout a running turn. Planning
 copies follow the local briefs clone's committed `HEAD`; a Home Lab chat's writable
-`planning` clone keeps its separate lifecycle.
+`planning` clone is [renewed](#the-writable-planning-copy).
 
 A resumed session starts its prompt with “The code you read changed since your
 last turn. Read a file again before you rely on it.” Each moved copy names the
@@ -132,6 +132,30 @@ refresh. A required repository without a copy fails the turn through normal chat
 recovery. Ownership, modes and links are checked before launch; the recorded run
 commit is the commit of the copy read that turn. For interrupted replacement,
 see [chat export recovery](operations.md#chat-export-recovery).
+
+### The writable planning copy
+
+A Home Lab chat commits in its own Git clone, `planning`. Before every turn the
+service fetches `main` into its clone of that chat. When `main` is what the copy last
+delivered, or was made from, nothing else happens. When `main` moved:
+
+- **Everything is delivered.** A new clone of `main` takes the place of `planning`,
+  and the old one becomes `planning.previous`; an older `planning.previous` is
+  removed. The notice names the move as for the other copies. Every session, also a
+  fresh one, reads: “Changes that were not committed are only in planning.previous,
+  until the next renewal.”
+- **The copy holds commits that are not delivered.** It stays as it is, and the chat
+  reads: “Your planning copy stays at `<commit>`: it holds commits that are not
+  delivered. Solve the delivery first.”
+
+A chat's own delivery moves `main` away from its copy when it had to be rebased, so
+the next turn renews the copy. Nothing is pushed before a turn. When GitHub does not
+answer within 30 seconds or a step fails, the turn runs on the copy it has, with the
+same “could not be updated” line as the other copies. To get an uncommitted file
+back, the chat copies it out of `planning.previous`; it must not put that folder in the
+place of `planning`, because its history is older than the last delivery. The names
+`planning.next` and `planning.previous` belong to the service. For an interrupted
+renewal, see [planning copy recovery](operations.md#planning-copy-recovery).
 
 ## Automatic turns
 

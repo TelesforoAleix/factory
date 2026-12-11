@@ -903,8 +903,9 @@ def test_failure_without_instructions_fails_the_turn(live, stage):
 @pytest.mark.parametrize('lost', [False, True])
 def test_home_lab_planning_stays_and_a_lost_folder_is_prepared_again(live, monkeypatch, lost):
     monkeypatch.setattr(sessions, 'own', lambda *args, **kwargs: None)
-    prepared = []
+    prepared, refreshed = [], []
     class Planning:
+        moved = waiting = None
         def __init__(self, session):
             self.clean = live['work'] / 'planning-clone'
         def prepare(self, destination):
@@ -913,6 +914,8 @@ def test_home_lab_planning_stays_and_a_lost_folder_is_prepared_again(live, monke
             destination.mkdir()
             (destination / 'plan.md').write_text('committed')
             prepared.append(destination)
+        def refresh(self, folder, runs):
+            refreshed.append((folder, runs))
         def deliver(self, copy, run):
             return []
     monkeypatch.setattr(sessions, 'Planning', Planning)
@@ -920,6 +923,7 @@ def test_home_lab_planning_stays_and_a_lost_folder_is_prepared_again(live, monke
     live['session'].update(area='homelab', kind='project')
     take(live)
     planning = live['folder'] / 'planning'
+    assert refreshed == []  # A new copy is current.
     (planning / 'plan.md').write_text('not committed yet')
     before = stored(live['folder'], ['planning'])
     if lost:
@@ -933,7 +937,26 @@ def test_home_lab_planning_stays_and_a_lost_folder_is_prepared_again(live, monke
         assert outcome(live) == (['workspace'], False)
         assert len(prepared) == 2 and (planning / 'plan.md').read_text() == 'committed'
         aside, = live['work'].glob('planning-clone.lost-*')
-        assert (aside / 'number').read_text() == '0'
+        assert (aside / 'number').read_text() == '0' and refreshed == []
     else:
+        assert refreshed == [(live['folder'], sessions.RUNS)]
         assert outcome(live) == (['handbook'], False)
         assert len(prepared) == 1 and stored(live['folder'], ['planning']) == before
+
+
+def test_copy_that_a_turn_needs_is_missing_renews_no_planning(chat, monkeypatch):
+    """The notice of a renewal would be lost with the turn."""
+    from cplane import chat_workspace
+    folder, _ = prepare(chat)
+    renewed = Mock()
+    monkeypatch.setattr(chat_workspace, 'refresh_planning', renewed)
+    sessions.workspace(chat['session'])
+    renewed.assert_not_called()  # Only a Home Lab chat has a writable copy.
+    chat['session'].update(area='homelab', repositories=['owner/other'])
+    monkeypatch.setattr(chat['adapter'], 'locked_clean', Mock(side_effect=OSError('offline')))
+    with pytest.raises(sessions.StateError, match='unavailable'):
+        sessions.workspace(chat['session'])
+    renewed.assert_not_called()
+    chat['session']['repositories'] = []
+    sessions.workspace(chat['session'])
+    assert renewed.call_args.args[:2] == (chat['session'], folder)

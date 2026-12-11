@@ -1,1 +1,1 @@
-A change to planning/ reaches main only when it is committed there with git add and git commit. Commit each agreed change in the turn that makes it, with a short message. Only unprotected Markdown files may change.
+A change to planning/ reaches main only when it is committed there with git add and git commit. Commit each agreed change in the turn that makes it, with a short message. Only unprotected Markdown files may change. An uncommitted change does not survive the next renewal of planning/, so commit each agreed change in its turn.

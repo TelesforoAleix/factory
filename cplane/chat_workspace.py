@@ -132,7 +132,33 @@ def stale(name, commit, git):
     return f'{name} could not be updated: you read commit {(commit or "unknown")[:8]}{suffix}.'
 
 
-def refresh(session, folder):
+def refresh_planning(session, folder, notices, remarks, failures):
+    """Renew the writable planning copy; every failure leaves the turn on the copy it has."""
+    from . import sessions
+    planning = commit = None
+    def git(*args):
+        return planning.git(*args).stdout
+    try:
+        planning = sessions.Planning(session)
+        planning.refresh(folder, sessions.RUNS)
+    except Exception:
+        # Only the step: the error can hold addresses or the output of Git.
+        LOG.warning('Planning copy of %s failed at %s', folder.name, planning.step if planning else 'clone')
+        try:
+            commit = planning and planning.known_commit()
+        except (OSError, StateError):
+            pass
+        failures.append(stale('planning', commit, git))
+    if planning and planning.moved:
+        notices.append(moved('planning', *planning.moved, git))
+        remarks.append('Changes that were not committed are only in planning.previous, until the next renewal.')
+    if planning and planning.waiting:
+        remarks.append(f'Your planning copy stays at {planning.waiting[:8]}: it holds commits that are not '
+                       'delivered. Solve the delivery first.')
+
+
+def refresh(session, folder, *, planning=False):
+    """`planning` says that the folder has a writable planning copy from an earlier turn."""
     from . import sessions
     repos = folder / 'repos'
     message = 'Repository export replaced' if session['repositories'] else 'Planning export replaced'
@@ -236,6 +262,11 @@ def refresh(session, folder):
                 failures.append(stale(label, commits.get(name), lambda *args: ''))
     if missing:
         raise StateError('Repository export unavailable')
+    remarks = []
+    if planning:
+        # Last, so that a turn that cannot run has renewed nothing.
+        refresh_planning(session, folder, notices, remarks, failures)
+    failures[:0] = remarks
     if session.get('cli_session_id') and notices:
         failures[:0] = ['The code you read changed since your last turn. Read a file again before you rely on it.\n'
                         + '\n'.join(notices)]

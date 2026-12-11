@@ -125,7 +125,7 @@ entry is refreshed from an unknown commit; no migration is needed. A replacement
 is staged inside `repos` under a reserved `.refresh:` name and exchanged atomically
 with the published directory. Its swap journal identifies the incoming directory
 by device and inode, so the next refresh can finish a swap interrupted before the
-commit file was written, then remove the old tree. Refreshes never read agent
+commit file was written, then remove the old tree. These refreshes never read agent
 writable planning or workspace files. The directory exchange is shared with the
 Workshop document exporter.
 
@@ -149,6 +149,44 @@ chat keeps working on its installed instructions, and each turn tries again.
 The planning clone of a lost Home Lab folder is kept beside the new one as
 `session-<id>.lost-<time>`, because it can hold commits that were never pushed.
 Remove it when they are not needed.
+
+## Planning copy recovery
+
+A Home Lab chat's writable `planning` is [renewed](workshop.md#the-writable-planning-copy)
+from the service's own clone, `planning-sessions/session-<id>`. Its refs under
+`refs/factory/` are the record: `start` is the base of the copy, `delivered` its tip at
+the last delivery, `import` its tip when it was last read, and `next` the base of a
+renewal that has not ended. The service writes `next` before the copies change places;
+afterwards one transaction moves `start` and `delivered` and deletes `next`.
+
+The next turn repairs an interrupted renewal, without a repair by hand: it removes
+`planning.next`, renames `planning.previous` back when `planning` is missing, and ends
+the renewal when the copy starts at `next`, or drops `next` when it does not. A
+renewal that ended this way is not followed by another in the same turn, so that
+uncommitted changes stay in `planning.previous` until the chat was told.
+
+The sessions log names the chat's folder and the failed step, without the error's
+text: `leftovers`, `previous copy` and `exchange` point to the folder, `fetch` to
+GitHub, `copy` to a `planning` that the agent replaced or removed, `bundle` to the
+launcher or to a copy that is not on its branch, and `clone`, `next base` and `refs` to
+the service's clone or the disk. Each turn tries again. The bundle of a check is made in
+`planning-session-<id>-…` beside the run folders and removed at once; the next check
+removes one that stayed.
+
+To get an uncommitted file back, ask the chat to copy it from `planning.previous` into
+`planning` and to commit it. The folder belongs to the agent's user with mode 700, so
+the service cannot read it. On the node, read it as that user and not as root, because
+the agent can put links there:
+
+```sh
+OLD=/srv/factory/work/session-<id>/planning.previous
+sudo setpriv --reuid 21000 --regid 21000 --clear-groups ls "$OLD"
+sudo setpriv --reuid 21000 --regid 21000 --clear-groups cat "$OLD/<file>" > <destination>
+```
+
+Do this before `main` moves again and the chat takes another turn: the next renewal
+removes `planning.previous`. Copy files out; never run Git there, and never
+rename the folder back to `planning`.
 
 ## Runner loop and exports
 

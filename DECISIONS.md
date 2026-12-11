@@ -376,3 +376,19 @@ its first. An instruction entry that is not the service's own makes the folder a
 lost one, since it would otherwise fail every turn. A failed renewal does not stop
 a turn. This replaces the installed instruction snapshot named in the entry of
 2026-12-10 on repository copies.
+
+## 2026-12-11 — The writable planning copy follows main
+
+A Home Lab chat's planning clone was made once, so an old chat planned on a state
+that was weeks old, and every rebased delivery left its copy on another history than
+`main`. Before each turn the service now replaces a copy whose commits are all
+delivered with a new clone. It does not merge or rebase in the copy: the service
+never runs Git in a folder that the agent can write, and a new clone takes about a
+second. A copy with undelivered commits stays, because only the chat can solve its
+delivery. Uncommitted changes do not stop a renewal; the old copy stays beside the new
+one as `planning.previous` until the next renewal, and the chat is told. The new base is
+recorded in `refs/factory/next` before the two renames, so the next turn can tell which
+copy is in place after a crash. A copy with commits on top of `next` also ends the
+renewal: the turn after the crash may run without a check, and dropping `next` then
+would refuse every later delivery. A failed renewal does not stop a turn. This replaces
+what the entry of 2026-12-10 on repository copies says about the planning clone.
