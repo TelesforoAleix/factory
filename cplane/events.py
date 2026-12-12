@@ -65,18 +65,41 @@ KINDS = {
 }
 
 
+# These sentences were emitted by retired writers. Only parse may use them.
+LEGACY_KINDS = {
+    'collect-running': ('collect: still running', {}),
+    'collected-turn-run': ('collected turn: {run}', {'run': str}),
+    'usage-cut': ("cut by Codex's usage limit; resumes after {resumes_after}", {'resumes_after': str}),
+    'installed-sha': ('Installed {sha}', {'sha': str}),
+    'tickets-submitted-list': ('Submitted {count} tickets: {ids}', {'count': int, 'ids': str}),
+}
+
+COMMANDS = frozenset({
+    'add', 'start', 'attention', 'answer', 'edit', 'review', 'install',
+    'pause', 'approve', 'resume', 'slot', 'unslot',
+    'add_slice', 'install_slice', 'accept_slice', 'return_slice', 'answer_slice',
+})
+_CATALOGUE = KINDS | LEGACY_KINDS
+
+
 def entry(kind, actor, at, **data) -> dict:
     """Validate fields and render one event without changing its sentence."""
+    if kind in LEGACY_KINDS:
+        raise ValueError(f'legacy event kind: {kind}')
     if kind not in KINDS:
         raise ValueError(f'unknown event kind: {kind}')
-    template, fields = KINDS[kind]
+    return dict(at=at, actor=actor, event=_render(kind, data), kind=kind, data=data)
+
+
+def _render(kind, data):
+    template, fields = _CATALOGUE[kind]
     if data.keys() != fields.keys():
         raise ValueError(f'wrong fields for event kind: {kind}')
     for name, expected in fields.items():
         allowed = expected if isinstance(expected, tuple) else (expected,)
         if type(data[name]) not in allowed:
             raise ValueError(f'wrong type for {kind}.{name}')
-    return dict(at=at, actor=actor, event=template.format(**data), kind=kind, data=data)
+    return template.format(**data)
 
 
 def record(item, kind, actor, at, **data) -> dict:
@@ -102,7 +125,7 @@ def _pattern(template, fields):
 
 
 _PATTERNS = sorted(
-    ((kind, *_pattern(template, fields)) for kind, (template, fields) in KINDS.items()),
+    ((kind, *_pattern(template, fields)) for kind, (template, fields) in _CATALOGUE.items()),
     key=lambda row: (row[0] == "truncated", row[2]), reverse=True,
 )
 
@@ -115,7 +138,7 @@ def parse(sentence) -> tuple[str, dict] | None:
             continue
         data = {}
         for name, value in match.groupdict().items():
-            expected = KINDS[kind][1][name]
+            expected = _CATALOGUE[kind][1][name]
             allowed = expected if isinstance(expected, tuple) else (expected,)
             if type(None) in allowed and value == 'None':
                 data[name] = None
@@ -129,10 +152,16 @@ def parse(sentence) -> tuple[str, dict] | None:
             else:
                 data[name] = value
         else:
+            if kind == 'attention':
+                from .planner import KINDS as attention_kinds
+                if data['attention_kind'] not in attention_kinds:
+                    continue
+            if kind == 'command' and data['command'] not in COMMANDS:
+                continue
             try:
-                result = entry(kind, '', '', **data)
+                rendered = _render(kind, data)
             except ValueError:
                 continue
-            if result['event'] == sentence:
+            if rendered == sentence:
                 return kind, data
     return None

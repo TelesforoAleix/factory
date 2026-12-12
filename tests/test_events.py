@@ -103,9 +103,7 @@ def test_parse_preserves_empty_fields_and_multiline_text():
 
 def test_parse_only_returns_exact_renderings():
     sentence = 'opened PR: 012'
-    kind, data = events.parse(sentence)
-    assert kind != 'opened-pr'
-    assert events.entry(kind, 'runner', AT, **data)['event'] == sentence
+    assert events.parse(sentence) is None
 
 
 @pytest.mark.parametrize('kind,data', [
@@ -155,3 +153,127 @@ def test_parse_backtracks_past_delimiters_inside_text_fields():
     sentence = 'question: … [12 characters omitted] more text … [600 characters omitted]'
     assert events.entry('truncated', 'runner', AT, **data)['event'] == sentence
     assert events.parse(sentence) == ('truncated', data)
+
+
+LEGACY_SAMPLES = [
+    ('collect-running', {}, 'collect: still running'),
+    ('collected-turn-run', {'run': 'ab12' * 8}, 'collected turn: ' + 'ab12' * 8),
+    ('usage-cut', {'resumes_after': '03:45'}, "cut by Codex's usage limit; resumes after 03:45"),
+    ('installed-sha', {'sha': 'ab12' * 10}, 'Installed ' + 'ab12' * 10),
+    ('tickets-submitted-list', {'count': 2, 'ids': '[12, 34]'}, 'Submitted 2 tickets: [12, 34]'),
+]
+
+
+def test_every_legacy_kind_has_a_sample():
+    assert {kind for kind, _, _ in LEGACY_SAMPLES} == set(events.LEGACY_KINDS)
+
+
+@pytest.mark.parametrize('kind,data,sentence', LEGACY_SAMPLES)
+def test_old_forms_are_read_only_and_round_trip(kind, data, sentence):
+    assert events.parse(sentence) == (kind, data)
+    assert events.LEGACY_KINDS[kind][0].format(**data) == sentence
+    with pytest.raises(ValueError, match='legacy event kind'):
+        events.entry(kind, 'runner', AT, **data)
+
+
+@pytest.mark.parametrize('sentence', [
+    'collect: something else', 'unrecognised: text', 'new-command', '',
+    'Submitted 02 tickets: [12, 34]',
+])
+def test_unknown_broad_values_are_unreadable(sentence):
+    assert events.parse(sentence) is None
+
+
+def test_collect_running_is_not_attention():
+    assert events.parse('collect: still running') == ('collect-running', {})
+
+
+def test_all_planner_attention_kinds_parse():
+    from cplane.planner import KINDS
+    for kind in KINDS:
+        assert events.parse(f'{kind}: text') == (
+            'attention', dict(attention_kind=kind, first_line='text'))
+
+
+def test_all_known_bare_commands_parse():
+    for command in events.COMMANDS:
+        assert events.parse(command) == ('command', dict(command=command))
+
+
+def test_bare_command_catalogue_covers_every_writer():
+    """New dynamic writer sites must say where their possible names come from."""
+    import ast
+    from pathlib import Path
+    from cplane import cli, orders
+
+    root = Path(__file__).resolve().parents[1]
+    seen = set()
+    dynamic = set()
+    for folder in ('cplane', 'factory_ui'):
+        for path in sorted((root / folder).rglob('*.py')):
+            relative = path.relative_to(root).as_posix()
+            if relative in ('cplane/events.py', 'cplane/state.py'):
+                continue  # catalogue and shared validated dispatch, not producers
+            tree = ast.parse(path.read_text())
+            parents = {child: node for node in ast.walk(tree) for child in ast.iter_child_nodes(node)}
+            for call in ast.walk(tree):
+                if not isinstance(call, ast.Call) or not isinstance(call.func, ast.Attribute):
+                    continue
+                owner, method = ast.unparse(call.func.value), call.func.attr
+                keywords = {kw.arg: kw.value for kw in call.keywords}
+                if owner == 'events' and method in ('entry', 'record'):
+                    offset = int(method == 'record')
+                    if not (isinstance(call.args[offset], ast.Constant)
+                            and call.args[offset].value == 'command'):
+                        continue
+                    command = keywords['command']
+                elif owner == 'state' and method in ('update', 'update_locked'):
+                    kind = keywords.get('kind')
+                    if kind is not None and not (isinstance(kind, ast.Constant) and kind.value == 'command'):
+                        # CLI chooses command or state in its planner branch.
+                        if not (relative == 'cplane/cli.py' and ast.unparse(kind) == 'kind'):
+                            continue
+                    command = call.args[2]
+                else:
+                    continue
+                if isinstance(command, ast.Constant):
+                    seen.add(command.value)
+                    continue
+                expression = ast.unparse(command)
+                dynamic.add((relative, expression))
+                if relative == 'cplane/cli.py' and expression == 'args.command':
+                    # The final CLI fallback dispatches COMMANDS; the planner
+                    # branch names its own commands in the enclosing condition.
+                    seen.update(cli.COMMANDS)
+                    parent = parents[call]
+                    while parent is not None:
+                        if (isinstance(parent, ast.If) and isinstance(parent.test, ast.Compare)
+                                and ast.unparse(parent.test.left) == expression
+                                and isinstance(parent.test.ops[0], ast.In)):
+                            seen.update(set(ast.literal_eval(parent.test.comparators[0])) - {'state'})
+                            break
+                        parent = parents.get(parent)
+                elif relative == 'cplane/orders.py' and expression == 'action':
+                    seen.update(orders.ACTIONS - {'orchestrator'})
+                elif relative == 'factory_ui/__init__.py' and expression == 'command':
+                    action = next(node for node in ast.walk(tree)
+                                  if isinstance(node, ast.FunctionDef) and node.name == 'action')
+                    guard = next(node.test for node in ast.walk(action)
+                                 if isinstance(node, ast.If) and isinstance(node.test, ast.Compare)
+                                 and ast.unparse(node.test.left) == 'command'
+                                 and isinstance(node.test.ops[0], ast.NotIn))
+                    seen.update(ast.literal_eval(guard.comparators[0]))
+                elif relative == 'cplane/workshop.py' and expression == 'name':
+                    parent = parents[call]
+                    while not (isinstance(parent, ast.If) and isinstance(parent.test, ast.Compare)
+                               and ast.unparse(parent.test.left) == 'name'
+                               and isinstance(parent.test.ops[0], ast.In)):
+                        parent = parents[parent]
+                    seen.update(ast.literal_eval(parent.test.comparators[0]))
+                else:
+                    pytest.fail(f'{relative}:{call.lineno}: unresolved bare command {expression}')
+    assert dynamic == {
+        ('cplane/cli.py', 'args.command'), ('cplane/orders.py', 'action'),
+        ('factory_ui/__init__.py', 'command'), ('cplane/workshop.py', 'name'),
+    }
+    assert seen == events.COMMANDS
