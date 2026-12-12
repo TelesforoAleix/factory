@@ -11,6 +11,7 @@ from uuid import uuid4
 from factory_ui.documents import DocumentNotFound
 from .decisions import close_record, get_decision
 from .features import bounded
+from .planner import set_state
 from .state import StateError
 from .times import now
 
@@ -250,11 +251,11 @@ class Workshop:
                         raise StateError('Slice is not in review')
                     if name == 'return_slice':
                         bounded(args['note'], 'Review note', 8000)
-                        item['state'] = 'issued'
+                        set_state(item, 'issued')
                         item['attention'] = dict(kind='question', body='Review changes requested', since=at,
                                                  answer=args['note'], approved=False)
                     else:
-                        item['state'] = 'accepted'
+                        set_state(item, 'accepted')
                         item['attention'] = None
                 item['log'].append(dict(at=at, actor=actor, event=name))
                 self.store.save(data)

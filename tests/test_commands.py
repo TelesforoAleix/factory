@@ -250,6 +250,17 @@ def test_stop_before_merge_requires_review(make_state, slice_data, capsys, tool)
     assert recorded['review'] == review
 
 
+@pytest.mark.parametrize("kind", ["question", "escalation", "node-step"])
+def test_second_answer_refused(make_state, slice_data, capsys, kind):
+    slice_data["attention"] = {**attention(kind), "answer": "first"}
+    path = make_state([slice_data])
+    before = path.read_bytes()
+    assert main(["--state", str(path), "answer", "voice/W1", "second"]) == 1
+    assert capsys.readouterr().err == "cplane: voice/W1 already has an answer; the run receives it in the next pass\n"
+    assert path.read_bytes() == before
+    assert load(path)["slices"][0]["attention"]["answer"] == "first"
+
+
 def test_answer_node_step_and_pending(make_state, slice_data):
     slice_data["state"] = "in review"
     slice_data["attention"] = attention("node-step")

@@ -116,6 +116,15 @@ def test_attention_since_mismatch(build, slice_data):
     assert item(r)['attention']['answer'] is None
 
 
+def test_second_answer_refused(build, slice_data):
+    slice_data['attention'] = {**attention('question'), 'answer': 'first'}
+    r, client, _ = build(slice_data, [order(slice_data, 'answer', 'second')])
+    r.run()
+    assert client.acks[0][1] == {'outcome': 'failed',
+                                 'detail': 'voice/W1 already has an answer; the run receives it in the next pass'}
+    assert item(r)['attention']['answer'] == 'first'
+
+
 def test_unreviewed_approve(build, slice_data):
     slice_data['attention'] = attention('merge')
     r, client, _ = build(slice_data, [order(slice_data, 'approve')])

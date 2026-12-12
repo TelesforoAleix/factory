@@ -56,6 +56,8 @@ def change_for(command, argument=None):
         elif command == "answer":
             if not item["attention"] or item["attention"]["kind"] not in ANSWERABLE:
                 raise state.StateError(f"{item['id']} has no question, escalation or node-step attention")
+            if item["attention"]["answer"] is not None:
+                raise state.StateError(f"{item['id']} already has an answer; the run receives it in the next pass")
             item["attention"]["answer"] = argument
             notice = f"Answered {item['id']}: {argument}"
         else:

@@ -5,7 +5,7 @@ from .state import StateError
 TRANSITIONS = {
     "planned": {"researching", "ready"},
     "researching": {"planned", "ready"},
-    "ready": {"planned", "issued"},
+    "ready": {"planned", "issued", "escalated"},
     "issued": {"in review", "escalated", "awaiting handover"},
     "awaiting handover": {"in review", "escalated", "awaiting handover"},
     "escalated": {"issued", "ready"},
@@ -18,6 +18,16 @@ for _source in TRANSITIONS.keys() - {"accepted", "dropped"}:
 
 KINDS = ("question", "escalation", "merge", "node-step", "owner-check", "contract-change", "docs-graph")
 FIELDS = ("flow", "repo", "feature", "feature_id", "no_feature", "title", "brief", "stop_before_merge", "depends_on", "contract_step")
+
+
+def set_state(item, target, *, forced=False):
+    """The only code that assigns a slice's state; `forced` is for `cplane state --force` alone."""
+    if forced:
+        if target != "planned":
+            raise StateError("--force requires target planned and a nonempty --reason")
+    elif target != item["state"] and target not in TRANSITIONS[item["state"]]:
+        raise StateError(f"cannot move {item['id']} from {item['state']} to {target}: transition is not allowed")
+    item["state"] = target
 
 
 def new_slice(slice_id):
@@ -98,7 +108,7 @@ def change_for(args):
             if item["state"] == "escalated" and target == "ready":
                 item["log"].append({"at": at, "actor": getattr(args, "actor", "owner"),
                                     "event": "restart requested: " + ((item.get("session") or {}).get("id") or "")})
-            item["state"] = target
+            set_state(item, target, forced=args.force)
         elif args.command == "review":
             if not item["attention"] or item["attention"]["kind"] != "merge":
                 raise StateError(f"{item['id']} has no merge attention to review")

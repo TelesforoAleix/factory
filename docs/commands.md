@@ -53,7 +53,7 @@ Allowed state transitions are:
 | --- | --- |
 | planned | researching, ready |
 | researching | planned, ready |
-| ready | planned (clears slot), issued (requires `--session`) |
+| ready | planned (clears slot), issued (requires `--session`), escalated |
 | issued, awaiting handover | in review, escalated, awaiting handover |
 | escalated | issued, ready (fresh attempt on start) |
 | in review | accepted, issued |
@@ -66,6 +66,16 @@ only for ready → issued and records an executor already started outside the ru
 this command starts no process. The tool must be codex or claude, and both ID and
 folder must be nonempty. Folder paths may contain colons. State log events include
 the destination and any forced-reset reason.
+
+`set_state` in `cplane/planner.py` is the only code that changes a slice's state:
+this command, the runner, Workshop and the eval runner all call it. It allows the
+transitions above and keeping the state the slice already has; anything else raises
+the refusal above. Only this command may pass the forced reset to planned.
+`tests/test_state_writes.py` fails on any other write of a slice's state and names
+the file and line. In the runner a refused transition fails that slice only, as any
+failed slice: it gets escalation attention, and the state stays as it was when even
+escalated is refused. The runner moves a ready slice to escalated when its start
+fails.
 
 Node steps belong to the orchestrator by default, including repositories that Workshop can install. Use `attention --for owner` when the owner must act. Failed installs remain owner attention. `why` reports the same recipient as Home.
 
@@ -116,7 +126,11 @@ cplane answer example/W1 'Use the existing interface'
 `slot` and `start` require `ready`. They name every unmet dependency in a warning
 but still record the slot. `approve` requires merge attention and, when
 `stop_before_merge` is true, a recorded planner review on that attention. `answer`
-requires question or escalation attention. Other owner mutations apply to any
+requires question, escalation or node-step attention without an answer. A second
+answer is refused with `<id> already has an answer; the run receives it in the next
+pass`, and the first stays; to say something else, raise a new attention first.
+Workshop's button and the phone's `answer` order use the same code and get the same
+refusal. Other owner mutations apply to any
 existing slice, including repeated calls.
 
 Set `FACTORY_TIME_ZONE` to an IANA time zone name for server-side timestamps and

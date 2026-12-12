@@ -115,7 +115,8 @@ slice in the same feature.
 - Version 1 · provider `TelesforoAleix/factory` · users `TelesforoAleix/factory`.
 - The slice document: `schema/slices.schema.json`, checked on every write by
   `cplane/state.py`, which also requires unique slice ids. Field and transition rules
-  are in [commands.md](commands.md).
+  are in [commands.md](commands.md); `set_state` in `cplane/planner.py` is the only
+  code that changes a slice's state.
 - Change safely: keep version 1 stable. A new optional field needs a schema change
   (class 2) and must leave existing documents valid.
 

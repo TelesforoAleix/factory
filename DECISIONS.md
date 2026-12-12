@@ -434,3 +434,14 @@ In an agent's container the 642 database tests were skipped, so a mistake showed
 the environment and the command exists; a URL in the environment always wins, and CI still
 fails when it names none. The chat-workspace "stranger" cases use the running user's id plus
 one, since 21000 is the test user in the agent's container.
+
+## 2026-12-12 — One function changes a slice's state, and a second answer is refused
+
+`TRANSITIONS` bound only `cplane state`; the runner, Workshop and the eval runner wrote
+states directly. `planner.set_state` is now the only code that does, it allows the table
+and the current state, and a source test refuses any other write. The runner needed one
+missing transition, ready to escalated (a start that fails), which the table gains. A
+refused transition in the runner fails that slice only. On 2026-12-10 `cplane answer`
+replaced an earlier answer without a word and the run received only the second text, so
+a second answer to a question, escalation or node step is now refused and the first
+stays; a new attention comes first. No record was migrated.

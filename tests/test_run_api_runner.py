@@ -340,6 +340,38 @@ def test_brief_glob_escalates_without_start(setup, path):
     assert item(r)["attention"]["body"] == "allowed changes must be exact paths: " + path
 
 
+def test_failed_start_escalates(setup):
+    r, api, _ = setup
+    (r.path.parent / "briefs/W1.md").write_text("## Allowed changes\n\nsrc/*.\n")
+    r.run()
+    assert not api.calls
+    assert item(r)["state"] == "escalated"
+    assert item(r)["attention"]["kind"] == "escalation"
+
+
+def test_refused_transition_fails_only_its_slice(setup, capsys):
+    r, api, _ = setup
+    data = state.load(r.path)
+    other = copy.deepcopy(data["slices"][0])
+    other.update(id="voice/W2", repo="example/other")
+    data["slices"].append(other)
+    state.save(r.path, data)
+    r.run()
+    assert [s["state"] for s in state.load(r.path)["slices"]] == ["issued", "issued"]
+    edit(r, lambda s: s.update(state="planned"))
+    for key in list(api.records):
+        api.finish(key, status="escalated", body="Need a decision")
+    r.run()
+    refused, other = state.load(r.path)["slices"]
+    message = "cannot move voice/W1 from planned to escalated: transition is not allowed"
+    assert refused["state"] == "planned"
+    assert refused["attention"]["kind"] == "escalation"
+    assert refused["attention"]["body"].startswith("collect/deliver failed: cplane.state.StateError: " + message)
+    assert f"cplane: collect/deliver failed for voice/W1: {message}" in capsys.readouterr().err
+    assert other["state"] == "escalated"
+    assert other["attention"]["body"] == "Need a decision"
+
+
 @pytest.mark.parametrize("kind", ["question", "escalation"])
 @pytest.mark.parametrize("changed", [False, True])
 @pytest.mark.parametrize("stored", [False, True])
