@@ -814,15 +814,15 @@
         {
           "path": "cplane/stores.py",
           "lines": [
-            62,
-            71
+            63,
+            72
           ]
         },
         {
           "path": "cplane/stores.py",
           "lines": [
-            192,
-            203
+            218,
+            229
           ]
         }
       ]
@@ -1067,8 +1067,8 @@
         {
           "path": "cplane/stores.py",
           "lines": [
-            126,
-            127
+            152,
+            153
           ]
         }
       ]
@@ -1135,8 +1135,8 @@
         {
           "path": "cplane/stores.py",
           "lines": [
-            87,
-            93
+            88,
+            94
           ]
         },
         {
@@ -1166,8 +1166,8 @@
       "id": "arch-flow-pr",
       "doc": "ARCHITECTURE.md",
       "doc_lines": [
-        74,
-        74
+        75,
+        75
       ],
       "text": "The runner opens the PR with `self.github.open`.",
       "sources": [
@@ -1184,8 +1184,8 @@
       "id": "arch-flow-ci",
       "doc": "ARCHITECTURE.md",
       "doc_lines": [
-        74,
-        74
+        75,
+        75
       ],
       "text": "The runner reads checks with `self.github.checks`.",
       "sources": [
@@ -1202,8 +1202,8 @@
       "id": "arch-flow-approval",
       "doc": "ARCHITECTURE.md",
       "doc_lines": [
-        74,
-        74
+        75,
+        75
       ],
       "text": "The runner raises merge attention when `guards` are present.",
       "sources": [
@@ -1220,8 +1220,8 @@
       "id": "arch-flow-squash",
       "doc": "ARCHITECTURE.md",
       "doc_lines": [
-        74,
-        74
+        75,
+        75
       ],
       "text": "The runner merges pull requests with `--squash`.",
       "sources": [
@@ -1238,8 +1238,8 @@
       "id": "arch-flow-node-step",
       "doc": "ARCHITECTURE.md",
       "doc_lines": [
-        75,
-        75
+        76,
+        76
       ],
       "text": "The runner raises `node-step` attention when `node_steps` is not `None`.",
       "sources": [
@@ -1256,8 +1256,8 @@
       "id": "arch-flow-roles",
       "doc": "ARCHITECTURE.md",
       "doc_lines": [
-        72,
-        73
+        73,
+        74
       ],
       "text": "The runner submits run requests with `mode` `read` for the review role and `write` for the others.",
       "sources": [
@@ -1274,8 +1274,8 @@
       "id": "arch-flow-merge",
       "doc": "ARCHITECTURE.md",
       "doc_lines": [
-        74,
-        75
+        75,
+        76
       ],
       "text": "The runner classifies the PR's changes, requires approval for guard paths, merges, and raises node-step attention when the PR request has node steps.",
       "sources": [
@@ -1299,8 +1299,8 @@
       "id": "arch-flow-install",
       "doc": "ARCHITECTURE.md",
       "doc_lines": [
-        75,
-        75
+        76,
+        76
       ],
       "text": "An owner install request in a slice's log makes the runner start a detached `cplane.deployer` client, which sends an `install` operation to the deployer socket.",
       "sources": [
@@ -1352,8 +1352,8 @@
       "id": "arch-flow-after-merge",
       "doc": "ARCHITECTURE.md",
       "doc_lines": [
-        76,
-        77
+        77,
+        78
       ],
       "text": "After a merge the runner queues `contract-change` attention for declared contract changes with users other than the merged repository, and `docs-graph` attention for a failing graph check.",
       "sources": [
@@ -1370,8 +1370,8 @@
       "id": "arch-one-image",
       "doc": "ARCHITECTURE.md",
       "doc_lines": [
-        81,
-        82
+        82,
+        83
       ],
       "text": "All five services in `compose.yaml` use the same deployer-built image tagged by the deploy commit.",
       "sources": [
@@ -1416,8 +1416,8 @@
       "id": "arch-network",
       "doc": "ARCHITECTURE.md",
       "doc_lines": [
-        82,
-        83
+        83,
+        84
       ],
       "text": "The `ui` service joins `homelab_default`; `ui-readonly` joins both `homelab_default` and `homelab-browse`.",
       "sources": [
@@ -1448,8 +1448,8 @@
       "id": "arch-cli-wrapper",
       "doc": "ARCHITECTURE.md",
       "doc_lines": [
-        83,
-        84
+        84,
+        85
       ],
       "text": "`node/bin/factory-cplane` runs `cplane` inside the runner container, or the sessions container when the runner is not running.",
       "sources": [
@@ -1466,8 +1466,8 @@
       "id": "arch-repo-run-api",
       "doc": "ARCHITECTURE.md",
       "doc_lines": [
-        92,
-        92
+        93,
+        93
       ],
       "text": "The run client submits a run with `/v1/runs`.",
       "sources": [
@@ -1484,8 +1484,8 @@
       "id": "arch-repo-run-poll",
       "doc": "ARCHITECTURE.md",
       "doc_lines": [
-        92,
-        92
+        93,
+        93
       ],
       "text": "The runner polls runs with `GET /v1/runs/<id>`.",
       "sources": [
@@ -1523,8 +1523,8 @@
       "id": "arch-repo-decisions",
       "doc": "ARCHITECTURE.md",
       "doc_lines": [
-        93,
-        93
+        94,
+        94
       ],
       "text": "`docs-verify` asks the platform decisions API for claim verdicts.",
       "sources": [
@@ -1541,8 +1541,8 @@
       "id": "arch-repo-deployer",
       "doc": "ARCHITECTURE.md",
       "doc_lines": [
-        94,
-        94
+        95,
+        95
       ],
       "text": "The runner requests installs from the platform deployer by starting `cplane.deployer`, which sends an `install` operation over the deployer socket.",
       "sources": [
@@ -1573,8 +1573,8 @@
       "id": "arch-repo-launcher",
       "doc": "ARCHITECTURE.md",
       "doc_lines": [
-        95,
-        95
+        96,
+        96
       ],
       "text": "`cplane.launcher` is a one-request UNIX socket client.",
       "sources": [
@@ -1591,8 +1591,8 @@
       "id": "arch-repo-manage",
       "doc": "ARCHITECTURE.md",
       "doc_lines": [
-        96,
-        96
+        97,
+        97
       ],
       "text": "Workshop reads the platform's `/v1/manage/routes` and `/v1/manage/providers`.",
       "sources": [
@@ -1609,8 +1609,8 @@
       "id": "arch-repo-compose",
       "doc": "ARCHITECTURE.md",
       "doc_lines": [
-        97,
-        97
+        98,
+        98
       ],
       "text": "Every service of the root `compose.yaml` uses the image `homelab-deployer-factory:${HOMELAB_DEPLOY_TAG}`, and the deployer passes only `HOMELAB_DEPLOY_TAG`.",
       "sources": [
@@ -2841,8 +2841,8 @@
         {
           "path": "cplane/stores.py",
           "lines": [
-            71,
-            71
+            72,
+            72
           ]
         }
       ]
@@ -3052,15 +3052,15 @@
         {
           "path": "cplane/stores.py",
           "lines": [
-            65,
-            65
+            66,
+            66
           ]
         },
         {
           "path": "cplane/stores.py",
           "lines": [
-            81,
-            81
+            82,
+            82
           ]
         }
       ]
@@ -3084,15 +3084,15 @@
         {
           "path": "cplane/stores.py",
           "lines": [
-            109,
-            114
+            135,
+            140
           ]
         },
         {
           "path": "cplane/stores.py",
           "lines": [
-            126,
-            128
+            152,
+            154
           ]
         }
       ]
@@ -3109,8 +3109,8 @@
         {
           "path": "cplane/stores.py",
           "lines": [
-            92,
-            92
+            93,
+            93
           ]
         }
       ]
@@ -3127,8 +3127,8 @@
         {
           "path": "cplane/stores.py",
           "lines": [
-            192,
-            202
+            218,
+            228
           ]
         }
       ]
@@ -3145,15 +3145,15 @@
         {
           "path": "cplane/stores.py",
           "lines": [
-            204,
-            207
+            230,
+            233
           ]
         },
         {
           "path": "cplane/stores.py",
           "lines": [
-            211,
-            211
+            237,
+            237
           ]
         }
       ]
@@ -3467,8 +3467,8 @@
         {
           "path": "cplane/stores.py",
           "lines": [
-            192,
-            203
+            218,
+            229
           ]
         },
         {
@@ -4195,8 +4195,8 @@
         {
           "path": "cplane/stores.py",
           "lines": [
-            192,
-            202
+            218,
+            228
           ]
         }
       ]
@@ -4213,8 +4213,8 @@
         {
           "path": "cplane/stores.py",
           "lines": [
-            192,
-            203
+            218,
+            229
           ]
         }
       ]
@@ -6163,15 +6163,15 @@
         {
           "path": "cplane/stores.py",
           "lines": [
-            309,
-            322
+            335,
+            348
           ]
         },
         {
           "path": "cplane/stores.py",
           "lines": [
-            37,
-            59
+            38,
+            60
           ]
         }
       ]
@@ -6195,8 +6195,8 @@
         {
           "path": "cplane/stores.py",
           "lines": [
-            230,
-            242
+            256,
+            268
           ]
         },
         {
@@ -6227,8 +6227,8 @@
         {
           "path": "cplane/stores.py",
           "lines": [
-            512,
-            532
+            538,
+            558
           ]
         },
         {
@@ -6259,8 +6259,8 @@
         {
           "path": "cplane/stores.py",
           "lines": [
-            433,
-            436
+            459,
+            462
           ]
         },
         {
@@ -6284,15 +6284,15 @@
         {
           "path": "cplane/stores.py",
           "lines": [
-            371,
-            394
+            397,
+            420
           ]
         },
         {
           "path": "cplane/stores.py",
           "lines": [
-            451,
-            454
+            477,
+            480
           ]
         },
         {
@@ -6330,15 +6330,15 @@
         {
           "path": "cplane/stores.py",
           "lines": [
-            371,
-            394
+            397,
+            420
           ]
         },
         {
           "path": "cplane/stores.py",
           "lines": [
-            224,
-            229
+            250,
+            255
           ]
         },
         {
@@ -6408,15 +6408,15 @@
         {
           "path": "cplane/stores.py",
           "lines": [
-            371,
-            394
+            397,
+            420
           ]
         },
         {
           "path": "cplane/stores.py",
           "lines": [
-            451,
-            454
+            477,
+            480
           ]
         },
         {
