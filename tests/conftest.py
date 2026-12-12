@@ -2,10 +2,20 @@ import copy
 import json
 import os
 import fcntl
+import shutil
+import subprocess
 from pathlib import Path
 from contextlib import contextmanager, nullcontext
 
 import pytest
+
+
+def pytest_configure(config):
+    """Use the agent image's disposable database where the environment names none."""
+    if not (os.environ.get('CPLANE_TEST_DATABASE_URL') or os.environ.get('HOMELAB_TEST_DATABASE_URL')) \
+            and shutil.which('test-database'):
+        os.environ['CPLANE_TEST_DATABASE_URL'] = subprocess.run(
+            ['test-database'], capture_output=True, check=True, text=True, timeout=60).stdout.strip()
 
 
 class SyntheticStore:

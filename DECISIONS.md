@@ -426,3 +426,11 @@ pass. The main cause was the schema itself: it refused an empty `test_files`, wh
 repair that touches only documents has none. An empty list is now valid, and a readable
 `fix` with any other format error becomes one ticket carrying the whole answer. A pass
 keeps its strict title and body; extra fields on it are dropped.
+
+## 2026-12-12 — The test suite starts the agent image's own database
+
+In an agent's container the 642 database tests were skipped, so a mistake showed only in CI.
+`tests/conftest.py` now runs the image's `test-database` command when no database URL is in
+the environment and the command exists; a URL in the environment always wins, and CI still
+fails when it names none. The chat-workspace "stranger" cases use the running user's id plus
+one, since 21000 is the test user in the agent's container.

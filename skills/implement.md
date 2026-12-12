@@ -15,7 +15,8 @@ for the reason the brief expects. Then write the smallest code that makes it pas
 each failure mode the brief pins. Where no test can reach the behaviour, say so in the handover
 instead of writing a test that cannot fail.
 
-When your environment lacks a service that the proving test needs (a database, npm), the test
+The agent image has `test-database`, and `pytest` starts it by itself, so database tests run
+there. When your environment lacks a service that the proving test needs (a database, npm), the test
 skips. Write it first all the same, check it against the code path, and go on: CI runs it and is
 the gate.
 

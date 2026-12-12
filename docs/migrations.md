@@ -12,6 +12,7 @@ a new table, column, constraint or index.
 3. Paths under `cplane/migrations/` are change class 2 in `.github/change-classes`,
    so the PR gets the stronger checks.
 4. Test it against a disposable PostgreSQL 17 database with
-   `CPLANE_TEST_DATABASE_URL` set; CI's `test` job does the same.
+   `CPLANE_TEST_DATABASE_URL` set (the tests start the agent image's `test-database`
+   by themselves where that command exists); CI's `test` job does the same.
 5. On install, the deployer dumps the database and then runs `cplane migrate` in a
    new `ui` container ([operations.md](operations.md#install-after-a-merge)).
