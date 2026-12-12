@@ -5,6 +5,7 @@ import re
 import sys
 from datetime import datetime, timedelta
 
+from . import events
 from . import review, run_platform, run_records, state
 from .contract_drain import state_dir
 from .executors import atomic_json
@@ -144,7 +145,7 @@ def _run(runner):
             for item, _ in covered:
                 event = f'install check: not needed at {revision[:7]} (no running code changed)'
                 if not any(row['event'] == event for row in item['log']):
-                    item['log'].append({'at': runner.at, 'actor': 'runner', 'event': event})
+                    events.record(item, 'install-check-not-needed', 'runner', runner.at, revision=revision[:7])
             state.save(runner.path, data)
             saved['checked'] = revision
             saved.pop('waiting', None)
@@ -191,7 +192,7 @@ def _record_result(runner, current, revision, verdict, body):
                 continue
             event = f'install check: {verdict} at {revision[:7]}'
             if not any(row['event'] == event for row in item['log']):
-                item['log'].append({'at': runner.at, 'actor': 'runner', 'event': event})
+                events.record(item, 'install-check', 'runner', runner.at, verdict=verdict, revision=revision[:7])
                 if i == 0 and verdict != 'pass':
                     notices.append({'at': runner.at, 'id': identifier, 'event': 'install check', 'text': event})
             store.install_check_record(identifier, {'verdict': verdict, 'body': cut(body, ATTENTION_LIMIT), 'at': runner.at, 'commit': revision})

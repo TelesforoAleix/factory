@@ -460,3 +460,17 @@ inside either, `reading()` uses that connection.
 
 Slice log items accept optional `kind` and `data` ahead of typed events, so a
 rollback from the writer still reads its records.
+
+## 2026-12-12 — Write every new slice event with its kind and data
+
+`cplane/events.py` owns every slice event's sentence template and typed fields.
+All append paths use its validated entry and record functions. Distinct review,
+install, state and pipeline forms have distinct kinds; bare command names share
+`command`. Specific templates parse before broader ones, with placeholder-only
+forms last. Integer fields refuse booleans. A usage wait's missing resume time is
+null and still renders as `None`. The runner's existing truncation has its own
+form with a retained prefix and integer omission count, preserving the bounded
+sentence even when truncation removes another template's delimiters. Notices and
+sentence readers are unchanged. Existing events are not converted in this change;
+conversion and moving readers to typed fields follow separately. An AST source
+check keeps slice log appends inside the events module.

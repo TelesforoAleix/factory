@@ -16,6 +16,7 @@ from contextlib import redirect_stderr, redirect_stdout
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
+from . import events
 from . import cut as cutter
 from . import deny, fence, github_app, run_platform, run_records, state
 from . import review as reviewer
@@ -984,9 +985,15 @@ class GitHub:
 
 
 class Runner:
-    def log(self, item, event, notice=False, *, actor="runner"):
-        event = cut_line(event, LOG_LIMIT)
-        item["log"].append({"at": self.at, "actor": actor, "event": event})
+    def log(self, item, kind, notice=False, *, actor="runner", **data):
+        event = events.entry(kind, actor, self.at, **data)["event"]
+        bounded = cut_line(event, LOG_LIMIT)
+        if bounded != event:
+            # Truncation can remove template delimiters or typed fields. Its own
+            # form retains the exact legacy sentence and the omission count.
+            prefix, omitted = bounded.rsplit(" … [", 1)
+            kind, data = "truncated", dict(prefix=prefix, omitted=int(omitted.split(" ", 1)[0]))
+        event = events.record(item, kind, actor, self.at, **data)["event"]
         if notice:
             self.notices.append(
                 {
@@ -997,9 +1004,10 @@ class Runner:
                 }
             )
 
-    def defer(self, item, reason):
-        if not item["log"] or item["log"][-1]["event"] != reason:
-            self.log(item, reason)
+    def defer(self, item, kind, **data):
+        sentence = events.entry(kind, "runner", self.at, **data)["event"]
+        if not item["log"] or item["log"][-1]["event"] != sentence:
+            self.log(item, kind, **data)
 
     def attention(self, item, kind, body):
         run_records.owner_wait(self, item, close=True)
@@ -1015,11 +1023,11 @@ class Runner:
             set_state(item, "escalated")
         run_records.owner_wait(self, item)
         first_line = body.partition("\n")[0]
-        self.log(item, f"{kind}: {first_line}", True)
+        self.log(item, "attention", True, attention_kind=kind, first_line=first_line)
 
     def pack_failure(self, item, error):
         self.attention(item, "escalation", str(error))
-        self.log(item, "skill pack failure")
+        self.log(item, "skill-pack-failure")
 
     def slice_failure(self, item, stage):
         if isinstance(sys.exception(), fence.deny.Denied):
@@ -1072,7 +1080,7 @@ class Runner:
                         approval["approved"] = False
                 job["updated_head"] = True
                 self.save_job(job)
-                self.log(item, "checks: pending")
+                self.log(item, "checks", status="pending")
                 return False
         except BranchConflict:
             self.conflict(item, job)
@@ -1116,7 +1124,7 @@ class Runner:
         try:
             if merged is not None:
                 sha = merged["mergeCommit"]["oid"]
-                self.log(item, f"PR #{item['pr']} merged outside the runner", True)
+                self.log(item, "merged-outside", True, pr=item["pr"])
             else:
                 sha = self.github.merge(self.github_repo(item), item["pr"], **options)
         except BlockedPR as error:
@@ -1125,7 +1133,7 @@ class Runner:
         run_records.owner_wait(self, item, job, close=True)
         job["phase"], job["sha"], job["pr"] = "merged", sha, item["pr"]
         self.save_job(job)
-        self.log(item, f"merged: {sha}", True)
+        self.log(item, "merged", True, sha=sha)
         item["attention"] = None
         self.after_merge(item, job)
         if item.get("flow", "cli") == "tickets":
@@ -1242,7 +1250,7 @@ class Runner:
                 job["phase"] = "handed-over"
                 self.save_job(job)
             elif not item["session"] or not item["session"]["id"] or not job:
-                self.defer(item, "deferred: session unavailable")
+                self.defer(item, "deferred", reason="session unavailable")
             else:
                 if (attention["kind"] in ("question", "escalation")
                         and item.get("flow", "cli") == "cli"
@@ -1285,11 +1293,11 @@ class Runner:
                         entry["cancel_pending"] = True
                         self.cancel_entry(job, entry)
                         if entry.get("cancel_pending"):
-                            self.defer(item, "deferred: review cancellation pending")
+                            self.defer(item, "deferred", reason="review cancellation pending")
                             return
                         for key in self.REVIEW_KEYS:
                             job.pop(key, None)
-                        self.log(item, f"review: cancelled {purpose} before the resume")
+                        self.log(item, "review-cancelled", purpose=purpose)
                         self.save_job(job)
                 self.launch(item, attention["answer"], resume=True)
                 if job and job.get("sha") and not item["attention"]:
@@ -1308,13 +1316,13 @@ class Runner:
             run_records.owner_wait(self, item, close=True)
             set_state(item, "issued")
             item["attention"] = None
-            self.log(item, f"review: pass recorded by {attention['review']['actor']}")
+            self.log(item, "review-pass-recorded", reviewer=attention["review"]["actor"])
             return
         if attention and attention["kind"] == "merge":
             if job and not (self.cli_review(item, job) and self.review_gate(item, job)):
                 return
             if not job or not item["pr"]:
-                self.defer(item, "deferred: PR metadata unavailable")
+                self.defer(item, "deferred", reason="PR metadata unavailable")
                 return
             if not self.merge_ready(item, job):
                 return
@@ -1331,10 +1339,10 @@ class Runner:
                 self.save_job(job)
                 self.log(
                     item,
-                    f"Approved merge for {item['id']} by GitHub review {review_id} "
-                    f"from {OWNER_LOGIN} on {job['tip']}",
+                    "merge-approved",
                     True,
                     actor="owner",
+                    slice_id=item["id"], review_id=review_id, login=OWNER_LOGIN, tip=job["tip"],
                 )
             options = {"expected": job["tip"]}
             status, failing = self.github.checks(
@@ -1344,7 +1352,7 @@ class Runner:
                 self.merge_ready(item, job)
                 return
             run_records.ci_record(self, item, job, status, failing)
-            self.log(item, "approval checks: " + status)
+            self.log(item, "approval-checks", status=status)
             if status == "red":
                 self.attention(item, "escalation", "failing check: " + failing)
                 return
@@ -1386,7 +1394,7 @@ class Runner:
             self.merge_ready(item, job)
             return
         run_records.ci_record(self, item, job, status, failing)
-        self.log(item, "checks: " + status)
+        self.log(item, "checks", status=status)
         # The head read used for CI also carries live merge metadata. Reuse that
         # same observation instead of inserting another read before CI history.
         info = getattr(self.github, "check_info", None)
@@ -1407,14 +1415,14 @@ class Runner:
     def start(self, item):
         reason = self.room(item)
         if reason:
-            self.defer(item, reason)
+            self.defer(item, "deferred", reason=reason.removeprefix("deferred: "))
             return
         try:
             self.launch(item, self.read_brief(item))
         except run_platform.Unavailable:
-            self.defer(item, "deferred: platform run API unavailable")
+            self.defer(item, "deferred", reason="platform run API unavailable")
         except GitHubReadError:
-            self.defer(item, "deferred: GitHub read unavailable")
+            self.defer(item, "deferred", reason="GitHub read unavailable")
         except SkillPackError as error:
             self.pack_failure(item, error)
         except state.StateError as error:
@@ -1734,10 +1742,10 @@ class Runner:
             if any(
                 not entry.get("cancelled") for entry in previous["requests"].values()
             ):
-                self.defer(item, "deferred: previous attempt cancellation pending")
+                self.defer(item, "deferred", reason="previous attempt cancellation pending")
                 return False
         if self.room(item):
-            self.defer(item, self.room(item))
+            self.defer(item, "deferred", reason=self.room(item).removeprefix("deferred: "))
             return False
         branch = previous["branch"] if previous else "slice/" + item["id"].replace("/", "-")
         base = self.github.default_tip(item["repo"])
@@ -1753,10 +1761,10 @@ class Runner:
                 except GitHubReadError:
                     raise
                 except state.StateError:
-                    self.defer(item, "deferred: could not close superseded PR")
+                    self.defer(item, "deferred", reason="could not close superseded PR")
                     return False
                 branch = "slice/" + item["id"].replace("/", "-") + "-attempt-" + str(attempt)
-                self.log(item, f"restart: new branch {branch}; the old branch is behind main")
+                self.log(item, "restart-branch", branch=branch)
         folder = self.runs / (
             hashlib.sha256(item["id"].encode()).hexdigest()[:24]
             + "-attempt-"
@@ -1789,7 +1797,7 @@ class Runner:
                 "question": item["attention"]["body"],
                 "answer": answer,
             }]
-            self.log(item, "restart: " + (restart_reason or "allowed files changed"))
+            self.log(item, "restart", reason=restart_reason or "allowed files changed")
         return self.launch_work(item, job)
 
     def launch_work(self, item, job):
@@ -1900,7 +1908,7 @@ class Runner:
         if not (entry.get("record") or {}).get("resumable") and not entry.get(
             "message"
         ):
-            self.defer(item, "deferred: platform run is not resumable")
+            self.defer(item, "deferred", reason="platform run is not resumable")
             return
         if not entry.get("message"):
             entry.pop("completion_final", None)
@@ -1961,8 +1969,7 @@ class Runner:
             ):
                 self.defer(
                     item,
-                    "waiting: usage_limit until "
-                    + str(entry["record"].get("resume_at")),
+                    "waiting", reason="usage_limit", until=entry["record"].get("resume_at"),
                 )
             if state.postgres() and entry["record"].get("status") not in (
                 "queued",
@@ -1990,7 +1997,7 @@ class Runner:
         status = record.get("status")
         if status == "waiting" and record.get("status_reason") == "usage_limit":
             self.defer(
-                item, "waiting: usage_limit until " + str(record.get("resume_at"))
+                item, "waiting", reason="usage_limit", until=record.get("resume_at")
             )
             return
         if status in ("queued", "running"):
@@ -2000,6 +2007,10 @@ class Runner:
             marker = "attempt " + str(job["attempt"]) + ": " + marker
         if any(log["event"] == marker for log in item["log"]):
             return
+        collected_kind = "attempt-collected-turn" if "attempt" in job else "collected-turn"
+        collected_data = dict(active=job["active"], turn=entry["turn"])
+        if "attempt" in job:
+            collected_data["attempt"] = job["attempt"]
         job["final"] = (
             entry.get("completion_final")
             if record.get("status") == "done" and entry.get("completion_final")
@@ -2034,7 +2045,7 @@ class Runner:
             )
         else:
             self.apply_final(item, job)
-        self.log(item, marker)
+        self.log(item, collected_kind, **collected_data)
         if (
             item["state"] == "in review"
             and (job.get("final") or {}).get("kind") == "handover"
@@ -2148,7 +2159,7 @@ class Runner:
                 self.review_head(item, job, self.github.branch_tip(item["repo"], job["branch"]))
                 job["phase"] = "pr"
                 self.save_job(job)
-                self.log(item, "handover with open PR: continuing review")
+                self.log(item, "handover-open-pr")
                 self.cli_review(item, job)
             elif job["active"] == "slice" and not job.get("request") and record.get("commits"):
                 self.attention(item, "question", final["body"])
@@ -2160,7 +2171,7 @@ class Runner:
     def present_pr(self, item, job):
         """The boundary between delivered work and PR orchestration."""
         item["pr"] = self.open_pr(item["repo"], job["request"])
-        self.log(item, f"opened PR: {item['pr']}", True)
+        self.log(item, "opened-pr", True, pr=item["pr"])
 
     @staticmethod
     def pr_request(body, branch):
@@ -2234,9 +2245,9 @@ class Runner:
                 return None
             record, code, text = docs_verify.graph_check(snapshot)
         except Exception as error:  # noqa: BLE001
-            self.log(item, f"docs-graph: could not run: {type(error).__name__}")
+            self.log(item, "docs-graph-error", error=type(error).__name__)
             return f"docs graph check could not run at {job['sha']}: {type(error).__name__}"
-        self.log(item, f"docs-graph: {'pass' if code == 0 else 'fail'} at {job['sha']}")
+        self.log(item, "docs-graph", result="pass" if code == 0 else "fail", sha=job["sha"])
         return None if code == 0 else text
 
     def release_pending(self, item, job):
@@ -2273,7 +2284,7 @@ class Runner:
     def restore_merge(self, item, job):
         item["pr"] = job.get("pr", item["pr"])
         if not any(e["event"] == "merged: " + job["sha"] for e in item["log"]):
-            self.log(item, "merged: " + job["sha"], True)
+            self.log(item, "merged", True, sha=job["sha"])
             item["attention"] = None
             self.after_merge(item, job)
             if job["request"]["node_steps"] is not None:
@@ -2347,13 +2358,13 @@ class Runner:
             if self.tests_only_move(item, reviewed, tip):
                 event = f"review: kept {purpose} on {tip} (tests only)"
                 if not any(log["event"] == event for log in item["log"]):
-                    self.log(item, event)
+                    self.log(item, "review-kept", purpose=purpose, tip=tip)
                 job["review_tip"] = tip
                 job["tip"] = tip
                 return
             event = f"review: superseded {purpose} on {reviewed} by {tip}"
             if not any(log["event"] == event for log in item["log"]):
-                self.log(item, event)
+                self.log(item, "review-superseded", purpose=purpose, reviewed=reviewed, tip=tip)
             entry["cancel_pending"] = True
             self.cancel_entry(job, entry)
             self.clear_review_attention(item, job)
@@ -2458,7 +2469,7 @@ class Runner:
         if verdict == "fix":
             job["review_test_files"] = answer["test_files"]
         self.save_job(job)
-        self.log(item, "review: " + verdict)
+        self.log(item, "review", verdict=verdict)
         run_records.review_outcome(self, job, item=item)
         return True
 
@@ -2503,7 +2514,7 @@ class Runner:
                 job.pop(key, None)
             job["review_requested_at"] = self.instant.timestamp()
             self.save_job(job)
-            self.log(item, "review: missing, retried")
+            self.log(item, "review-retried")
             self.launch_review(item, job, record_only=True)
             return False
         findings = self.review_fix_text(job)
@@ -2517,7 +2528,7 @@ class Runner:
             return False
         job["review_repairs"] = repairs + 1
         self.save_job(job)
-        self.log(item, f"review: fix, repair {repairs + 1} sent")
+        self.log(item, "review-repair", repair=repairs + 1)
         self.send_message(
             item,
             job,
@@ -2604,7 +2615,7 @@ class Runner:
             purposes.append(previous)
         job["ticket_purposes"], job["phase"] = purposes, "tickets"
         self.save_job(job)
-        self.log(item, f"Submitted {len(purposes)} tickets", True)
+        self.log(item, "tickets-submitted", True, count=len(purposes))
 
     def follow_tickets(self, item, job, tickets=None):
         if item["paused"]:
@@ -2629,7 +2640,7 @@ class Runner:
                 return
             if status == "waiting" and record.get("status_reason") == "usage_limit":
                 self.defer(
-                    item, "waiting: usage_limit until " + str(record.get("resume_at"))
+                    item, "waiting", reason="usage_limit", until=record.get("resume_at")
                 )
         if entries and all(
             (entry.get("record") or {}).get("status") == "done" for entry in entries
@@ -2802,7 +2813,7 @@ class Runner:
                         if entry.get("cancel_pending") and not (resume_review and purpose == job["pr_review"]):
                             self.cancel_entry(job, entry)
                 except run_platform.Unavailable:
-                    self.defer(item, "deferred: platform run API unavailable")
+                    self.defer(item, "deferred", reason="platform run API unavailable")
                 except SkillPackError as error:
                     self.pack_failure(item, error)
                 except GitHubReadError:
@@ -2838,7 +2849,7 @@ class Runner:
                     try:
                         self.deliver(item)
                     except run_platform.Unavailable:
-                        self.defer(item, "deferred: platform run API unavailable")
+                        self.defer(item, "deferred", reason="platform run API unavailable")
                     except github_app.GitHubAppTransientError:
                         if fence.github_calls.get():
                             self.slice_failure(item, "delivery")
@@ -2867,7 +2878,7 @@ class Runner:
                     )
                     job.pop("github_read_failures", None)
                     self.save_job(job)
-                    self.log(item, "checks: pending")
+                    self.log(item, "checks", status="pending")
                     if self.instant - datetime.fromisoformat(
                         job["github_read_failure_since"]
                     ) >= timedelta(seconds=1500):
@@ -2918,9 +2929,9 @@ class Runner:
                         if result["status"] == "resource busy":
                             self.defer(
                                 item,
-                                "deferred: capacity unavailable"
-                                if result["reason"] == "provider away"
-                                else self.room(item),
+                                "deferred",
+                                reason="capacity unavailable" if result["reason"] == "provider away"
+                                else self.room(item).removeprefix("deferred: "),
                             )
                         continue
                     self.start(item)

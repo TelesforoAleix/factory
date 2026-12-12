@@ -676,7 +676,8 @@ def review_fixture(files):
         runner.github.compare_files.side_effect = files
     else:
         runner.github.compare_files.return_value = files
-    runner.log = lambda item, event, *a, **k: item['log'].append({'event': event})
+    runner.at = '2026-12-12T12:00:00+00:00'
+    runner.notices = []
     runner.cancel_entry = Mock()
     runner.clear_review_attention = Mock()
     item = {'repo': 'example/repo', 'log': []}
@@ -726,7 +727,9 @@ def test_other_moves_and_failed_compare_retire_review(result):
         assert key not in job
     assert entry['cancel_pending'] is True
     runner.cancel_entry.assert_called_once_with(job, entry)
-    assert item['log'] == [{'event': f'review: superseded review-1 on {OLD} by {NEW}'}]
+    assert item['log'] == [dict(at=runner.at, actor='runner',
+                              event=f'review: superseded review-1 on {OLD} by {NEW}',
+                              kind='review-superseded', data=dict(purpose='review-1', reviewed=OLD, tip=NEW))]
 
 
 @pytest.mark.parametrize(('reason', 'result', 'expected'), [

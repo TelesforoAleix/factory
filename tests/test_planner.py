@@ -137,7 +137,8 @@ def test_transition_matrix(make_state, slice_data, capsys, source, target):
     else:
         item = load(path)['slices'][0]
         assert item['state'] == target
-        assert item['log'][-1] == dict(at=item['log'][-1]['at'], actor='planner', event=f'state: {target}')
+        assert item['log'][-1] == dict(at=item['log'][-1]['at'], actor='planner', event=f'state: {target}',
+                                         kind='state', data={'target': target})
         assert item['slot'] == (None if target == 'planned' else slice_data['slot'])
         if (source, target) == ('ready', 'issued'):
             assert item['session'] == dict(tool='claude', id='external-id', folder='/tmp/folder:with-colon')
@@ -335,7 +336,8 @@ def test_review_records_actor_timestamp_and_first_line_notice(make_state, slice_
     at = item['log'][-1]['at']
     assert item['attention'] == dict(slice_data['attention'], review={
         'verdict': verdict, 'at': at, 'actor': 'orchestrator'})
-    assert item['log'][-1] == dict(at=at, actor='orchestrator', event='review')
+    assert item['log'][-1] == dict(at=at, actor='orchestrator', event='review',
+                                 kind='command', data={'command': 'review'})
     assert datetime.fromisoformat(at).utcoffset() is not None
     assert json.loads(notice_path(path).read_text()) == dict(
         at=at, id='voice/W1', event='review', text='Reviewed voice/W1: Ready to merge')

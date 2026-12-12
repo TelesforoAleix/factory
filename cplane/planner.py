@@ -1,4 +1,5 @@
 """Planner mutations; all persistence belongs to state.update."""
+from . import events
 from . import state
 from .state import StateError
 
@@ -76,7 +77,7 @@ def change_for(args):
             elif level is not None:
                 # v1 documents have no level field. File-backed synthetic use
                 # records the selection on the normal validated mutation log.
-                item['log'].append({"at": at, "actor": getattr(args, 'actor', 'owner'), "event": 'level: ' + level})
+                events.record(item, "level", getattr(args, "actor", "owner"), at, level=level)
             item.update(values)
         elif args.command == "state":
             target = args.target
@@ -106,8 +107,8 @@ def change_for(args):
             if target == "planned":
                 item["slot"] = None
             if item["state"] == "escalated" and target == "ready":
-                item["log"].append({"at": at, "actor": getattr(args, "actor", "owner"),
-                                    "event": "restart requested: " + ((item.get("session") or {}).get("id") or "")})
+                events.record(item, "restart-requested", getattr(args, "actor", "owner"), at,
+                              session=(item.get("session") or {}).get("id") or "")
             set_state(item, target, forced=args.force)
         elif args.command == "review":
             if not item["attention"] or item["attention"]["kind"] != "merge":

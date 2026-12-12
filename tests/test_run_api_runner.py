@@ -1343,7 +1343,8 @@ def test_pending_checks_use_mergeability(setup, mergeable):
         )
     else:
         assert item(r)["attention"] is None
-        assert any(call.args[1] == "checks: pending" for call in log.call_args_list)
+        assert any(call.args[1] == "checks" and call.kwargs == {"status": "pending"}
+                   for call in log.call_args_list)
 
 
 def test_prose_handover_after_ci_failure_continues_open_pr(setup):

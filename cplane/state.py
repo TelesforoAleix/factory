@@ -9,6 +9,7 @@ from datetime import datetime
 
 from jsonschema import Draft202012Validator, FormatChecker
 
+from . import events
 from .times import now
 
 
@@ -51,13 +52,13 @@ def _file_load(path):
     return data
 
 
-def update(path, slice_id, command, actor, change, commit=False, *, create=None, event=None):
+def update(path, slice_id, command, actor, change, commit=False, *, create=None, kind="command", event_data=None):
     with locked(path):
         return update_locked(path, slice_id, command, actor, change, commit,
-                             create=create, event=event)
+                             create=create, kind=kind, event_data=event_data)
 
 
-def _update_locked(path, slice_id, command, actor, change, commit=False, *, create=None, event=None):
+def _update_locked(path, slice_id, command, actor, change, commit=False, *, create=None, kind="command", event_data=None):
     """The shared command path for callers already holding the store lock."""
     outbox = Path(str(path) + ".outbox.jsonl")
     data = load(path)
@@ -71,7 +72,7 @@ def _update_locked(path, slice_id, command, actor, change, commit=False, *, crea
         raise StateError(f"unknown slice: {slice_id}")
     at = now().isoformat()
     notice, warning = change(item, data, at)
-    item["log"].append({"at": at, "actor": actor, "event": event or command})
+    events.record(item, kind, actor, at, **(event_data if event_data is not None else {"command": command}))
     notices = [] if notice is None else [{"at": at, "id": slice_id, "event": command, "text": notice}]
     save(path, data, notices)
     if commit:
@@ -150,12 +151,12 @@ def commit_state(path, outbox, command, slice_id):
         store(path).commit(command, slice_id)
 
 
-def update_locked(path, slice_id, command, actor, change, commit=False, *, create=None, event=None):
+def update_locked(path, slice_id, command, actor, change, commit=False, *, create=None, kind="command", event_data=None):
     backend = store(path)
     with backend.mutation():
         token = _ACTIVE.set(backend)
         try:
             return _update_locked(path, slice_id, command, actor, change, commit,
-                                  create=create, event=event)
+                                  create=create, kind=kind, event_data=event_data)
         finally:
             _ACTIVE.reset(token)

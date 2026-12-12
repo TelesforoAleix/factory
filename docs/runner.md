@@ -14,6 +14,15 @@ and name the target repositories; no credential is included in a request body or
 log. Eval attempts use the same run API; see [evals](evals.md) for marked execution
 and sealed grading.
 
+Every newly appended slice log entry carries `kind` and typed `data` alongside
+`at`, `actor` and the existing `event` sentence. `cplane/events.py` owns the kinds,
+field types, sentence templates and sole append function; invalid fields are
+refused before appending. Specific sentence forms parse before broad forms, with
+placeholder-only forms last. Runner lines that exceed the existing 500-character
+bound use the `truncated` form, retaining the prefix and omission count needed to
+rebuild the same bounded sentence. Notices retain their existing event and text.
+Readers still use sentences; existing stored entries are left unchanged.
+
 A whole-slice request uses `role: slice`, `mode: write`, and the slice's level.
 Factory reads the repository's default branch tip with its own App at the start,
 pins that commit, and assigns `slice/<slice id with slashes replaced by hyphens>`.

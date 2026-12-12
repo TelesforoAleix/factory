@@ -8,6 +8,7 @@ import re
 from pathlib import Path
 import sys
 
+from . import events
 from . import state
 from . import planner
 from .eligibility import eligibility, observed, satisfied
@@ -851,7 +852,7 @@ def main(argv=None):
                             or 'slices.json').expanduser()
                 state.update(path, args.id, 'slice link', getattr(args, 'actor', 'owner'),
                              link_change, getattr(args, 'commit', False),
-                             event=f'slice link: corrects {args.corrects}')
+                             kind='slice-linked', event_data=dict(corrects=args.corrects))
                 return 0
             result = state.store(None).slice_place(args.id, before=args.before, after=args.after,
                                                   actor=getattr(args, 'actor', 'owner'))
@@ -967,7 +968,7 @@ def main(argv=None):
                     raise state.StateError("plan.json cannot be read as JSON") from None
                 cutter.validate_plan(plan)
                 root = Path(__file__).resolve().parent.parent
-                event = "cut-submit: skills " + cutter.skills_version(root)
+                skills_version = cutter.skills_version(root)
                 def change(item, data, at):
                     task_file = cutter.build_task_file(args.id, args.repository, args.branch, args.base, plan, brief_for(item))
                     ids = cutter.submit(task_file)
@@ -975,7 +976,8 @@ def main(argv=None):
                     return notice, None
                 with state.locked(path):
                     state.update_locked(path, args.id, args.command, getattr(args, "actor", "owner"), change,
-                                        getattr(args, "commit", False), event=event)
+                                        getattr(args, "commit", False),
+                                        kind="cut-submitted", event_data=dict(version=skills_version))
         elif args.command == "pending":
             groups = pending(state.load(path))
             print(json.dumps(groups, indent=2, ensure_ascii=False) if args.json else render(groups))
@@ -1072,17 +1074,18 @@ def main(argv=None):
                 if not re.fullmatch(r"[0-9a-fA-F]{40}", args.sha) or not any(
                         entry['event'] == 'merged: ' + args.sha for entry in item['log']):
                     raise state.StateError("no matching full merge sha")
-                event = f"Installed {args.sha}. By hand" + (f": {args.note}" if args.note else ".")
-                item['log'].append(dict(at=at, actor=actor, event=event))
+                kind = "installed-by-hand-note" if args.note else "installed-by-hand"
+                fields = dict(sha=args.sha, **({"note": args.note} if args.note else {}))
+                events.record(item, kind, actor, at, **fields)
                 return None, None
             state.update(path, args.id, args.command, actor, record_install,
-                         getattr(args, "commit", False), event="hand install recorded")
+                         getattr(args, "commit", False), kind="hand-install-recorded", event_data={})
         elif args.command in ("add", "edit", "state", "attention", "review"):
-            event = note = None
+            kind, event_data, note = "command", {"command": args.command}, None
             if args.command == "state":
-                event = f"state: {args.target}"
+                kind, event_data = "state", {"target": args.target}
                 if args.force:
-                    event += f" (forced: {args.reason})"
+                    kind, event_data = "state-forced", dict(target=args.target, reason=args.reason)
             from . import review
             change = review.planner_change(args) if args.command == 'review' else planner.change_for(args)
             if args.command == 'review':
@@ -1112,7 +1115,7 @@ def main(argv=None):
             state.update(path, args.id, args.command, getattr(args, "actor", "owner"),
                          change, getattr(args, "commit", False),
                          create=(lambda: planner.new_slice(args.id)) if args.command == "add" else None,
-                         event=event)
+                         kind=kind, event_data=event_data)
             if note:
                 print(note, file=sys.stderr)
         else:

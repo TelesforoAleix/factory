@@ -185,7 +185,7 @@ def record_attention(path, repo, contract, number, head, body, pin=None):
 
         state.update_locked(path, identifier, 'contract-change', 'runner', change,
                             create=(lambda: planner.new_slice(identifier)) if existing is None else None,
-                            event=event)
+                            kind='contract-pr', event_data=dict(pr=number, head=head))
 
 
 class Job:
