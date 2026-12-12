@@ -1,5 +1,6 @@
 """Owner and planner commands for the scheduling state file."""
 import argparse
+from collections import Counter
 from datetime import datetime, date, timedelta, timezone
 import hashlib
 import json
@@ -386,6 +387,10 @@ def parser():
     transfer = commands.add_parser("export", parents=[common], help="export state and notices in file format")
     transfer.add_argument("path", nargs="?", help="destination state JSON path (required with notices; otherwise stdout)")
     commands.add_parser("compact", parents=[common], help="bound oversized runner text in state")
+    event_parser = commands.add_parser('events', parents=[common], help='inspect and convert slice events')
+    event_commands = event_parser.add_subparsers(dest='events_command', required=True, parser_class=Parser)
+    convert = event_commands.add_parser('convert', parents=[common], help='report untyped events; optionally convert them')
+    convert.add_argument('--apply', action='store_true', help='save typed fields only if every untyped event is readable')
     evaluation = commands.add_parser('eval', parents=[common])
     eval_commands = evaluation.add_subparsers(dest='eval_group', required=True, parser_class=Parser)
     importer = eval_commands.add_parser('import', parents=[common])
@@ -922,6 +927,34 @@ def main(argv=None):
                 Runner(path).run()
             else:
                 run_loop(path, args.every)
+        elif args.command == 'events':
+            with state.locked(path):
+                data = state.load(path)
+                counts, updates, unreadable = Counter(), [], []
+                for item in data['slices']:
+                    for position, event in enumerate(item['log'], 1):
+                        if 'kind' in event:
+                            continue
+                        parsed = events.parse(event['event'])
+                        if parsed is None:
+                            unreadable.append((item['id'], position, event['event'][:80]))
+                        else:
+                            kind, fields = parsed
+                            counts[kind] += 1
+                            updates.append((event, kind, fields))
+                for kind, count in sorted(counts.items()):
+                    print(f'{kind}: {count}')
+                for slice_id, position, sentence in unreadable:
+                    print(f'unreadable: {slice_id} log[{position}]: {sentence}')
+                print(f'{len(updates) + len(unreadable)} untyped events; {len(unreadable)} unreadable')
+                if args.apply:
+                    if unreadable:
+                        raise state.StateError(f'event conversion refused: {len(unreadable)} unreadable events')
+                    for event, kind, fields in updates:
+                        event.update(kind=kind, data=fields)
+                    if updates:
+                        state.save(path, data)
+                    print(f'converted {len(updates)} events')
         elif args.command == "compact":
             path = path.resolve()
             with state.locked(path):

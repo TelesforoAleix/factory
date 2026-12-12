@@ -474,3 +474,19 @@ sentence even when truncation removes another template's delimiters. Notices and
 sentence readers are unchanged. Existing events are not converted in this change;
 conversion and moving readers to typed fields follow separately. An AST source
 check keeps slice log appends inside the events module.
+
+
+## 2026-12-12 — Convert old slice events without guessing their meaning
+
+Five retired sentence forms have read-only event kinds, preserving their exact
+sentences and typed fields without allowing new writers to emit them. Broad
+attention and command templates accept only the planner's attention kinds and
+known bare command names; a source check covers every bare command writer.
+`cplane events convert` reports every untyped event by kind and every unreadable
+sentence by slice and log position. Applying holds the store lock, refuses all
+changes when any sentence is unreadable, and otherwise adds only kind and data
+with one save. Typed entries and original timestamps, actors and sentences stay
+untouched; repeating the conversion performs no save. Readers and the version 1
+schema remain unchanged. Installation requires a database dump, a clean preview,
+conversion and checks of preserved history and two runner passes before the next
+slice moves readers to typed data.

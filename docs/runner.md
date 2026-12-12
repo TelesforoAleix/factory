@@ -21,7 +21,8 @@ refused before appending. Specific sentence forms parse before broad forms, with
 placeholder-only forms last. Runner lines that exceed the existing 500-character
 bound use the `truncated` form, retaining the prefix and omission count needed to
 rebuild the same bounded sentence. Notices retain their existing event and text.
-Readers still use sentences; existing stored entries are left unchanged.
+Readers still use sentences. Convert existing stored entries with the explicit
+[conversion command](commands.md#store-commands); runner passes do not convert them.
 
 A whole-slice request uses `role: slice`, `mode: write`, and the slice's level.
 Factory reads the repository's default branch tip with its own App at the start,
