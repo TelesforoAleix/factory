@@ -73,7 +73,7 @@ def slice_movable(item):
 class FeatureStore:
     def ordered_slices(self, slices):
         """Reorder only each feature's existing slots; retain all other priority."""
-        with self.locked():
+        with self.reading():
             aliases = dict(self.connection.execute('SELECT id, feature FROM cplane_feature_ids'))
             ranks = {(f, sid): pos for f, sid, pos in self.connection.execute(
                 'SELECT feature, slice_id, position FROM cplane_slice_order')}
@@ -286,13 +286,13 @@ class FeatureStore:
             return dict(projects=projects, features=items)
 
     def feature_links(self):
-        with self.locked():
+        with self.reading():
             return dict(self.connection.execute(
                 'SELECT a.id, f.id FROM cplane_feature_ids a JOIN cplane_features f ON f.feature = a.feature'))
 
     def feature_cards(self):
         """Bulk list projection; no sections, logs, handovers, moves or run records."""
-        with self.locked():
+        with self.reading():
             rows = self.connection.execute(
                 "SELECT f.id, f.title, f.project, f.stage, f.position, f.parked_from, "
                 "e.since FROM cplane_features f LEFT JOIN "
@@ -520,7 +520,7 @@ class FeatureStore:
             return self.feature_show(identifier)
 
     def limit_show(self):
-        with self.locked():
+        with self.reading():
             return {name: int(value) for name, value in self.connection.execute(
                 'SELECT name, value FROM cplane_settings ORDER BY name')}
 

@@ -17,8 +17,8 @@ usage totals. `/api/pipeline/<id-or-alias>` builds only the requested feature. B
 preview layouts share one detail fetch; full feature pages do not fetch the board
 to obtain a project name. Home links open that detail page.
 
-Owner page projections read persisted, write-validated documents under the same
-store lock instead of validating every stored slice again. Scheduler loads,
+Owner page projections read persisted, write-validated documents from a read-only
+repeatable-read snapshot (`reading()`), without the store lock a runner pass holds, instead of validating every stored slice again. Scheduler loads,
 save/import validation and the atomic mutation paths still validate. A regression
 test compares the projected responses with the validated-load responses.
 

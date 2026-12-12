@@ -68,7 +68,8 @@ current ones; see [chat instructions](docs/workshop.md#chat-instructions).
    and becomes features and slices in `store`.
 2. Each runner pass, under one database lock, collects owner orders, steps the
    feature pipeline, routes chat events, then collects and delivers
-   slices, and finally writes the phone bot export.
+   slices, and finally writes the phone bot export. Workshop pages read a
+   snapshot without that lock.
 3. The runner submits slice, cut, ticket and review work to the platform run API
    by role and level. The platform chooses the executor and delivers the branch.
 4. The runner opens the PR, reads CI, applies change classes and approval, merges,

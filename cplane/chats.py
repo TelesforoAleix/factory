@@ -338,7 +338,7 @@ class ChatStore:
         from .installation import install_failure
         if not chat_added(item) or not attention or install_failure(attention) or attention['kind'] not in ('question', 'escalation'):
             return attention
-        with self.locked():
+        with self.reading():
             row = self.connection.execute(
                 'SELECT chat FROM cplane_chat_events WHERE feature = '
                 '(SELECT feature FROM cplane_feature_ids WHERE id = %s) AND slice_id = %s AND kind = %s '
@@ -354,7 +354,7 @@ class ChatStore:
                       and item['attention']['kind'] in ('question', 'escalation')]
         if not candidates:
             return {}
-        with self.locked():
+        with self.reading():
             rows = self.connection.execute(
                 "SELECT DISTINCT ON (e.slice_id, e.kind, e.attention_since, e.text, e.feature) "
                 "e.slice_id, e.kind, e.attention_since, e.text, e.feature, e.chat "
@@ -408,7 +408,7 @@ class ChatStore:
                 text=f'{feature_id}: {title}: Testing review ready. Test and reply in the chat.')])
 
     def testing_review_waits(self):
-        with self.locked():
+        with self.reading():
             rows = self.connection.execute(
                 "SELECT n.document, f.id, f.project, f.title FROM cplane_notices n "
                 "JOIN cplane_chat_events e ON e.id::text = n.document->>'review_event' "
