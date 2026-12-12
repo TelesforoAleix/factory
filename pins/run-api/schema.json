@@ -593,6 +593,17 @@
             "title": "Status",
             "type": "string"
           },
+          "status_detail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status Detail"
+          },
           "status_reason": {
             "anyOf": [
               {
