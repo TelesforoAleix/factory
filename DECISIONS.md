@@ -490,3 +490,18 @@ untouched; repeating the conversion performs no save. Readers and the version 1
 schema remain unchanged. Installation requires a database dump, a clean preview,
 conversion and checks of preserved history and two runner passes before the next
 slice moves readers to typed data.
+
+## 2026-12-12 — Decide from event kinds and data
+
+All slice history is typed, so readers and de-duplication now use `kind` and
+`data`; the sentence remains for people. The version 1 log schema requires both
+fields. The one-time conversion command and sentence parser are removed; retired
+kinds remain readable in the catalogue and refuse new writes. A source check
+allows sentence reads only for display, compaction and notice handling.
+
+The old runner replaced long events with `truncated`, losing attention semantics.
+The writer now cuts the template's last string field while keeping the kind and
+rendering exactly the old bounded sentence; templates without a final string
+field assert on overflow. Migration 037 restores cut attention events using the
+stored prefix, preserving timestamps, actors, sentences and order. The digest's
+unreachable `merged as ` branch and Home's bare `issued` branch are removed.

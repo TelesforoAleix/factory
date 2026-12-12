@@ -1,4 +1,5 @@
 """The drain check with a fake usage endpoint, fake slices and a synthetic catalog."""
+from cplane.events import entry as event_entry
 
 import json
 from datetime import UTC, datetime
@@ -45,8 +46,8 @@ def endpoint(monkeypatch):
     return FakeEndpoint(monkeypatch)
 
 
-def log(at, text='add'):
-    return dict(at=at, actor='planner', event=text)
+def log(at, kind='command', **data):
+    return event_entry(kind, 'planner', at, **(data or {'command': 'add'}))
 
 
 def make(slice_data, identifier, *, repo=USER, created='2026-11-05T00:00:00+00:00', **fields):
@@ -60,7 +61,7 @@ def world(tmp_path, slice_data):
         contract='run-api', provider=PROVIDER, provider_commit='a' * 40, sha256='0' * 64,
         users=[dict(repository=USER, commit='a' * 40, sha256='0' * 64, current=True)])]))
     expand = make(slice_data, 'factory/expand', created='2026-10-01T00:00:00+00:00',
-                  state='in review', log=[log(MERGED_AT, 'merged: ' + 'f' * 40)])
+                  state='in review', log=[log(MERGED_AT, 'merged', sha='f' * 40)])
     step = make(slice_data, 'factory/contract', created='2026-10-02T00:00:00+00:00',
                 state='ready', contract_step=dict(STEP))
     return tmp_path, expand, step
@@ -101,7 +102,7 @@ def test_custom_quiet_requests(world, endpoint):
 
 
 def test_expand_not_merged(world, endpoint):
-    world[1]['log'] = [log('2026-10-01T00:00:00+00:00'), log(MERGED_AT, 'merged: ')]
+    world[1]['log'] = [log('2026-10-01T00:00:00+00:00'), log(MERGED_AT, 'merged', sha='')]
     result = contract_drain.drain(world[2], data(world))
     assert result['passed'] is False and result['expand_merged_at'] is None
     assert result['reason'] == 'expand slice has not merged'

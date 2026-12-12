@@ -1,3 +1,4 @@
+from cplane.events import entry as event_entry
 import json
 import os
 import subprocess
@@ -371,9 +372,9 @@ def test_bot_export_projects_accepted_slices(tmp_path, make_state, slice_data, m
     accepted = dict(slice_data, id='voice/W0', state='accepted', paused=True,
                     attention={'kind': 'question', 'body': 'Follow up',
                                'since': '2026-01-01T00:00:00Z', 'answer': None, 'approved': False},
-                    pr=1, log=[{'at': '2026-01-01T00:00:00Z', 'actor': 'test', 'event': 'done'}])
+                    pr=1, log=[event_entry('command', 'test', '2026-01-01T00:00:00Z', command='done')])
     active = dict(slice_data, state='planned',
-                  log=[{'at': '2026-01-01T00:00:00Z', 'actor': 'test', 'event': 'created'}])
+                  log=[event_entry('command', 'test', '2026-01-01T00:00:00Z', command='created')])
     path = make_state([accepted, active])
     original = json.loads(path.read_text())
     folder = tmp_path / 'bot'
@@ -412,24 +413,23 @@ def test_stuck_since_detects_idle_and_pending_checks():
     from cplane.runner import stuck_since
 
     instant = datetime(2026, 1, 1, 12, tzinfo=timezone.utc)
-    def entry(minutes, event):
-        return {'at': (instant - timedelta(minutes=minutes)).isoformat(),
-                'actor': 'runner', 'event': event}
+    def entry(minutes, kind, **data):
+        return event_entry(kind, 'runner', (instant - timedelta(minutes=minutes)).isoformat(), **data)
     item = {'state': 'issued', 'log': [entry(119, 'started')]}
     assert stuck_since(item, instant) is None
     item['log'] = [entry(120, 'started')]
     assert stuck_since(item, instant) == (instant - timedelta(hours=2), 'no new log activity')
-    item['log'] = [entry(29, 'checks: pending'), entry(1, 'checks: pending')]
+    item['log'] = [entry(29, 'checks', status='pending'), entry(1, 'checks', status='pending')]
     assert stuck_since(item, instant) is None
-    item['log'][0] = entry(30, 'checks: pending')
+    item['log'][0] = entry(30, 'checks', status='pending')
     assert stuck_since(item, instant) == (instant - timedelta(minutes=30), 'checks pending')
-    item['log'].insert(1, entry(5, 'checks: green'))
+    item['log'].insert(1, entry(5, 'checks', status='green'))
     assert stuck_since(item, instant) is None
     item['log'] = [entry(80, 'started')]
     resume = instant - timedelta(minutes=10)
     assert stuck_since(item, instant, resume_at=resume) is None
     assert stuck_since(item, resume + timedelta(hours=2), resume_at=resume) == (resume, 'no new log activity')
-    item['log'] = [entry(80, 'waiting: usage_limit until ' + resume.isoformat())]
+    item['log'] = [entry(80, 'waiting', reason='usage_limit', until=resume.isoformat())]
     assert stuck_since(item, instant) is None
     assert stuck_since(item, resume + timedelta(hours=2)) == (resume, 'no new log activity')
     item['log'] = [entry(180, 'started')]
@@ -457,14 +457,12 @@ def test_stuck_pending_checks_wait_for_usage_limit():
     pending = NOW - timedelta(minutes=40)
     resume = NOW + timedelta(hours=1)
     item = {'state': 'issued', 'log': [
-        {'at': pending.isoformat(), 'actor': 'runner', 'event': 'checks: pending'},
-        {'at': NOW.isoformat(), 'actor': 'runner',
-         'event': 'waiting: usage_limit until ' + resume.isoformat()}]}
+        event_entry('checks', 'runner', pending.isoformat(), status='pending'),
+        event_entry('waiting', 'runner', NOW.isoformat(), reason='usage_limit', until=resume.isoformat())]}
     assert stuck_since(item, NOW) is None
     assert stuck_since(item, NOW, resume_at=NOW - timedelta(hours=3)) is None
     assert stuck_since(item, resume + timedelta(minutes=31)) == (pending, 'checks pending')
-    item['log'].append({'at': (NOW + timedelta(minutes=1)).isoformat(),
-                        'actor': 'runner', 'event': 'checks: green'})
+    item['log'].append(event_entry('checks', 'runner', (NOW + timedelta(minutes=1)).isoformat(), status='green'))
     assert stuck_since(item, resume + timedelta(minutes=31)) is None
 
 
@@ -524,7 +522,7 @@ def test_stuck_reason_changes_recover_only_when_started(tmp_path, make_state, sl
     assert [n['reason'] for n in notices] == ['not started: blocked (factory/A)']
     data = state.load(path)
     data['slices'][0]['state'] = 'issued'
-    data['slices'][0]['log'].append({'at': NOW.isoformat(), 'actor': 'runner', 'event': 'started'})
+    data['slices'][0]['log'].append(event_entry('started', 'runner', NOW.isoformat()))
     state.save(path, data)
     r.run()
     r.run()
@@ -541,10 +539,8 @@ def test_stuck_uses_newest_usage_limit_record(tmp_path, make_state, slice_data, 
     newer_resume = NOW - timedelta(hours=3)
     older_resume = NOW + timedelta(hours=1)
     item = dict(slice_data, state='issued', log=[
-        {'at': (NOW - timedelta(hours=5)).isoformat(), 'actor': 'runner',
-         'event': 'waiting: usage_limit until ' + older_resume.isoformat()},
-        {'at': (NOW - timedelta(hours=4)).isoformat(), 'actor': 'runner',
-         'event': 'waiting: usage_limit until ' + newer_resume.isoformat()}])
+        event_entry('waiting', 'runner', (NOW - timedelta(hours=5)).isoformat(), reason='usage_limit', until=older_resume.isoformat()),
+        event_entry('waiting', 'runner', (NOW - timedelta(hours=4)).isoformat(), reason='usage_limit', until=newer_resume.isoformat())])
     path = make_state([item])
     r = Runner(path, git=Mock(), runs=tmp_path / 'runs', clock=lambda: NOW)
     job_dir = r.runs / 'synthetic'

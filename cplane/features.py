@@ -66,8 +66,8 @@ def slice_movable(item):
     """A reset does not make a previously issued slice draggable again."""
     return (item['state'] in ('planned', 'researching', 'ready')
             and not item.get('session') and not item.get('pr')
-            and not any(e['event'] in ('started', 'resumed', 'state: issued')
-                        or e['event'].startswith('state: issued (forced:')
+            and not any(e['kind'] in ('started', 'resumed')
+                        or (e['kind'] in ('state', 'state-forced') and e['data']['target'] == 'issued')
                         for e in item['log']))
 
 
@@ -414,9 +414,9 @@ class FeatureStore:
                         self._pipeline_log(item, slice_item, 'pipeline-pause')
                     if slice_item['id'] in linked_ids and slice_item['state'] == 'ready':
                         start = next((e for e in reversed(slice_item['log'])
-                                      if e['event'] in ('start', 'slot', 'unslot')
-                                      or e['event'].startswith('start:')), None)
-                        if start and start['actor'] == 'runner' and start['event'].startswith('start:'):
+                                      if (e['kind'] == 'command' and e['data']['command'] in ('start', 'slot', 'unslot'))
+                                      or e['kind'] == 'pipeline-start'), None)
+                        if start and start['actor'] == 'runner' and start['kind'] == 'pipeline-start':
                             slice_item['slot'] = None
                             self._pipeline_log(item, slice_item, 'pipeline-unslot')
                 self.save(data)
@@ -492,10 +492,10 @@ class FeatureStore:
                     ordered.append(item['id'])
                     # The latest pause command owns the pause; manual commands win.
                     pause = next((e for e in reversed(item['log'])
-                                  if e['event'] in ('pause', 'resume')
-                                  or e['event'].startswith(('pipeline pause:', 'pipeline resume:'))), None)
+                                  if (e['kind'] == 'command' and e['data']['command'] in ('pause', 'resume'))
+                                  or e['kind'] in ('pipeline-pause', 'pipeline-resume')), None)
                     if (item['paused'] and pause and pause['actor'] == 'runner'
-                            and pause['event'].startswith('pipeline pause:')):
+                            and pause['kind'] == 'pipeline-pause'):
                         item['paused'] = False
                         self._pipeline_log(internal, item, 'pipeline-resume', at)
                     if (item['state'] == 'ready' and not item['paused']

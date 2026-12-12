@@ -1,3 +1,4 @@
+from cplane.events import entry as event_entry
 import copy
 from datetime import datetime
 import json
@@ -392,7 +393,7 @@ def test_hand_install_recording(make_state, slice_data, monkeypatch):
     path = make_state()
     monkeypatch.delenv('CPLANE_INSTALL_REPOS', raising=False)
     assert invoke(path, 'installed', 'voice/W1', sha) == 1
-    slice_data['log'] = [dict(at='2026-10-15T12:00:00+02:00', actor='runner', event='merged: ' + sha)]
+    slice_data['log'] = [event_entry('merged', 'runner', '2026-10-15T12:00:00+02:00', sha=sha)]
     path = make_state()
     assert invoke(path, 'installed', 'voice/W1', 'b' * 40) == 1
     assert invoke(path, 'installed', 'voice/W1', sha, '--actor', 'planner') == 1
@@ -461,7 +462,7 @@ def test_dropped_cannot_be_forced_back_to_planned(make_state, slice_data):
 def test_hand_install_without_note(make_state, slice_data, monkeypatch):
     monkeypatch.delenv('CPLANE_INSTALL_REPOS', raising=False)
     sha = 'f' * 40
-    slice_data['log'] = [{'at': '2026-10-15T12:00:00+02:00', 'actor': 'runner', 'event': 'merged: ' + sha}]
+    slice_data['log'] = [event_entry('merged', 'runner', '2026-10-15T12:00:00+02:00', sha=sha)]
     path = make_state()
     assert invoke(path, 'installed', 'voice/W1', sha) == 0
     assert any(entry['event'] == f'Installed {sha}. By hand.' for entry in load(path)['slices'][0]['log'])

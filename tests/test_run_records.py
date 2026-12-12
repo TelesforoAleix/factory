@@ -1,3 +1,4 @@
+from cplane.events import entry as event_entry
 from test_stores import pg_store  # noqa: F401 - shared pytest fixture
 from test_runner import setup  # noqa: F401 - shared pytest fixture
 # ruff: noqa: F811 - shared pytest fixtures
@@ -350,11 +351,10 @@ def test_owner_wait_uses_planner_clear_time(setup, monkeypatch):
     monkeypatch.setattr(state, 'store', lambda _: store)
     start = runner.instant
     item['attention'] = dict(kind='question', since=start.isoformat())
-    item['log'].append(dict(at=start.isoformat(), actor='planner', event='attention'))
+    item['log'].append(event_entry('command', 'planner', start.isoformat(), command='attention'))
     run_records.owner_wait(runner, item, job)
     item['attention'] = None
-    item['log'].append(dict(at=(start + timedelta(seconds=5)).isoformat(),
-                           actor='planner', event='attention'))
+    item['log'].append(event_entry('command', 'planner', (start + timedelta(seconds=5)).isoformat(), command='attention'))
     runner.instant += timedelta(seconds=10)
     run_records.owner_wait(runner, item, job)
     assert job['owner_wait_seconds'] == 5

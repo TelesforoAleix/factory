@@ -63,7 +63,7 @@
           ]
         },
         "log": {"type": "array", "items": {
-          "type": "object", "additionalProperties": false, "required": ["at", "actor", "event"],
+          "type": "object", "additionalProperties": false, "required": ["at", "actor", "event", "kind", "data"],
           "properties": {"at": {"$ref": "#/$defs/timestamp"}, "actor": {"type": "string"}, "event": {"type": "string"}, "kind": {"type": "string", "pattern": "^[a-z][a-z0-9_-]*$", "maxLength": 40}, "data": {"type": "object", "additionalProperties": {"type": ["string", "integer", "boolean", "null"]}}}
         }}
       }

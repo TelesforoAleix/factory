@@ -25,7 +25,7 @@ from .executors import atomic_json
 from .orders import Collector
 from .planner import set_state
 from .planning import ssh_command
-from .text_bounds import ATTENTION_LIMIT, LOG_LIMIT, cut, cut_line
+from .text_bounds import ATTENTION_LIMIT, LOG_LIMIT, cut
 from .times import now
 
 POST_MERGE = ("contract-change", "docs-graph")
@@ -155,14 +155,14 @@ def stuck_since(item, instant, *, resume_at=None, eligibility_result=None, usage
     entries = item["log"]
     last = datetime.fromisoformat(entries[-1]["at"])
     for entry in reversed(entries):
-        if entry["event"].startswith("waiting: usage_limit until "):
+        if entry['kind'] == 'waiting' and entry['data']['reason'] == 'usage_limit':
             try:
-                logged_resume = datetime.fromisoformat(entry["event"].removeprefix("waiting: usage_limit until "))
+                logged_resume = datetime.fromisoformat(entry['data']['until'])
                 if logged_resume > instant:
                     return None
                 if resume_at is None:
                     resume_at = logged_resume
-            except ValueError:
+            except (TypeError, ValueError):
                 pass
             break
     if resume_at:
@@ -172,10 +172,9 @@ def stuck_since(item, instant, *, resume_at=None, eligibility_result=None, usage
         candidates.append((last, "no new log activity"))
     pending = None
     for entry in reversed(entries):
-        event = entry["event"]
-        if event in ("checks: pending", "approval checks: pending"):
+        if entry['kind'] in ('checks', 'approval-checks') and entry['data']['status'] == 'pending':
             pending = datetime.fromisoformat(entry["at"])
-        elif event.startswith(("checks: ", "approval checks: ")):
+        elif entry['kind'] in ('checks', 'approval-checks'):
             break
     if pending is not None and instant - pending >= timedelta(minutes=30):
         candidates.append((pending, "checks pending"))
@@ -480,7 +479,7 @@ class SkillPackError(state.StateError):
 def pack_attention(item):
     attention = item.get("attention") or {}
     return (attention.get("kind") == "escalation" and any(
-        entry.get("event") == "skill pack failure" and entry.get("at") == attention.get("since")
+        entry['kind'] == 'skill-pack-failure' and entry.get("at") == attention.get("since")
         for entry in item.get("log", [])))
 
 
@@ -986,13 +985,7 @@ class GitHub:
 
 class Runner:
     def log(self, item, kind, notice=False, *, actor="runner", **data):
-        event = events.entry(kind, actor, self.at, **data)["event"]
-        bounded = cut_line(event, LOG_LIMIT)
-        if bounded != event:
-            # Truncation can remove template delimiters or typed fields. Its own
-            # form retains the exact legacy sentence and the omission count.
-            prefix, omitted = bounded.rsplit(" … [", 1)
-            kind, data = "truncated", dict(prefix=prefix, omitted=int(omitted.split(" ", 1)[0]))
+        data = events.bounded_data(kind, data, LOG_LIMIT)
         event = events.record(item, kind, actor, self.at, **data)["event"]
         if notice:
             self.notices.append(
@@ -1005,8 +998,9 @@ class Runner:
             )
 
     def defer(self, item, kind, **data):
-        sentence = events.entry(kind, "runner", self.at, **data)["event"]
-        if not item["log"] or item["log"][-1]["event"] != sentence:
+        data = events.bounded_data(kind, data, LOG_LIMIT)
+        if (not item['log'] or item['log'][-1]['kind'] != kind
+                or item['log'][-1]['data'] != data):
             self.log(item, kind, **data)
 
     def attention(self, item, kind, body):
@@ -1511,9 +1505,9 @@ class Runner:
             if policy
             else next(
                 (
-                    entry["event"].removeprefix("level: ")
+                    entry['data']['level']
                     for entry in reversed(item["log"])
-                    if entry["event"].startswith("level: ")
+                    if entry['kind'] == 'level'
                 ),
                 "standard",
             )
@@ -1548,10 +1542,10 @@ class Runner:
         # carries the intent across cancellation retries without changing v1 state.
         if item and item["state"] == "ready":
             for log in reversed(item["log"]):
-                if log["event"] == "started":
+                if log['kind'] == 'started':
                     break
-                if log["event"].startswith("restart requested: "):
-                    target = log["event"].removeprefix("restart requested: ")
+                if log['kind'] == 'restart-requested':
+                    target = log['data']['session']
                     if any(target in (entry.get("run_id"), entry["request"]["request_id"])
                            for entry in job["requests"].values()):
                         return True
@@ -2002,15 +1996,12 @@ class Runner:
             return
         if status in ("queued", "running"):
             return
-        marker = "collected turn: " + job["active"] + ":" + str(entry["turn"])
-        if "attempt" in job:
-            marker = "attempt " + str(job["attempt"]) + ": " + marker
-        if any(log["event"] == marker for log in item["log"]):
-            return
         collected_kind = "attempt-collected-turn" if "attempt" in job else "collected-turn"
         collected_data = dict(active=job["active"], turn=entry["turn"])
         if "attempt" in job:
             collected_data["attempt"] = job["attempt"]
+        if any(log['kind'] == collected_kind and log['data'] == collected_data for log in item['log']):
+            return
         job["final"] = (
             entry.get("completion_final")
             if record.get("status") == "done" and entry.get("completion_final")
@@ -2283,7 +2274,7 @@ class Runner:
 
     def restore_merge(self, item, job):
         item["pr"] = job.get("pr", item["pr"])
-        if not any(e["event"] == "merged: " + job["sha"] for e in item["log"]):
+        if not any(e['kind'] == 'merged' and e['data'] == dict(sha=job['sha']) for e in item["log"]):
             self.log(item, "merged", True, sha=job["sha"])
             item["attention"] = None
             self.after_merge(item, job)
@@ -2356,14 +2347,12 @@ class Runner:
             # the review's request base remains the commit it actually reviewed.
             reviewed = job.get("review_tip", entry["request"]["base_commit"])
             if self.tests_only_move(item, reviewed, tip):
-                event = f"review: kept {purpose} on {tip} (tests only)"
-                if not any(log["event"] == event for log in item["log"]):
+                if not any(log['kind'] == 'review-kept' and log['data'] == dict(purpose=purpose, tip=tip) for log in item["log"]):
                     self.log(item, "review-kept", purpose=purpose, tip=tip)
                 job["review_tip"] = tip
                 job["tip"] = tip
                 return
-            event = f"review: superseded {purpose} on {reviewed} by {tip}"
-            if not any(log["event"] == event for log in item["log"]):
+            if not any(log['kind'] == 'review-superseded' and log['data'] == dict(purpose=purpose, reviewed=reviewed, tip=tip) for log in item["log"]):
                 self.log(item, "review-superseded", purpose=purpose, reviewed=reviewed, tip=tip)
             entry["cancel_pending"] = True
             self.cancel_entry(job, entry)

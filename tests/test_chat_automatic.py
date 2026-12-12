@@ -1,4 +1,5 @@
 """Automatic turns can end without erasing or replaying their messages."""
+from cplane.events import entry as event_entry
 import json
 
 import pytest
@@ -82,7 +83,7 @@ def test_off_event_delivery_stays_owned_and_no_pause_card(pg_store, chat, slice_
         pg_store.append_notices([dict(event='chat-paused', at=now().isoformat(), chat=chat['id'], text='Paused')])
     slice_data.update(feature_id=feature['id'], attention=dict(kind='question', body='Choose',
         since='2026-12-01T00:00:00Z', answer=None, approved=False))
-    slice_data['log'].append(dict(at='2026-12-01T00:00:00Z', actor=f"chat:{chat['id']}", event='add_slice'))
+    slice_data['log'].append(event_entry('command', f"chat:{chat['id']}", '2026-12-01T00:00:00Z', command='add_slice'))
     pg_store.save(dict(version=1, slices=[slice_data]))
     pg_store.chat_automatic(chat['id'], False)
     before = len(pg_store.notices())

@@ -25,7 +25,12 @@
       {
         "at": "2026-11-17T00:00:00+00:00",
         "actor": "runner",
-        "event": "collected turn: slice:0"
+        "event": "collected turn: slice:0",
+        "kind": "collected-turn",
+        "data": {
+          "active": "slice",
+          "turn": 0
+        }
       }
     ],
     "flow": "cli"

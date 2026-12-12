@@ -1,3 +1,5 @@
+from conftest import legacy_entry
+from cplane.events import entry as event_entry
 from datetime import datetime, timedelta
 from unittest.mock import Mock
 
@@ -11,14 +13,14 @@ def test_digest_counts_and_content():
     end = datetime(2026, 10, 16, 7, tzinfo=LOCAL)
     at = (end - timedelta(hours=1)).isoformat()
     earlier = (end - timedelta(hours=25)).isoformat()
-    def entry(event, when=at):
-        return dict(at=when, event=event)
+    def entry(kind, when=at, **data):
+        return (legacy_entry if kind == 'installed-sha' else event_entry)(kind, 'runner', when, **data)
     data = {'slices': [
         dict(id='a/1', title='SECRET TITLE', state='issued', log=[
-            entry('merged: abc'), entry('Installed abc'), entry('slice link: corrects x'),
-            entry('merge: Approve PR #3: class 4 paths'), entry('merged: old', earlier)],
+            entry('merged', sha='abc'), entry('installed-sha', sha='abc'), entry('slice-linked', corrects='x'),
+            entry('attention', attention_kind='merge', first_line='Approve PR #3: class 4 paths'), entry('merged', earlier, sha='old')],
             attention=dict(kind='merge', approved=False, since=at, body='SECRET BODY')),
-        dict(id='a/2', state='issued', log=[entry('escalation: Install failed; rollback attempted')],
+        dict(id='a/2', state='issued', log=[entry('attention', attention_kind='escalation', first_line='Install failed; rollback attempted')],
              attention=None),
     ]}
     records = [dict(slice_id='a/1', started_at=earlier, change_class=2),

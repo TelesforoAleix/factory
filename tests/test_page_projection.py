@@ -1,4 +1,5 @@
 """Slim lists and single-feature detail on disposable Postgres."""
+from cplane.events import entry as event_entry
 import copy
 from unittest.mock import Mock
 
@@ -14,7 +15,7 @@ def test_lists_are_bounded_and_detail_keeps_sections_and_slices(pg_store, slice_
     for i in range(41):
         item = copy.deepcopy(slice_data)
         item.update(id=f'factory/S{i}', feature_id=features[i % 12]['id'])
-        item['log'] = [dict(at='2026-11-07T12:00:00+00:00', actor='tester', event='Detail history ' * 200)]
+        item['log'] = [event_entry('command', 'tester', '2026-11-07T12:00:00+00:00', command='Detail history ' * 200)]
         items.append(item)
     items[0].update(state='issued', attention=dict(kind='question', body='Which?', since='2026-11-07T12:00:00+00:00', answer=None, approved=False))
     items[1]['state'] = 'accepted'

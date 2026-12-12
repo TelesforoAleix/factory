@@ -125,10 +125,10 @@ def _run(runner):
         raise ValueError('incomplete comparison')
     with state.locked(runner.path):
         data = state.load(runner.path)
-        covered = [(item, entry['event'][8:]) for item in data['slices'] for entry in item['log']
-                   if item['repo'].casefold() == REPO.casefold() and re.fullmatch(r'merged: [0-9a-f]{40}', entry['event'])
-                   and entry['event'][8:] in commits]
-        covered.sort(key=lambda pair: next(e['at'] for e in pair[0]['log'] if e['event'] == 'merged: ' + pair[1]), reverse=True)
+        covered = [(item, entry['data']['sha']) for item in data['slices'] for entry in item['log']
+                   if item['repo'].casefold() == REPO.casefold() and entry['kind'] == 'merged' and re.fullmatch(r'[0-9a-f]{40}', entry['data']['sha'])
+                   and entry['data']['sha'] in commits]
+        covered.sort(key=lambda pair: next(e['at'] for e in pair[0]['log'] if e['kind'] == 'merged' and e['data']['sha'] == pair[1]), reverse=True)
         unique = {}
         for item, sha in covered:
             unique.setdefault(item['id'], (item, sha))
@@ -143,8 +143,7 @@ def _run(runner):
             return (name in ('Dockerfile', 'compose.yaml') or name.startswith(('cplane/', 'factory_ui/', 'ui/'))) and not name.startswith('ui/evidence/') and not re.search(r'(^|/)(tests?/|__tests__/|test_[^/]*|[^/]*_test\.py$|[^/]*\.(test|spec)\.)', name)
         if len(files) < 300 and not any(map(running, names)):
             for item, _ in covered:
-                event = f'install check: not needed at {revision[:7]} (no running code changed)'
-                if not any(row['event'] == event for row in item['log']):
+                if not any(row['kind'] == 'install-check-not-needed' and row['data'] == dict(revision=revision[:7]) for row in item['log']):
                     events.record(item, 'install-check-not-needed', 'runner', runner.at, revision=revision[:7])
             state.save(runner.path, data)
             saved['checked'] = revision
@@ -191,7 +190,7 @@ def _record_result(runner, current, revision, verdict, body):
             if item is None:
                 continue
             event = f'install check: {verdict} at {revision[:7]}'
-            if not any(row['event'] == event for row in item['log']):
+            if not any(row['kind'] == 'install-check' and row['data'] == dict(verdict=verdict, revision=revision[:7]) for row in item['log']):
                 events.record(item, 'install-check', 'runner', runner.at, verdict=verdict, revision=revision[:7])
                 if i == 0 and verdict != 'pass':
                     notices.append({'at': runner.at, 'id': identifier, 'event': 'install check', 'text': event})

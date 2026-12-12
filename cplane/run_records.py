@@ -513,7 +513,7 @@ def owner_wait(runner, item, job=None, *, close=False):
                    if attention and attention['since'] != active else now)
             if current is None:
                 changes = [datetime.fromisoformat(entry['at']).timestamp() for entry in item['log']
-                           if entry['event'] == 'attention' and entry['at'] > active]
+                           if entry['kind'] == 'command' and entry['data']['command'] == 'attention' and entry['at'] > active]
                 if changes:
                     end = min(end, min(changes))
             job['_owner_wait_closed'] = job.get('_owner_wait_closed', 0) + max(

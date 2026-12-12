@@ -1,3 +1,4 @@
+from cplane.events import entry as event_entry
 from datetime import datetime, timedelta, timezone
 
 import pytest
@@ -108,8 +109,8 @@ def test_read_records_scopes_changes_and_decisions(pg_store, slice_data):
     second = store.feature_add('LAB', 'Other project', stage='building')
     sid = store.create_session('factory', 'Synthetic', 'codex', 'synthetic', [])
     item = dict(slice_data, feature_id=first['id'], log=[
-        dict(at=(AT + timedelta(minutes=2)).isoformat(), actor=f'chat:{sid}', event='own slice change'),
-        dict(at=(AT + timedelta(minutes=3)).isoformat(), actor='owner', event='external slice change')])
+        event_entry('command', f'chat:{sid}', (AT + timedelta(minutes=2)).isoformat(), command='own slice change'),
+        event_entry('command', 'owner', (AT + timedelta(minutes=3)).isoformat(), command='external slice change')])
     store.save(dict(version=1, slices=[item]))
     with store.mutation():
         store.connection.execute(

@@ -281,25 +281,9 @@ does not change answers or review verdicts. The runner stores failure tails up t
 4,000 characters, attention bodies up to 8,000 characters, and log events up to 500
 characters; `attention` log entries contain the kind and the body's first line.
 
-`cplane events convert` previews the conversion of untyped log events across all
-slices. It reports counts by kind and lists every unreadable sentence with its
-slice ID, one-based log position and first 80 characters. Already typed events are
-excluded, even when their sentence is unfamiliar. Previewing changes nothing.
-
-Take a database dump before running `cplane events convert --apply`. The command
-scans under the state lock and refuses to save if any untyped event is unreadable;
-otherwise it adds only `kind` and `data` and saves once. It preserves `at`, `actor`,
-`event`, typed entries and every other slice field, and emits no notices. A second
-run reports zero untyped events and does not save. Compare the original event
-fields before and after applying, then check two runner passes for unchanged slice
-states and attention.
-
-Five retired sentence forms have read-only kinds: `collect-running`,
-`collected-turn-run`, `usage-cut`, `installed-sha` and `tickets-submitted-list`.
-Their templates and typed fields live in `cplane/events.py`; new writers cannot
-use them. Parsing accepts the broad `attention` and `command` forms only for known
-attention kinds and bare command names. Unrecognised sentences stay unreadable,
-so conversion cannot disguise them as arbitrary commands or attention.
+Slice history requires `kind` and `data` on every entry. The retired
+`events convert` command is no longer available; see
+[typed slice events](runner.md) for the catalogue and reader rules.
 
 The version 1 shape is defined in [schema/slices.schema.json](../schema/slices.schema.json)
 (JSON Schema draft 2020-12). The validator additionally checks uniqueness of slice

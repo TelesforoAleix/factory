@@ -28,8 +28,8 @@ def build(data, records, end):
         for entry in item['log']:
             if not in_window(entry['at']):
                 continue
-            event = entry['event']
-            if event.startswith(('merged: ', 'merged as ')):
+            kind, fields = entry['kind'], entry['data']
+            if kind == 'merged':
                 groups['Merged'].add(identifier)
                 eligible = [r for r in records if r.get('slice_id') == identifier
                             and r.get('change_class') in (1, 2, 4)
@@ -37,13 +37,14 @@ def build(data, records, end):
                             and instant(r['started_at']) <= instant(entry['at'])]
                 if eligible and max(eligible, key=lambda r: instant(r['started_at']))['change_class'] == 2:
                     groups['Class 2 merged'].add(identifier)
-            if event.startswith('Installed '):
+            if kind in ('installed', 'installed-sha', 'installed-by-hand', 'installed-by-hand-note'):
                 groups['Installed'].add(identifier)
-            if event.startswith('escalation: Install failed'):
+            if kind == 'attention' and fields['attention_kind'] == 'escalation' and fields['first_line'].startswith('Install failed'):
                 groups['Install failed or rolled back'].add(identifier)
-            if event.startswith('slice link: corrects '):
+            if kind == 'slice-linked':
                 groups['Corrections opened'].add(identifier)
-            if event.startswith('merge: Approve PR #') and ': class 4 paths' in event:
+            if (kind == 'attention' and fields['attention_kind'] == 'merge'
+                    and fields['first_line'].startswith('Approve PR #') and ': class 4 paths' in fields['first_line']):
                 groups['Guard stops'].add(identifier)
         attention = item.get('attention')
         if item.get('state') not in ('accepted', 'dropped') and attention:

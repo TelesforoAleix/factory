@@ -1,9 +1,7 @@
 """The catalogue and sole writer of typed slice log events.
 
-Templates retain the sentences consumed by legacy readers. Specific forms are
-parsed before broad forms, with placeholder-only templates last.
+Templates retain the sentences shown to people; decisions use kind and data.
 """
-import re
 from string import Formatter
 
 KINDS = {
@@ -60,13 +58,13 @@ KINDS = {
     'cut-submitted': ('cut-submit: skills {version}', {'version': str}),
     'contract-pr': ('contract PR #{pr} head {head}', {'pr': int, 'head': str}),
     'unknown-field-reported': ('unknown field reported', {}),
-    'truncated': ('{prefix} … [{omitted} characters omitted]', {'prefix': str, 'omitted': int}),
     'command': ('{command}', {'command': str}),
 }
 
 
-# These sentences were emitted by retired writers. Only parse may use them.
+# Retired writers emitted these kinds. Stored records remain readable.
 LEGACY_KINDS = {
+    'truncated': ('{prefix} … [{omitted} characters omitted]', {'prefix': str, 'omitted': int}),
     'collect-running': ('collect: still running', {}),
     'collected-turn-run': ('collected turn: {run}', {'run': str}),
     'usage-cut': ("cut by Codex's usage limit; resumes after {resumes_after}", {'resumes_after': str}),
@@ -109,59 +107,18 @@ def record(item, kind, actor, at, **data) -> dict:
     return result
 
 
-def _pattern(template, fields):
-    parts = []
-    literal_size = 0
-    for literal, name, _, _ in Formatter().parse(template):
-        literal_size += len(literal)
-        parts.append(re.escape(literal))
-        if name is not None:
-            expected = fields[name]
-            allowed = expected if isinstance(expected, tuple) else (expected,)
-            patterns = {str: '.*?', int: '-?[0-9]+', bool: 'True|False', type(None): 'None'}
-            field_pattern = '|'.join(patterns[kind] for kind in allowed)
-            parts.append(f'(?P<{name}>{field_pattern})')
-    return re.compile(''.join(parts), re.DOTALL), literal_size
+def bounded_data(kind, data, limit):
+    """Keep the kind and exact bounded sentence by cutting its final text field."""
+    from .text_bounds import cut_line
 
-
-_PATTERNS = sorted(
-    ((kind, *_pattern(template, fields)) for kind, (template, fields) in _CATALOGUE.items()),
-    key=lambda row: (row[0] == "truncated", row[2]), reverse=True,
-)
-
-
-def parse(sentence) -> tuple[str, dict] | None:
-    """Return typed data only when rendering it reproduces the exact sentence."""
-    for kind, pattern, _ in _PATTERNS:
-        match = pattern.fullmatch(sentence)
-        if match is None:
-            continue
-        data = {}
-        for name, value in match.groupdict().items():
-            expected = _CATALOGUE[kind][1][name]
-            allowed = expected if isinstance(expected, tuple) else (expected,)
-            if type(None) in allowed and value == 'None':
-                data[name] = None
-            elif bool in allowed and value in ('True', 'False'):
-                data[name] = value == 'True'
-            elif int in allowed:
-                try:
-                    data[name] = int(value)
-                except ValueError:
-                    break
-            else:
-                data[name] = value
-        else:
-            if kind == 'attention':
-                from .planner import KINDS as attention_kinds
-                if data['attention_kind'] not in attention_kinds:
-                    continue
-            if kind == 'command' and data['command'] not in COMMANDS:
-                continue
-            try:
-                rendered = _render(kind, data)
-            except ValueError:
-                continue
-            if rendered == sentence:
-                return kind, data
-    return None
+    sentence = _render(kind, data)
+    bounded = cut_line(sentence, limit)
+    if bounded == sentence:
+        return data
+    _literal, name, _, _ = list(Formatter().parse(KINDS[kind][0]))[-1]
+    assert name is not None and type(data[name]) is str, kind
+    prefix = sentence[:len(sentence) - len(data[name])]
+    assert bounded.startswith(prefix), kind
+    result = dict(data, **{name: bounded[len(prefix):]})
+    assert _render(kind, result) == bounded, kind
+    return result

@@ -1,3 +1,5 @@
+from conftest import legacy_entry
+from cplane.events import entry as event_entry
 from test_stores import pg_store  # noqa: F401 - shared pytest fixture
 from test_runner import setup  # noqa: F401 - shared pytest fixture
 # ruff: noqa: F811 - shared pytest fixtures
@@ -184,14 +186,14 @@ def test_pass_only_launches_after_explicit_request(setup, monkeypatch, owner_req
 def test_review_status_needs_latest_install_evidence(slice_data):
     item = slice_data
     at = '2026-11-08T00:00:00Z'
-    def log(event):
-        item['log'].append(dict(at=at, actor='runner', event=event))
+    def log(kind, **data):
+        item['log'].append((legacy_entry if kind == 'installed-sha' else event_entry)(kind, 'runner', at, **data))
     assert installation.review_status(item)['status'] == 'not-required'
-    log('node-step: Install')
+    log('attention', attention_kind='node-step', first_line='Install')
     assert installation.review_status(item)['status'] == 'unconfirmed'
-    log('Installed ' + SHA)
+    log('installed-sha', sha=SHA)
     assert installation.review_status(item)['status'] == 'finished'
-    log('node-step: Install a later merge')
+    log('attention', attention_kind='node-step', first_line='Install a later merge')
     assert installation.review_status(item)['status'] == 'unconfirmed'
 
 
@@ -213,13 +215,13 @@ def test_failed_node_step_can_be_answered_by_hand(make_state, slice_data, reques
 
 
 @pytest.mark.parametrize('event,actor', [
-    ('install proposed: ', 'chat:12'),
-    ('install proposed: ', 'owner'),
-    (installation.REQUEST, 'chat:12'),
+    ('install-proposed', 'chat:12'),
+    ('install-proposed', 'owner'),
+    ('install-requested', 'chat:12'),
 ])
 def test_process_ignores_proposals_and_legacy_chat_requests(tmp_path, slice_data, monkeypatch, event, actor):
     item = node_step(slice_data)
-    item['log'].append(dict(at='2026-11-08T00:00:00Z', actor=actor, event=event + 'a' * 32))
+    item['log'].append(event_entry(event, actor, '2026-11-08T00:00:00Z', request='a' * 32))
     runner = Runner(tmp_path / 'slices.json', runs=tmp_path / 'runs')
     runner.data = dict(slices=[item])
     runner.jobs = {item['id']: dict(phase='node-step', sha=SHA)}
@@ -234,10 +236,10 @@ def test_process_ignores_proposals_and_legacy_chat_requests(tmp_path, slice_data
     assert not runner.runs.exists()
 
 
-@pytest.mark.parametrize('event', ['install proposed: ', installation.REQUEST])
+@pytest.mark.parametrize('event', ['install-proposed', 'install-requested'])
 def test_chat_proposal_is_once_per_attention_interval(slice_data, event):
     item = node_step(slice_data)
-    item['log'].append(dict(at='2026-11-08T00:00:00Z', actor='chat:12', event=event + 'a' * 32))
+    item['log'].append(event_entry(event, 'chat:12', '2026-11-08T00:00:00Z', request='a' * 32))
     assert installation.chat_requested(item)
     with pytest.raises(state.StateError, match='already has a chat'):
         installation.request_change('chat:13')(item, dict(slices=[item]), '2026-11-08T00:01:00Z')
@@ -454,3 +456,15 @@ def test_factory_cplane_fallback_documentation():
         'install `node/bin/factory-cplane` as `/usr/local/bin/factory-cplane`, root:root, mode 0755.'
         in document
     )
+
+
+def test_show_finds_install_result_from_typed_request(make_state, slice_data, capsys):
+    from cplane.installation import runs_path
+    request = 'a' * 32
+    slice_data['log'] = [event_entry('install-requested', 'owner', '2026-11-08T00:00:00Z', request=request)]
+    path = make_state()
+    directory = runs_path(path) / 'installs'
+    directory.mkdir(parents=True)
+    (directory / (request + '.json')).write_text('{"ok": true}')
+    assert main(['--state', str(path), 'show', slice_data['id']]) == 0
+    assert capsys.readouterr().out.splitlines()[-1] == 'install ' + 'a' * 32 + ': {"ok": true}'
