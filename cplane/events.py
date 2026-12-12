@@ -99,12 +99,6 @@ def _render(kind, data):
         allowed = expected if isinstance(expected, tuple) else (expected,)
         if type(data[name]) not in allowed:
             raise ValueError(f'wrong type for {kind}.{name}')
-    if kind == 'attention':
-        from .planner import KINDS as attention_kinds
-        if data['attention_kind'] not in attention_kinds:
-            raise ValueError('unknown attention kind')
-    if kind == 'command' and data['command'] not in COMMANDS:
-        raise ValueError('unknown command event')
     return template.format(**data)
 
 
@@ -158,6 +152,12 @@ def parse(sentence) -> tuple[str, dict] | None:
             else:
                 data[name] = value
         else:
+            if kind == 'attention':
+                from .planner import KINDS as attention_kinds
+                if data['attention_kind'] not in attention_kinds:
+                    continue
+            if kind == 'command' and data['command'] not in COMMANDS:
+                continue
             try:
                 rendered = _render(kind, data)
             except ValueError:
