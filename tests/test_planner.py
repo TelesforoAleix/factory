@@ -15,7 +15,7 @@ STATES = ('planned', 'researching', 'ready', 'issued', 'awaiting handover', 'in 
 ALLOWED = {
     ('planned', 'researching'), ('planned', 'ready'),
     ('researching', 'planned'), ('researching', 'ready'),
-    ('ready', 'planned'), ('ready', 'issued'),
+    ('ready', 'planned'), ('ready', 'issued'), ('ready', 'escalated'),
     ('issued', 'in review'), ('issued', 'escalated'), ('issued', 'awaiting handover'),
     ('awaiting handover', 'in review'), ('awaiting handover', 'escalated'),
     ('awaiting handover', 'awaiting handover'), ('escalated', 'issued'), ('escalated', 'ready'),

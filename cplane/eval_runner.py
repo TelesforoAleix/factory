@@ -8,6 +8,7 @@ from pathlib import Path
 import time
 
 from . import cut, evals, run_platform, state
+from .planner import set_state
 from .runner import Runner
 
 
@@ -229,7 +230,7 @@ def start(runner, store):
                skills=cut.skills_version())
     if job['component']:
         job['active'] = 'ticket-1'
-    item['state'] = 'issued'
+    set_state(item, 'issued')
     runner.jobs[identifier] = job
     runner.save_job(job)
     store.connection.execute("UPDATE cplane_eval_attempts SET state='running' WHERE id=%s", (attempt['id'],))

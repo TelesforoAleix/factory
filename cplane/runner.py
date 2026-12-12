@@ -22,6 +22,7 @@ from . import review as reviewer
 from .eligibility import eligibility
 from .executors import atomic_json
 from .orders import Collector
+from .planner import set_state
 from .planning import ssh_command
 from .text_bounds import ATTENTION_LIMIT, LOG_LIMIT, cut, cut_line
 from .times import now
@@ -1011,7 +1012,7 @@ class Runner:
             "approved": False,
         }
         if kind == "escalation":
-            item["state"] = "escalated"
+            set_state(item, "escalated")
         run_records.owner_wait(self, item)
         first_line = body.partition("\n")[0]
         self.log(item, f"{kind}: {first_line}", True)
@@ -1033,7 +1034,11 @@ class Runner:
             or existing["kind"] != "escalation"
             or existing["body"] != cut(body, ATTENTION_LIMIT)
         ):
-            self.attention(item, "escalation", body)
+            try:
+                self.attention(item, "escalation", body)
+            except state.StateError as error:
+                # The escalation attention stands; only the state stays where it was.
+                print(f"cplane: {stage} failed for {item['id']}: {error}", file=sys.stderr)
 
     def github_repo(self, item):
         return item["repo"]
@@ -1202,8 +1207,8 @@ class Runner:
         if pack_attention(item):
             if item["attention"]["answer"] is None:
                 return
+            set_state(item, "issued" if job else "ready")
             item["attention"] = None
-            item["state"] = "issued" if job else "ready"
             if not job:
                 self.start(item)
             return
@@ -1301,7 +1306,8 @@ class Runner:
             job["review_override"] = {**attention["review"], "tip": job["tip"]}
             self.save_job(job)
             run_records.owner_wait(self, item, close=True)
-            item["attention"], item["state"] = None, "issued"
+            set_state(item, "issued")
+            item["attention"] = None
             self.log(item, f"review: pass recorded by {attention['review']['actor']}")
             return
         if attention and attention["kind"] == "merge":
@@ -1720,7 +1726,7 @@ class Runner:
                     )
                 else:
                     self.session(item, previous)
-                    item["state"] = "issued"
+                    set_state(item, "issued")
                 return True
             # Queued successors and resumable predecessors belong to the old
             # attempt. Release them before requesting work on the same branch.
@@ -1802,7 +1808,8 @@ class Runner:
             self.attention(item, "escalation", str(error))
             return False
         self.jobs[item["id"]] = job
-        item["state"], item["attention"] = "issued", None
+        set_state(item, "issued")
+        item["attention"] = None
         item["pr"] = None
         item.pop("final", None)
         self.session(item, job)
@@ -1886,9 +1893,9 @@ class Runner:
         entry = job["requests"][target]
         message_id = self.request_id(item, job, purpose)
         if entry.get("last_message_id") == message_id:
+            set_state(item, "issued")
             if (item["attention"] or {}).get("kind") not in POST_MERGE:
                 item["attention"] = None
-            item["state"] = "issued"
             return
         if not (entry.get("record") or {}).get("resumable") and not entry.get(
             "message"
@@ -1925,11 +1932,10 @@ class Runner:
         if (
             entry is job["requests"][job["active"]] or entry is attention_entry
         ) and not entry.get("completion_final"):
-            if (item["attention"] or {}).get("kind") in POST_MERGE:
-                item["state"] = "issued"  # a post-merge notice stays for the planner
-            else:
+            set_state(item, "issued")
+            if (item["attention"] or {}).get("kind") not in POST_MERGE:  # a post-merge notice stays for the planner
                 run_records.owner_wait(self, item, close=True)
-                item["attention"], item["state"] = None, "issued"
+                item["attention"] = None
             job.pop("attention_run", None)
             self.save_job(job)
             self.log(item, "resumed", True)
@@ -1976,7 +1982,7 @@ class Runner:
     def apply_record(self, item, job):
         self.session(item, job)
         if item["state"] == "ready":
-            item["state"] = "issued"
+            set_state(item, "issued")
         if item["paused"]:
             return
         entry = job["requests"][job["active"]]
@@ -2280,7 +2286,8 @@ class Runner:
 
     def finished(self, item, body):
         kept = item["attention"] if (item["attention"] or {}).get("kind") in POST_MERGE else None
-        item["state"], item["attention"] = "in review", kept
+        set_state(item, "in review")
+        item["attention"] = kept
         self.log(item, "finished", True)
         self.release_pending(item, self.jobs.get(item["id"]))
 
@@ -2361,7 +2368,7 @@ class Runner:
             run_records.owner_wait(self, item, close=True)
             item["attention"] = None
             if item["state"] == "escalated":
-                item["state"] = "issued"
+                set_state(item, "issued")
             job.pop("attention_run", None)
 
     def cli_review(self, item, job):
@@ -2747,8 +2754,12 @@ class Runner:
                 if pack_attention(item):
                     if item["attention"]["answer"] is None:
                         continue
+                    try:
+                        set_state(item, "issued")
+                    except state.StateError:
+                        self.slice_failure(item, "collect/deliver")
+                        continue
                     item["attention"] = None
-                    item["state"] = "issued"
                 if item["state"] in ("accepted", "dropped"):
                     try:
                         self.abandon(job)

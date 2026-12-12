@@ -118,6 +118,11 @@ def test_answer_and_start_refusal(tmp_path):
     assert client.post('/api/actions/answer/demo/two', json={'value': 'Proceed'}, headers=headers).status_code == 200
     assert store.load()['slices'][0]['attention']['answer'] == 'Proceed'
     assert store.notices()[0][1]['event'] == 'answer'
+    refused = client.post('/api/actions/answer/demo/two', json={'value': 'Instead'}, headers=headers)
+    assert refused.status_code == 400
+    assert refused.get_data(as_text=True) == 'demo/two already has an answer; the run receives it in the next pass'
+    assert store.load()['slices'][0]['attention']['answer'] == 'Proceed'
+    assert len(store.notices()) == 1
 
 
 def test_final_message_is_cleaned_in_detail_api():
