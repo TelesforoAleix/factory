@@ -228,7 +228,7 @@ def record_finding(path, contract, provider, application, operation, field):
 
         state.update_locked(path, identifier, 'contract-change', 'runner', change,
                             create=(lambda: planner.new_slice(identifier)) if existing is None else None,
-                            event=event)
+                            kind='unknown-field-reported', event_data={})
 
 
 def findings(runner):

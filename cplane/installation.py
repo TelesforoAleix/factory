@@ -10,6 +10,7 @@ import subprocess
 import sys
 import uuid
 
+from . import events
 from . import state
 from .executors import atomic_json
 
@@ -40,7 +41,7 @@ def failed(runner, item, text):
         if install_failure(attention):
             original = original.split(NODE_STEPS, 1)[1]
         attention["body"] = text + NODE_STEPS + original
-        runner.log(item, "escalation: " + text, True)
+        runner.log(item, "attention", True, attention_kind="escalation", first_line=text)
     else:
         runner.attention(item, "escalation", text)
 
@@ -140,10 +141,8 @@ def request_change(actor):
             raise state.StateError("an install is already requested or running")
         if actor != "owner" and chat_requested(item):
             raise state.StateError("This node step already has a chat install proposal")
-        event = REQUEST if actor == "owner" else "install proposed: "
-        item["log"].append(
-            {"at": at, "actor": actor, "event": event + uuid.uuid4().hex}
-        )
+        kind = "install-requested" if actor == "owner" else "install-proposed"
+        events.record(item, kind, actor, at, request=uuid.uuid4().hex)
         action = "requested" if actor == "owner" else "proposed"
         return f"Install {action} for {item['id']}", None
 
@@ -233,7 +232,7 @@ def process(runner):
                         + answer["commit"]
                         + ". Node steps are done. End with kind handover."
                     )
-                    runner.log(item, attention["answer"], True)
+                    runner.log(item, "installed", True, sha=answer["commit"])
                 else:
                     manual = answer.get("manual", [])
                     if answer["ok"] and manual:
@@ -250,7 +249,7 @@ def process(runner):
                     "escalation",
                     "Install result invalid or node step changed; inspect the deployer record",
                 )
-            runner.log(item, FINISHED + request)
+            runner.log(item, "install-finished", request=request)
             continue
         marker = directory / (request + ".started")
         deployer = bool(os.environ.get("CPLANE_DEPLOYER_SOCKET"))
@@ -271,7 +270,7 @@ def process(runner):
                         "escalation",
                         "Install ended without a result; inspect the deployer record",
                     )
-                    runner.log(item, FINISHED + request)
+                    runner.log(item, "install-finished", request=request)
                 continue
             job = runner.jobs.get(item["id"])
             attention = item["attention"]
@@ -288,7 +287,7 @@ def process(runner):
                     "escalation",
                     "Install requires recorded merge metadata and an open node step",
                 )
-                runner.log(item, FINISHED + request)
+                runner.log(item, "install-finished", request=request)
                 continue
             if not start_deployer(
                 item["repo"].split("/")[-1], job["sha"], request, directory
@@ -298,13 +297,13 @@ def process(runner):
                     "escalation",
                     "Install ended without a result; inspect the deployer record",
                 )
-                runner.log(item, FINISHED + request)
+                runner.log(item, "install-finished", request=request)
             else:
-                runner.defer(item, "install started: " + request)
+                runner.defer(item, "install-started", request=request)
             continue
         runner.attention(
             item,
             "escalation",
             "Install requires CPLANE_DEPLOYER_SOCKET; configure the platform deployer",
         )
-        runner.log(item, FINISHED + request)
+        runner.log(item, "install-finished", request=request)
