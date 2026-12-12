@@ -2827,15 +2827,22 @@
       "doc": "docs/operations.md",
       "doc_lines": [
         18,
-        21
+        22
       ],
-      "text": "Postgres tests use `CPLANE_TEST_DATABASE_URL`, skip without it locally, fail without it under CI, and each test creates its own schema.",
+      "text": "Postgres tests use `CPLANE_TEST_DATABASE_URL`, or start the agent image's `test-database` by themselves where that command exists; otherwise they skip locally and fail under CI, and each test creates its own schema.",
       "sources": [
         {
           "path": "tests/test_stores.py",
           "lines": [
             35,
             44
+          ]
+        },
+        {
+          "path": "tests/conftest.py",
+          "lines": [
+            13,
+            20
           ]
         }
       ]
@@ -2844,8 +2851,8 @@
       "id": "ops-ci-trigger",
       "doc": "docs/operations.md",
       "doc_lines": [
-        23,
-        23
+        24,
+        24
       ],
       "text": "The CI, UI and CLI image workflows trigger only on pull requests.",
       "sources": [
@@ -2876,8 +2883,8 @@
       "id": "ops-ci-test",
       "doc": "docs/operations.md",
       "doc_lines": [
-        23,
-        24
+        24,
+        25
       ],
       "text": "The `test` job runs `uv sync --locked` and `uv run pytest` with a PostgreSQL 17 service.",
       "sources": [
@@ -2901,8 +2908,8 @@
       "id": "ops-ci-gitleaks",
       "doc": "docs/operations.md",
       "doc_lines": [
-        25,
-        26
+        26,
+        27
       ],
       "text": "The `image-gitleaks` job checks out full history, runs gitleaks over it, builds the image and smoke-tests it with a read-only filesystem.",
       "sources": [
@@ -2919,8 +2926,8 @@
       "id": "ops-ci-paths",
       "doc": "docs/operations.md",
       "doc_lines": [
-        26,
-        27
+        27,
+        28
       ],
       "text": "The UI workflow runs on changes under `ui/`, and the CLI image workflow on changes under `node/cli/`, `node/proxy/`, `node/compose.yaml` or `node/check-fence.py`.",
       "sources": [
@@ -2944,8 +2951,8 @@
       "id": "ops-ci-cancel",
       "doc": "docs/operations.md",
       "doc_lines": [
-        27,
-        28
+        28,
+        29
       ],
       "text": "The `ci.yml`, `ui.yml` and `cli-image.yml` workflows each have a concurrency group of the workflow name and the PR number with `cancel-in-progress: true`, so a new push cancels that workflow's older run.",
       "sources": [
@@ -2976,8 +2983,8 @@
       "id": "ops-db-url",
       "doc": "docs/operations.md",
       "doc_lines": [
-        32,
-        34
+        33,
+        35
       ],
       "text": "The database URL comes from the file named by `CPLANE_DATABASE_URL_FILE`, or else from `CPLANE_DATABASE_URL`, and setting both is an error.",
       "sources": [
@@ -2994,8 +3001,8 @@
       "id": "ops-postgres-only",
       "doc": "docs/operations.md",
       "doc_lines": [
-        32,
-        32
+        33,
+        33
       ],
       "text": "The store facade always returns a Postgres store outside an active transaction.",
       "sources": [
@@ -3012,8 +3019,8 @@
       "id": "ops-url-errors",
       "doc": "docs/operations.md",
       "doc_lines": [
-        34,
-        34
+        35,
+        35
       ],
       "text": "Postgres connection and operation errors are reported with fixed messages.",
       "sources": [
@@ -3037,8 +3044,8 @@
       "id": "ops-validate",
       "doc": "docs/operations.md",
       "doc_lines": [
-        35,
-        35
+        36,
+        36
       ],
       "text": "`PostgresStore.save` validates the whole state document with `state.validate` before it writes, and `load` validates what it reads.",
       "sources": [
@@ -3069,8 +3076,8 @@
       "id": "ops-advisory",
       "doc": "docs/operations.md",
       "doc_lines": [
-        36,
-        36
+        37,
+        37
       ],
       "text": "The store lock is a transaction-scoped Postgres advisory lock.",
       "sources": [
@@ -3087,8 +3094,8 @@
       "id": "ops-migrate",
       "doc": "docs/operations.md",
       "doc_lines": [
-        38,
-        39
+        39,
+        40
       ],
       "text": "`migrate` applies `cplane/migrations/*.sql` in name order and records each applied name in `cplane_migrations`, skipping those already recorded.",
       "sources": [
@@ -3105,8 +3112,8 @@
       "id": "ops-import",
       "doc": "docs/operations.md",
       "doc_lines": [
-        41,
-        42
+        42,
+        43
       ],
       "text": "`import` reads the state file and its outbox and refuses a database that is not empty.",
       "sources": [
@@ -3130,8 +3137,8 @@
       "id": "ops-export",
       "doc": "docs/operations.md",
       "doc_lines": [
-        42,
-        42
+        43,
+        43
       ],
       "text": "`export` writes state and notices in the file format to a path, which is required when there are notices; otherwise it can write to stdout.",
       "sources": [
@@ -3148,8 +3155,8 @@
       "id": "ops-anchor",
       "doc": "docs/operations.md",
       "doc_lines": [
-        45,
-        47
+        46,
+        48
       ],
       "text": "The run folder is named by a hash of the state path under `CPLANE_RUNS`, and relative briefs resolve against the state path's folder.",
       "sources": [
@@ -3173,8 +3180,8 @@
       "id": "ops-install-node-step",
       "doc": "docs/operations.md",
       "doc_lines": [
-        51,
-        53
+        52,
+        54
       ],
       "text": "After a merge, a PR request with node steps raises `node-step` attention on the slice, in both the direct and the tickets flow.",
       "sources": [
@@ -3198,8 +3205,8 @@
       "id": "ops-install-request",
       "doc": "docs/operations.md",
       "doc_lines": [
-        54,
-        57
+        55,
+        58
       ],
       "text": "An install request needs an open node-step attention; the owner's request is recorded as `install requested`, a chat's only as `install proposed`.",
       "sources": [
@@ -3230,8 +3237,8 @@
       "id": "ops-home-install",
       "doc": "docs/operations.md",
       "doc_lines": [
-        55,
-        56
+        56,
+        57
       ],
       "text": "Workshop's install action records an install request with actor `owner`.",
       "sources": [
@@ -3248,8 +3255,8 @@
       "id": "ops-install-allowlist",
       "doc": "docs/operations.md",
       "doc_lines": [
-        54,
-        54
+        55,
+        55
       ],
       "text": "A repository is installable when it is listed in the comma-separated `CPLANE_INSTALL_REPOS`.",
       "sources": [
@@ -3266,8 +3273,8 @@
       "id": "ops-install-child",
       "doc": "docs/operations.md",
       "doc_lines": [
-        58,
-        59
+        59,
+        60
       ],
       "text": "The runner starts `cplane.deployer` as a detached child.",
       "sources": [
@@ -3284,8 +3291,8 @@
       "id": "ops-install-send",
       "doc": "docs/operations.md",
       "doc_lines": [
-        58,
-        59
+        59,
+        60
       ],
       "text": "The detached child sends the merged commit to the platform deployer on `CPLANE_DEPLOYER_SOCKET`.",
       "sources": [
@@ -3302,8 +3309,8 @@
       "id": "ops-install-result",
       "doc": "docs/operations.md",
       "doc_lines": [
-        59,
-        60
+        60,
+        61
       ],
       "text": "The deployer child writes its result in the run folder `installs/` directory.",
       "sources": [
@@ -3327,8 +3334,8 @@
       "id": "ops-install-started",
       "doc": "docs/operations.md",
       "doc_lines": [
-        60,
-        61
+        61,
+        62
       ],
       "text": "A held `.started` lock tracks the child, and a child that ends without a result raises an escalation instead of a new install.",
       "sources": [
@@ -3352,8 +3359,8 @@
       "id": "ops-deployer-steps",
       "doc": "docs/operations.md",
       "doc_lines": [
-        62,
-        63
+        63,
+        64
       ],
       "text": "After its database dump the deployer runs `cplane migrate` in a new `ui` container, and its health command is the `ui` health command.",
       "sources": [
@@ -3370,8 +3377,8 @@
       "id": "ops-waits-owner",
       "doc": "docs/operations.md",
       "doc_lines": [
-        64,
-        65
+        65,
+        66
       ],
       "text": "When the deployer replies `waits for the owner`, the client's error text names `sudo homelab-deployer install <application> <sha>`, and the runner records that text on the slice as attention.",
       "sources": [
@@ -3409,8 +3416,8 @@
       "id": "ops-install-answer",
       "doc": "docs/operations.md",
       "doc_lines": [
-        66,
-        66
+        67,
+        67
       ],
       "text": "A successful install answers the node-step attention with `Installed <sha>. Node steps are done. End with kind handover.`",
       "sources": [
@@ -3427,8 +3434,8 @@
       "id": "ops-rollback-migrate",
       "doc": "docs/operations.md",
       "doc_lines": [
-        91,
-        93
+        92,
+        94
       ],
       "text": "`PostgresStore.migrate` only applies the forward `.sql` files of `cplane/migrations/` in name order and records each name in `cplane_migrations`; it has no down step, so a rollback reinstall does not reverse a migration.",
       "sources": [
@@ -3452,8 +3459,8 @@
       "id": "ops-installed",
       "doc": "docs/operations.md",
       "doc_lines": [
-        68,
-        69
+        69,
+        70
       ],
       "text": "`installed` refuses installable repositories and records a hand install of a merged full SHA.",
       "sources": [
@@ -3470,8 +3477,8 @@
       "id": "ops-health",
       "doc": "docs/operations.md",
       "doc_lines": [
-        73,
-        79
+        74,
+        80
       ],
       "text": "`ui`'s healthcheck fetches its root page, `intake`'s connects to its socket, `sessions` checks PID 1 and runs `SELECT 1`, and `runner` calls `cplane.health.main` through `python -c`, which checks the same two and that the pass heartbeat is at most 15 minutes old.",
       "sources": [
@@ -3523,8 +3530,8 @@
       "id": "ops-health-scope",
       "doc": "docs/operations.md",
       "doc_lines": [
-        75,
-        79
+        76,
+        80
       ],
       "text": "Only the runner's healthcheck reads progress, and only that a pass finished in the last 15 minutes; `ui`, `intake` and `sessions` fetch the page, connect to the socket, or check PID 1 and run `SELECT 1`.",
       "sources": [
@@ -3569,8 +3576,8 @@
       "id": "ops-revision",
       "doc": "docs/operations.md",
       "doc_lines": [
-        87,
-        88
+        88,
+        89
       ],
       "text": "Compose sets the runner service `CPLANE_REVISION` from `HOMELAB_DEPLOY_TAG`.",
       "sources": [
@@ -3587,8 +3594,8 @@
       "id": "ops-ledger",
       "doc": "docs/operations.md",
       "doc_lines": [
-        106,
-        108
+        107,
+        109
       ],
       "text": "The request body and request id are saved in the job file before the POST; a lost response leaves no run id, so the saved body is posted again with the same request id, and a request with a run id is only polled.",
       "sources": [
@@ -3626,8 +3633,8 @@
       "id": "ops-orders-receipt",
       "doc": "docs/operations.md",
       "doc_lines": [
-        110,
-        112
+        111,
+        113
       ],
       "text": "For an order without a receipt, the runner first records the result failed (\"dispatch interrupted\") and only then dispatches the order.",
       "sources": [
@@ -3644,8 +3651,8 @@
       "id": "ops-orders-replay",
       "doc": "docs/operations.md",
       "doc_lines": [
-        112,
-        113
+        113,
+        114
       ],
       "text": "A later order pass reuses the result in an existing receipt.",
       "sources": [
@@ -3662,8 +3669,8 @@
       "id": "ops-orders-interrupted",
       "doc": "docs/operations.md",
       "doc_lines": [
-        110,
-        112
+        111,
+        113
       ],
       "text": "An interrupted dispatch is recorded as failed.",
       "sources": [
@@ -3680,8 +3687,8 @@
       "id": "ops-orders-no-repeat",
       "doc": "docs/operations.md",
       "doc_lines": [
-        110,
-        112
+        111,
+        113
       ],
       "text": "An interrupted dispatch is never repeated.",
       "sources": [
@@ -3698,8 +3705,8 @@
       "id": "ops-dump",
       "doc": "docs/operations.md",
       "doc_lines": [
-        117,
-        118
+        118,
+        119
       ],
       "text": "The platform's `homelab-dump` dumps every database daily, including `factory`.",
       "sources": [
@@ -3716,8 +3723,8 @@
       "id": "ops-loop",
       "doc": "docs/operations.md",
       "doc_lines": [
-        193,
-        195
+        194,
+        196
       ],
       "text": "The loop runs a pass, prints `cplane: run failed: <ExceptionClass>` on a failure, waits `--every` seconds, and stops on SIGTERM or SIGINT.",
       "sources": [
@@ -3741,8 +3748,8 @@
       "id": "ops-briefs-pull-limit",
       "doc": "docs/operations.md",
       "doc_lines": [
-        195,
-        196
+        196,
+        197
       ],
       "text": "A briefs pull that takes over 60 seconds fails the pass like any other failure.",
       "sources": [
@@ -3766,8 +3773,8 @@
       "id": "ops-run-once",
       "doc": "docs/operations.md",
       "doc_lines": [
-        198,
-        199
+        199,
+        200
       ],
       "text": "Without `--every`, `run` makes one runner pass.",
       "sources": [
@@ -3784,8 +3791,8 @@
       "id": "ops-bot-export",
       "doc": "docs/operations.md",
       "doc_lines": [
-        203,
-        204
+        204,
+        205
       ],
       "text": "After every pass the runner writes `slices.json` and `slices.json.outbox.jsonl` of the bot export to the directory in `CPLANE_BOT_EXPORT`.",
       "sources": [
@@ -3816,8 +3823,8 @@
       "id": "ops-daily-export",
       "doc": "docs/operations.md",
       "doc_lines": [
-        205,
-        207
+        206,
+        208
       ],
       "text": "The first loop pass after 03:45 local time each day exports `factory-YYYY-MM-DD.json` and its outbox to `CPLANE_EXPORT_DIR` with mode 0600, keeping the seven newest.",
       "sources": [
@@ -3862,8 +3869,8 @@
       "id": "ops-hourly-export",
       "doc": "docs/operations.md",
       "doc_lines": [
-        208,
-        209
+        209,
+        210
       ],
       "text": "The runner checks whether an export is due when the local hour changes.",
       "sources": [
@@ -3880,8 +3887,8 @@
       "id": "ops-hourly-trigger",
       "doc": "docs/operations.md",
       "doc_lines": [
-        208,
-        208
+        209,
+        209
       ],
       "text": "When the local hour changes, the loop calls hourly(path), which is hourly_export.",
       "sources": [
@@ -3912,8 +3919,8 @@
       "id": "ops-hourly-publish",
       "doc": "docs/operations.md",
       "doc_lines": [
-        208,
-        209
+        209,
+        210
       ],
       "text": "The feature export renders features and their briefs and pushes the commit to the remote in CPLANE_PLANNING_REMOTE.",
       "sources": [
@@ -3944,8 +3951,8 @@
       "id": "ops-export-process",
       "doc": "docs/operations.md",
       "doc_lines": [
-        211,
-        212
+        212,
+        213
       ],
       "text": "The loop keeps `last_day` and `last_hour` only in local variables that start as `None`, so a restart exports again in the same day or hour.",
       "sources": [
@@ -3969,8 +3976,8 @@
       "id": "ops-orders-first",
       "doc": "docs/operations.md",
       "doc_lines": [
-        216,
-        218
+        217,
+        219
       ],
       "text": "Each pass collects orders right after pulling state, and an empty `CPLANE_ORDERS_URL` skips collection.",
       "sources": [
@@ -3994,8 +4001,8 @@
       "id": "ops-orders-match",
       "doc": "docs/operations.md",
       "doc_lines": [
-        216,
-        217
+        217,
+        218
       ],
       "text": "An order is dropped with a notice unless the slice exists with the expected state, pause flag and attention kind and time.",
       "sources": [
@@ -4019,8 +4026,8 @@
       "id": "ops-orders-actor",
       "doc": "docs/operations.md",
       "doc_lines": [
-        217,
-        218
+        218,
+        219
       ],
       "text": "Orders are applied through `state.update_locked` with actor `frontline`.",
       "sources": [
@@ -4037,8 +4044,8 @@
       "id": "ops-orders-tmux",
       "doc": "docs/operations.md",
       "doc_lines": [
-        219,
-        220
+        220,
+        221
       ],
       "text": "An `orchestrator` order opens a tmux window, and is refused when `CPLANE_FENCE=1`.",
       "sources": [
@@ -4069,8 +4076,8 @@
       "id": "ops-orders-timeout",
       "doc": "docs/operations.md",
       "doc_lines": [
-        222,
-        222
+        223,
+        223
       ],
       "text": "Order requests use a ten-second timeout.",
       "sources": [
@@ -4087,8 +4094,8 @@
       "id": "ops-prime",
       "doc": "docs/operations.md",
       "doc_lines": [
-        224,
-        225
+        225,
+        226
       ],
       "text": "`prime` sends one minimal `Reply with: ok` request to Claude and then to Codex.",
       "sources": [
@@ -4119,8 +4126,8 @@
       "id": "ops-primer-times",
       "doc": "docs/operations.md",
       "doc_lines": [
-        225,
-        227
+        226,
+        228
       ],
       "text": "`install-primer` installs a launchd job for 06:00, 11:00, 16:00 and 21:00, and `uninstall-primer` removes it.",
       "sources": [
@@ -4137,8 +4144,8 @@
       "id": "ops-wake-times",
       "doc": "docs/operations.md",
       "doc_lines": [
-        229,
-        230
+        230,
+        231
       ],
       "text": "The wake daemon schedules wakes at 05:59, 10:59, 15:59 and 20:59.",
       "sources": [
@@ -4234,8 +4241,8 @@
       "id": "mig-install",
       "doc": "docs/migrations.md",
       "doc_lines": [
-        16,
-        17
+        17,
+        18
       ],
       "text": "After its dump the deployer runs `cplane migrate` in a new `ui` container.",
       "sources": [
@@ -6034,8 +6041,8 @@
       "id": "operations-install-check",
       "doc": "docs/operations.md",
       "doc_lines": [
-        244,
-        247
+        245,
+        248
       ],
       "text": "The runner checks installed revisions best effort, records a baseline, and does not gate installs.",
       "sources": [
@@ -6180,8 +6187,8 @@
       "id": "chat-interrupted-recovery",
       "doc": "docs/operations.md",
       "doc_lines": [
-        115,
-        116
+        116,
+        117
       ],
       "text": "The sessions service closes interrupted turns through failure recovery and preserves queued work.",
       "sources": [
@@ -6329,8 +6336,8 @@
       "id": "ops-node-step-recipient",
       "doc": "docs/operations.md",
       "doc_lines": [
-        51,
-        56
+        52,
+        57
       ],
       "text": "Node steps belong to the orchestrator unless addressed to the owner; Home only offers their install card to the owner, and the install command remains an owner action.",
       "sources": [
@@ -6361,8 +6368,8 @@
       "id": "ops-chat-automatic-rollback",
       "doc": "docs/operations.md",
       "doc_lines": [
-        97,
-        103
+        98,
+        104
       ],
       "text": "The additive migration defaults chats on and old reply origins unknown; off preserves messages, stops automatic claims and hides pause cards while setting auto_paused for rollback.",
       "sources": [
@@ -6471,8 +6478,8 @@
       "id": "ops-chat-commits",
       "doc": "docs/operations.md",
       "doc_lines": [
-        122,
-        124
+        123,
+        125
       ],
       "text": "Chat exports record name-to-commit metadata atomically in repos/.commits.json with mode 644; missing entries are refreshed from unknown commits without a migration.",
       "sources": [
@@ -6510,8 +6517,8 @@
       "id": "ops-chat-swap",
       "doc": "docs/operations.md",
       "doc_lines": [
-        124,
-        128
+        125,
+        129
       ],
       "text": "Chat replacements are staged under a reserved .refresh: name inside repos and atomically exchanged with the published directory.",
       "sources": [
@@ -6542,8 +6549,8 @@
       "id": "ops-chat-swap-recovery",
       "doc": "docs/operations.md",
       "doc_lines": [
-        126,
-        128
+        127,
+        129
       ],
       "text": "A swap journal records the new tree device and inode; recovery repairs its commit entry after an interrupted swap and removes the leftover old tree.",
       "sources": [
@@ -6574,8 +6581,8 @@
       "id": "ops-chat-trusted-inputs",
       "doc": "docs/operations.md",
       "doc_lines": [
-        128,
-        129
+        129,
+        130
       ],
       "text": "The refresh of the read-only copies reads trusted clones and service-owned repos metadata and never reads agent-writable planning or workspace inputs.",
       "sources": [
@@ -6620,8 +6627,8 @@
       "id": "ops-chat-shared-exchange",
       "doc": "docs/operations.md",
       "doc_lines": [
-        129,
-        130
+        130,
+        131
       ],
       "text": "Chat exports and the Workshop document exporter share one directory exchange implementation.",
       "sources": [
@@ -6645,8 +6652,8 @@
       "id": "ops-chat-refresh-logging",
       "doc": "docs/operations.md",
       "doc_lines": [
-        132,
-        133
+        133,
+        134
       ],
       "text": "Refresh logs identify the failed step without Git diagnostics, addresses or credentials.",
       "sources": [
@@ -6670,8 +6677,8 @@
       "id": "ops-chat-refresh-preserves",
       "doc": "docs/operations.md",
       "doc_lines": [
-        133,
-        135
+        134,
+        136
       ],
       "text": "Refreshing copies preserves the existing chat sessions and messages and installed instructions.",
       "sources": [
@@ -6741,8 +6748,8 @@
       "id": "ops-instructions-staging",
       "doc": "docs/operations.md",
       "doc_lines": [
-        139,
-        140
+        140,
+        141
       ],
       "text": "A renewal of chat instructions builds the new entries in a private `.instructions-` directory inside the chat's folder and puts them in place one by one, `AGENTS.md` last.",
       "sources": [
@@ -6780,8 +6787,8 @@
       "id": "ops-instructions-leftover",
       "doc": "docs/operations.md",
       "doc_lines": [
-        140,
-        142
+        141,
+        143
       ],
       "text": "A leftover staging directory that still holds `AGENTS.md` makes the next turn renew the instructions again and remove the leftover.",
       "sources": [
@@ -6805,8 +6812,8 @@
       "id": "ops-instructions-failure",
       "doc": "docs/operations.md",
       "doc_lines": [
-        144,
-        147
+        145,
+        148
       ],
       "text": "A failed renewal logs the chat's folder name and the failed step without the error's text; a chat that has instructions runs on them, and each turn tries again.",
       "sources": [
@@ -6823,8 +6830,8 @@
       "id": "ops-planning-clone-aside",
       "doc": "docs/operations.md",
       "doc_lines": [
-        149,
-        151
+        150,
+        152
       ],
       "text": "When a Home Lab chat's folder is built again, its previous planning clone is kept beside the new one under the name `session-<id>.lost-<time>`.",
       "sources": [
@@ -6848,8 +6855,8 @@
       "id": "ops-planning-refs",
       "doc": "docs/operations.md",
       "doc_lines": [
-        155,
-        160
+        156,
+        161
       ],
       "text": "The service's clone of a chat records the base of the planning copy in `start`, its tip at the last delivery in `delivered`, its last read tip in `import` and the base of an unfinished renewal in `next`; `next` is written before the copies change places, and one transaction then moves `start` and `delivered` and deletes `next`.",
       "sources": [
@@ -6901,8 +6908,8 @@
       "id": "ops-planning-repair",
       "doc": "docs/operations.md",
       "doc_lines": [
-        162,
-        166
+        163,
+        167
       ],
       "text": "The next turn removes `planning.next`, renames `planning.previous` back when `planning` is missing, ends a renewal whose copy starts at `next` without a second renewal in that turn, and drops any other `next`.",
       "sources": [
@@ -6940,8 +6947,8 @@
       "id": "ops-planning-failure",
       "doc": "docs/operations.md",
       "doc_lines": [
-        168,
-        172
+        169,
+        173
       ],
       "text": "A failed planning renewal logs the chat's folder and the step only, and the turn runs on the copy it has.",
       "sources": [
@@ -6965,8 +6972,8 @@
       "id": "ops-planning-bundle-folder",
       "doc": "docs/operations.md",
       "doc_lines": [
-        172,
-        174
+        173,
+        175
       ],
       "text": "The bundle of a check is made in a `planning-session-<id>-` folder beside the run folders that is removed at once, and the next check removes one that stayed.",
       "sources": [
@@ -6997,8 +7004,8 @@
       "id": "ops-planning-previous",
       "doc": "docs/operations.md",
       "doc_lines": [
-        176,
-        179
+        177,
+        180
       ],
       "text": "A renewed planning copy belongs to the agent's user with mode 700, and the next renewal renames it to `planning.previous`.",
       "sources": [
@@ -7036,8 +7043,8 @@
       "id": "ops-planning-previous-removed",
       "doc": "docs/operations.md",
       "doc_lines": [
-        187,
-        189
+        188,
+        190
       ],
       "text": "The next renewal removes the older `planning.previous`.",
       "sources": [

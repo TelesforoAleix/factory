@@ -17,8 +17,9 @@ uv run pytest
 
 Use Python 3.13 and uv. The store needs the system libpq library. Postgres tests
 run only when `CPLANE_TEST_DATABASE_URL` names a disposable PostgreSQL 17 database;
-each test creates and drops its own schema. Without the variable they skip
-locally and fail under CI.
+each test creates and drops its own schema. Where the variable is unset and the
+agent image's `test-database` command exists, the tests start it by themselves.
+Otherwise they skip locally and fail under CI.
 
 CI runs on pull requests only, never on pushes to `main`. The `test` job runs
 `uv sync --locked` and `uv run pytest` against a PostgreSQL 17 service. The

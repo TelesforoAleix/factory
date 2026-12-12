@@ -735,7 +735,7 @@ def test_entry_that_is_not_the_service_s_loses_the_folder(live, monkeypatch, ent
                 if info.st_ino not in foreign:
                     return info
                 fields = list(info)
-                fields[4] = fence.CLI_UID
+                fields[4] = os.geteuid() + 1
                 return os.stat_result(fields)
             monkeypatch.setattr(os, name, owner)
     removed = []
