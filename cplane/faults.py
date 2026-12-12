@@ -21,3 +21,7 @@ def platform_reason(status, reason):
 
 def pr_state(value):
     return 'pr-merged' if value == 'MERGED' else 'decision'
+
+
+def check_status(status):
+    return 'check-failed' if status == 'red' else 'decision'

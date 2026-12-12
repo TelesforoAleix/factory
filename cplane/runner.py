@@ -804,6 +804,21 @@ class GitHub:
         newest = max(prs, key=lambda pr: pr.get("createdAt", ""))
         return newest["number"]
 
+    def rerun_failed(self, repo):
+        for run_id in dict.fromkeys(job["workflow_run_id"] for job in self.failed_jobs):
+            self.call(repo, "api", "-X", "POST",
+                      f"repos/{repo}/actions/runs/{run_id}/rerun-failed-jobs")
+
+    def failed_job_logs(self, repo):
+        logs = []
+        for job in self.failed_jobs:
+            try:
+                output = self.call(repo, "api", f"repos/{repo}/actions/jobs/{job['id']}/logs", raw=True)
+            except (GitHubReadError, github_app.GitHubAppTransientError):
+                continue
+            logs.append(job["name"] + ":\n" + "\n".join(output.splitlines()[-80:]))
+        return "\n\n".join(logs)
+
     def checks(self, repo, number, expected=None):
         if expected:
             info = json.loads(
@@ -839,7 +854,7 @@ class GitHub:
                         f"repos/{repo}/actions/runs/{run['id']}/jobs?per_page=100",
                     )
                 )
-                jobs.extend(info["jobs"])
+                jobs.extend(dict(job, workflow_run_id=run["id"]) for job in info["jobs"])
             passed = {
                 job["name"]
                 for job in jobs
@@ -850,6 +865,7 @@ class GitHub:
                 or not passed
                 or any(run["status"] != "completed" for run in runs)
             )
+            failed = []
             for job in jobs:
                 if job["status"] != "completed":
                     pending = True
@@ -864,9 +880,13 @@ class GitHub:
                     "action_required",
                     "startup_failure",
                 ):
-                    return "red", job["name"]
+                    failed.append(job)
+                    continue
                 if conclusion not in ("success", "neutral", "skipped"):
                     pending = True
+            self.failed_jobs = failed
+            if failed:
+                return "red", ", ".join(dict.fromkeys(job["name"] for job in failed))
             return ("pending" if pending else "green"), ""
         info = json.loads(
             self.call(
@@ -1380,8 +1400,8 @@ class Runner:
                 return
             run_records.ci_record(self, item, job, status, failing)
             self.log(item, "approval-checks", status=status)
-            if status == "red":
-                self.attention(item, "escalation", "failing check: " + failing)
+            if faults.check_status(status) == "check-failed":
+                self.check_failed(item, job, failing)
                 return
             if status != "green":
                 return
@@ -1401,6 +1421,32 @@ class Runner:
         else:
             body = "PR conflicts with main; needs a new slice from main"
         self.attention(item, "escalation", body)
+
+    def check_failed(self, item, job, failing):
+        tip = job["tip"]
+        rerun_tips = job.setdefault("checks_rerun", [])
+        if tip not in rerun_tips:
+            self.github.rerun_failed(self.github_repo(item))
+            rerun_tips.append(tip)
+            self.save_job(job)
+            self.log(item, "checks-rerun", tip=tip)
+            return
+        repairs = job.get("check_repairs", 0)
+        entry = job["requests"][job["active"]]
+        if repairs or (not (entry.get("record") or {}).get("resumable") and not entry.get("message")):
+            reason = "A repair was already tried." if repairs else "The run could not be resumed."
+            self.attention(item, "escalation", "failing check: " + failing + "\n" + reason)
+            return
+        logs = self.github.failed_job_logs(self.github_repo(item))
+        message = (f"CI failed at commit {tip}: {failing}. Reproduce the failure, fix it on this branch, "
+                   "commit, and end with the same handover JSON as before.")
+        if logs:
+            message += "\n\n" + logs
+        job["check_repairs"] = repairs + 1
+        self.save_job(job)
+        self.log(item, "check-repair", repair=repairs + 1, failing=failing)
+        self.send_message(item, job, cut(message, ATTENTION_LIMIT), f"check-repair-{repairs + 1}",
+                          target=job["active"])
 
     def pr_checks(self, item, job):
         if job["phase"] != "pr" or item["paused"]:
@@ -1434,8 +1480,8 @@ class Runner:
             return
         if not self.merge_ready(item, job, info if isinstance(info, dict) else None):
             return
-        if status == "red":
-            self.attention(item, "escalation", "failing check: " + failing)
+        if faults.check_status(status) == "check-failed":
+            self.check_failed(item, job, failing)
         elif status == "green":
             self.merge(item, job, ready=True)
 
@@ -1937,10 +1983,10 @@ class Runner:
             "the platform runs the check, commits and pushes."
         )
 
-    def send_message(self, item, job, text, purpose):
+    def send_message(self, item, job, text, purpose, target=None):
         if item["paused"]:
             return
-        target = job.get("attention_run", job["active"])
+        target = target or job.get("attention_run", job["active"])
         entry = job["requests"][target]
         message_id = self.request_id(item, job, purpose)
         if entry.get("last_message_id") == message_id:

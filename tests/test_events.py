@@ -13,6 +13,8 @@ SAMPLES = [
     ('started', {}, 'started'),
     ('resumed', {}, 'resumed'),
     ('finished', {}, 'finished'),
+    ('checks-rerun', {'tip': 'abc'}, 'checks rerun: abc'),
+    ('check-repair', {'repair': 1, 'failing': 'test'}, 'check repair 1: test'),
     ('checks', {'status': 'pending'}, 'checks: pending'),
     ('approval-checks', {'status': 'green'}, 'approval checks: green'),
     ('merged', {'sha': 'abc'}, 'merged: abc'),

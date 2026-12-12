@@ -4,6 +4,7 @@ from cplane.events import entry as event_entry
 import copy
 import json
 from datetime import UTC, datetime
+from pathlib import Path
 from unittest.mock import Mock, patch
 
 import pytest
@@ -1224,8 +1225,10 @@ def test_answered_failing_check_cancels_waiting_review_before_resume(setup, pend
     r.run()
     review = r.jobs["voice/W1"]["requests"]["review-1"]["run_id"]
     gh.checks.return_value = ("red", "test")
+    r.jobs["voice/W1"].update(checks_rerun=[r.jobs["voice/W1"]["tip"]], check_repairs=1)
+    r.save_job(r.jobs["voice/W1"])
     r.run()
-    assert item(r)["attention"]["body"] == "failing check: test"
+    assert item(r)["attention"]["body"].startswith("failing check: test")
     api.finish(review, "waiting", "waiting", "Review pending")
     edit(r, lambda s: s["attention"].update(answer="Fix the test"))
     if pending:
@@ -1357,6 +1360,8 @@ def test_prose_handover_after_ci_failure_continues_open_pr(setup):
     review = r.jobs["voice/W1"]["requests"]["review-1"]["run_id"]
     api.finish(review, body=block({"verdict": "pass", "title": "Reviewed", "body": "Passed"}))
     gh.checks.return_value = ("red", "test")
+    r.jobs["voice/W1"].update(checks_rerun=[r.jobs["voice/W1"]["tip"]], check_repairs=1)
+    r.save_job(r.jobs["voice/W1"])
     r.run()
     assert item(r)["attention"]["kind"] == "escalation"
     edit(r, lambda s: s["attention"].update(answer="Fix the failing test"))
@@ -1391,6 +1396,8 @@ def test_new_write_tip_gets_a_new_read_review(setup):
         review, body=block({"verdict": "pass", "title": "Reviewed", "body": "Passed"})
     )
     gh.checks.return_value = ("red", "test")
+    r.jobs["voice/W1"].update(checks_rerun=[r.jobs["voice/W1"]["tip"]], check_repairs=1)
+    r.save_job(r.jobs["voice/W1"])
     r.run()
     assert "test" in item(r)["attention"]["body"]
     edit(r, lambda s: s["attention"].update(answer="Fix the failing test"))
@@ -1416,6 +1423,8 @@ def test_each_waiting_result_gets_its_own_completion_message(setup):
         review, body=block({"verdict": "pass", "title": "Reviewed", "body": "Passed"})
     )
     gh.checks.return_value = ("red", "test")
+    r.jobs["voice/W1"].update(checks_rerun=[r.jobs["voice/W1"]["tip"]], check_repairs=1)
+    r.save_job(r.jobs["voice/W1"])
     r.run()
     edit(r, lambda s: s["attention"].update(answer="Fix the test"))
     r.run()
@@ -1981,6 +1990,8 @@ def test_stored_pr_no_longer_open(setup, pr_state):
     review = r.jobs['voice/W1']['requests']['review-1']['run_id']
     api.finish(review, body=block({'verdict': 'pass', 'title': 'Reviewed', 'body': 'Passed'}))
     gh.checks.return_value = ('red', 'test')
+    r.jobs['voice/W1'].update(checks_rerun=[r.jobs['voice/W1']['tip']], check_repairs=1)
+    r.save_job(r.jobs['voice/W1'])
     r.run()
     edit(r, lambda s: s['attention'].update(answer='Continue'))
     r.run()
@@ -2005,3 +2016,91 @@ def test_github_app_transient_before_first_job_waits_and_recovers(setup):
     r.run()
     assert item(r)['state'] == 'issued'
     assert 'github_write_failure_since' not in r.jobs['voice/W1']
+
+
+def test_red_checks_rerun_then_repair_and_escalate(setup):
+    r, api, gh = setup
+    r.run()
+    original = current(r)
+    api.finish(original, body=pr_reply())
+    r.run()
+    gh.checks.return_value = ("red", "test")
+    gh.failed_job_logs.return_value = "test:\nline one\nline two"
+    r.run()
+    assert item(r)["attention"] is None
+    gh.rerun_failed.assert_called_once()
+    r.run()
+    message = next(iter(api.messages.values()))["text"]
+    assert "test" in message and "line one" in message
+    assert r.jobs["voice/W1"]["check_repairs"] == 1
+    api.finish(original, body=pr_reply())
+    r.run()
+    assert "repair was already tried" in item(r)["attention"]["body"]
+
+
+def test_red_check_nonresumable_escalates_after_rerun(setup):
+    r, api, gh = setup
+    r.run()
+    run = current(r)
+    api.finish(run, body=pr_reply())
+    r.run()
+    gh.checks.return_value = ('red', 'test')
+    r.run()
+    api.records[run]['resumable'] = False
+    r.run()
+    assert 'run could not be resumed' in item(r)['attention']['body']
+    assert not api.messages
+
+
+def test_github_failed_jobs_rerun_and_logs():
+    from cplane.runner import GitHub, GitHubReadError
+    gh = GitHub()
+    gh.failed_jobs = [dict(id=11, name='test', workflow_run_id=1),
+                      dict(id=12, name='lint', workflow_run_id=1)]
+    lines = '\n'.join(str(i) for i in range(100))
+    gh.call = Mock(side_effect=['', lines, GitHubReadError('unavailable')])
+    gh.rerun_failed('example/repo')
+    logs = gh.failed_job_logs('example/repo')
+    assert logs.splitlines() == ['test:'] + [str(i) for i in range(20, 100)]
+    assert gh.call.call_count == 3
+    assert gh.call.call_args_list[0].args == ('example/repo', 'api', '-X', 'POST', 'repos/example/repo/actions/runs/1/rerun-failed-jobs')
+
+
+def test_failed_log_read_still_sends_repair_and_persists_counts(setup):
+    r, api, gh = setup
+    r.run()
+    run = current(r)
+    api.finish(run, body=pr_reply())
+    r.run()
+    gh.checks.return_value = ('red', 'test')
+    gh.failed_job_logs.return_value = ''
+    r.run()
+    r.run()
+    assert 'test' in next(iter(api.messages.values()))['text']
+    job = r.jobs['voice/W1']
+    saved = json.loads((Path(job['run']) / 'job.json').read_text())
+    assert saved['checks_rerun'] == [job['tip']]
+    assert saved['check_repairs'] == 1
+
+
+def test_approval_checks_rerun_then_repair(setup):
+    r, api, gh = setup
+    r.run()
+    run = current(r)
+    api.finish(run, body=pr_reply())
+    r.run()
+    review = r.jobs['voice/W1']['requests']['review-1']['run_id']
+    api.finish(review, body=block({'verdict': 'pass', 'title': 'Reviewed', 'body': 'Passed'}))
+    gh.changes.return_value = (4, ['guard'])
+    gh.checks.return_value = ('green', '')
+    r.run()
+    assert item(r)['attention']['kind'] == 'merge'
+    gh.owner_approval.return_value = 3
+    gh.checks.return_value = ('red', 'test')
+    gh.failed_job_logs.return_value = ''
+    r.run()
+    gh.rerun_failed.assert_called_once()
+    r.run()
+    assert 'test' in next(iter(api.messages.values()))['text']
+    assert r.jobs['voice/W1']['check_repairs'] == 1
+    gh.merge.assert_not_called()

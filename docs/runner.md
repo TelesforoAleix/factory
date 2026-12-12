@@ -154,8 +154,13 @@ Reads retain their existing wait. A platform run failed with `sandbox_error`,
 `push_refused` or `interrupted` gets one fresh attempt from current main; a second
 fault escalates. A handover with a stored PR already merged records the merge on
 the normal path; a PR closed without merging escalates. Other failures remain
-decisions for a person, including failing checks and an App not installed on the
-repository. Automatic responses write typed events without phone notices;
+decisions for a person, including an App not installed on the repository. A red
+check reruns failed workflow jobs once per PR tip. If still red, Factory sends one
+repair message to the slice run with the failed checks, commit and up to 80 log
+lines per job, bounded in total. A failed log read leaves the check name in the
+message. Red after that repair, or a run that cannot resume, escalates. The job
+file retains rerun tips and the slice repair count across restarts. Both ordinary
+and approval checks follow this rule. Automatic responses write typed events without phone notices;
 escalations retain their notices.
 
 ## GitHub calls and Git time limits
