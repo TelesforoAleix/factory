@@ -16,7 +16,7 @@ from contextlib import redirect_stderr, redirect_stdout
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
-from . import events
+from . import events, faults
 from . import cut as cutter
 from . import deny, fence, github_app, run_platform, run_records, state
 from . import review as reviewer
@@ -718,7 +718,7 @@ class GitHub:
                 )
             except subprocess.TimeoutExpired:
                 if not read or attempt + 1 == attempts:
-                    raise GitHubReadError("gh operation timed out") from None
+                    raise (GitHubReadError if read else faults.GitHubWriteError)("gh operation timed out") from None
                 time.sleep(5)
                 continue
             if not result.returncode:
@@ -735,7 +735,7 @@ class GitHub:
             raise BranchConflict("PR conflicts with main; needs a new slice from main")
         if read:
             raise GitHubReadError("gh operation failed")
-        raise state.StateError("gh operation failed")
+        raise faults.GitHubWriteError("gh operation failed")
 
     def open(self, repo, request):
         # Recover an already-created PR if a previous pass stopped before saving its number.
@@ -765,7 +765,7 @@ class GitHub:
                     "--body",
                     request["body"],
                 )
-            except GitHubReadError:
+            except (GitHubReadError, faults.GitHubWriteError, github_app.GitHubAppTransientError):
                 raise
             except state.StateError as error:
                 raise state.StateError("PR edit failed") from error
@@ -1023,7 +1023,38 @@ class Runner:
         self.attention(item, "escalation", str(error))
         self.log(item, "skill-pack-failure")
 
+    def github_failure(self, item, error, stage):
+        job = self.jobs.get(item["id"])
+        if job is None:
+            folder = self.runs / (hashlib.sha256(item["id"].encode()).hexdigest()[:24] + "-attempt-0")
+            folder.mkdir(mode=0o700, parents=True, exist_ok=True)
+            job = {"id": item["id"], "run": str(folder), "started_ns": time.time_ns(),
+                   "requests": {}, "phase": "preflight", "preflight": True}
+            self.jobs[item["id"]] = job
+        job.setdefault("github_write_failure_since", self.at)
+        job["github_write_failure_stage"] = stage
+        self.save_job(job)
+        if self.instant - datetime.fromisoformat(job["github_write_failure_since"]) >= timedelta(hours=1):
+            if not job.get("github_write_failure_expired"):
+                job["github_write_failure_expired"] = True
+                self.save_job(job)
+                self.log(item, "github-wait-expired", error=str(error))
+                self.attention(item, "escalation", "GitHub unavailable for an hour: " + str(error))
+        else:
+            self.defer(item, "github-wait", error=str(error))
+            self.defer(item, "deferred", reason="GitHub unavailable")
+
+    def github_success(self, item, stage):
+        job = self.jobs.get(item["id"])
+        if job and job.get("github_write_failure_stage") == stage and job.pop("github_write_failure_since", None):
+            job.pop("github_write_failure_stage", None)
+            job.pop("github_write_failure_expired", None)
+            self.save_job(job)
+
     def slice_failure(self, item, stage):
+        if faults.classify(sys.exception()) == "github-unavailable":
+            self.github_failure(item, sys.exception(), stage)
+            return
         if isinstance(sys.exception(), fence.deny.Denied):
             self.attention(item, "escalation", str(sys.exception()))
             return
@@ -1206,6 +1237,8 @@ class Runner:
 
     def deliver(self, item):
         job = self.jobs.get(item["id"])
+        if job and job.get("preflight"):
+            job = None
         if pack_attention(item):
             if item["attention"]["answer"] is None:
                 return
@@ -1412,13 +1445,16 @@ class Runner:
             self.defer(item, "deferred", reason=reason.removeprefix("deferred: "))
             return
         try:
-            self.launch(item, self.read_brief(item))
+            if self.launch(item, self.read_brief(item)):
+                self.github_success(item, "start")
         except run_platform.Unavailable:
             self.defer(item, "deferred", reason="platform run API unavailable")
         except GitHubReadError:
             self.defer(item, "deferred", reason="GitHub read unavailable")
         except SkillPackError as error:
             self.pack_failure(item, error)
+        except (faults.GitHubWriteError, github_app.GitHubAppTransientError) as error:
+            self.github_failure(item, error, "start")
         except state.StateError as error:
             self.attention(item, "escalation", str(error))
         except Exception:
@@ -1690,6 +1726,9 @@ class Runner:
         if item["paused"]:
             return False
         previous = self.jobs.get(item["id"])
+        preflight = previous if previous and previous.get("preflight") else None
+        if preflight:
+            previous = None
         if resume:
             self.send_message(
                 item,
@@ -1752,7 +1791,7 @@ class Runner:
             if branch_exists is False:
                 try:
                     self.github.close_superseded(item["repo"], branch)
-                except GitHubReadError:
+                except (GitHubReadError, faults.GitHubWriteError, github_app.GitHubAppTransientError):
                     raise
                 except state.StateError:
                     self.defer(item, "deferred", reason="could not close superseded PR")
@@ -1782,6 +1821,14 @@ class Runner:
             "phase": "running",
             "skills": cutter.skills_version(),
         }
+        if preflight:
+            for key in ("github_write_failure_since", "github_write_failure_stage", "github_write_failure_expired"):
+                if key in preflight:
+                    job[key] = preflight[key]
+        if previous:
+            job["platform_faults"] = previous.get("platform_faults", 0) + int(bool(restart_reason and restart_reason.startswith("platform fault: ")))
+        if restart_reason and restart_reason.startswith("platform fault: "):
+            job["platform_restart_reason"] = restart_reason.removeprefix("platform fault: ")
         if answer is not None:
             job["restart_answer"] = answer
             job["restart_question"] = item["attention"]["body"]
@@ -1810,6 +1857,8 @@ class Runner:
             self.attention(item, "escalation", str(error))
             return False
         self.jobs[item["id"]] = job
+        if job.get("platform_restart_reason"):
+            self.log(item, "platform-restart", reason=job["platform_restart_reason"], attempt=job["attempt"])
         set_state(item, "issued")
         item["attention"] = None
         item["pr"] = None
@@ -1817,7 +1866,7 @@ class Runner:
         self.session(item, job)
         self.send_request(job, entry)
         self.session(item, job)
-        self.log(item, "started", True)
+        self.log(item, "started", not bool(job.get("platform_restart_reason")))
         return True
 
     @staticmethod
@@ -2021,6 +2070,12 @@ class Runner:
                 "body": cut(final["body"], ATTENTION_LIMIT),
                 "at": self.at,
             }
+        if (not job.get("eval_attempt") and not job.get("record_only")
+                and faults.platform_reason(status, record.get("status_reason")) == "platform-fault"
+                and not job.get("platform_faults")):
+            reason = record["status_reason"]
+            self.launch(item, job["brief"], restart=True, restart_reason="platform fault: " + reason)
+            return
         if status in ("failed", "cancelled"):
             self.attention(
                 item,
@@ -2145,6 +2200,13 @@ class Runner:
         elif final["kind"] == "handover":
             if job["active"] == "slice" and job.get("request") and item.get("pr"):
                 info = self.github.merge_info(item["repo"], item["pr"])
+                if faults.pr_state(info.get("state")) == "pr-merged":
+                    self.merge(item, job, ready=True, merged=info)
+                    self.log(item, "pr-merged-recorded", pr=item["pr"], sha=info["mergeCommit"]["oid"])
+                    return
+                if info.get("state") == "CLOSED":
+                    self.attention(item, "escalation", f"PR #{item['pr']} was closed without a merge")
+                    return
                 if info.get("state") != "OPEN":
                     raise state.StateError("stored PR is not open")
                 self.review_head(item, job, self.github.branch_tip(item["repo"], job["branch"]))
@@ -2747,7 +2809,7 @@ class Runner:
             )
             for item in self.data["slices"]:
                 job = self.jobs.get(item["id"])
-                if not job:
+                if not job or job.get("preflight"):
                     continue
                 if item["state"] == "in review":
                     continue
@@ -2776,6 +2838,8 @@ class Runner:
                 )
                 login_start = fence.github_logins.get()
                 fence.github_calls.set(0)
+                faulted = False
+                completed = False
                 try:
                     if job.get("sha") and not (
                         item["state"] == "ready" and self.restartable(job, item)
@@ -2801,18 +2865,25 @@ class Runner:
                     for purpose, entry in job["requests"].items():
                         if entry.get("cancel_pending") and not (resume_review and purpose == job["pr_review"]):
                             self.cancel_entry(job, entry)
+                    completed = True
                 except run_platform.Unavailable:
+                    faulted = True
                     self.defer(item, "deferred", reason="platform run API unavailable")
                 except SkillPackError as error:
+                    faulted = True
                     self.pack_failure(item, error)
                 except GitHubReadError:
+                    faulted = True
                     read_failures.add(item["id"])
-                except github_app.GitHubAppTransientError:
-                    read_failures.add(item["id"])
-                    login_failures.add(item["id"])
+                except github_app.GitHubAppTransientError as error:
+                    faulted = True
+                    self.github_failure(item, error, "collect/deliver")
                 except Exception:
+                    faulted = True
                     self.slice_failure(item, "collect/deliver")
                 finally:
+                    if completed and not faulted:
+                        self.github_success(item, "collect/deliver")
                     if fence.github_logins.get() > login_start:
                         login_successes.add(item["id"])
                     if (
@@ -2836,15 +2907,15 @@ class Runner:
                 ):
                     fence.github_calls.set(0)
                     try:
+                        attention = item.get("attention") or {}
+                        blocked = item["paused"] or (attention and attention.get("answer") is None)
                         self.deliver(item)
+                        if not blocked:
+                            self.github_success(item, "delivery")
                     except run_platform.Unavailable:
                         self.defer(item, "deferred", reason="platform run API unavailable")
-                    except github_app.GitHubAppTransientError:
-                        if fence.github_calls.get():
-                            self.slice_failure(item, "delivery")
-                        else:
-                            read_failures.add(item["id"])
-                            login_failures.add(item["id"])
+                    except github_app.GitHubAppTransientError as error:
+                        self.github_failure(item, error, "delivery")
                     except SkillPackError as error:
                         self.pack_failure(item, error)
                     except GitHubReadError:

@@ -6,6 +6,10 @@ from test_stores import pg_store
 
 AT = '2026-12-12T12:00:00+00:00'
 SAMPLES = [
+    ('github-wait', {'error': 'failed'}, 'GitHub wait: failed'),
+    ('github-wait-expired', {'error': 'failed'}, 'GitHub wait expired: failed'),
+    ('platform-restart', {'reason': 'sandbox_error', 'attempt': 2}, 'platform restart attempt 2: sandbox_error'),
+    ('pr-merged-recorded', {'pr': 12, 'sha': 'abc'}, 'PR #12 merged: abc'),
     ('started', {}, 'started'),
     ('resumed', {}, 'resumed'),
     ('finished', {}, 'finished'),

@@ -738,7 +738,8 @@ def test_fenced_gh_write_time_out_is_sent_once(delivery, monkeypatch, args):
     monkeypatch.setattr(time, 'sleep', Mock())
     run = Mock(side_effect=subprocess.TimeoutExpired(['gh', 'secret-argument'], 60, 'secret-output'))
     monkeypatch.setattr(subprocess, 'run', run)
-    with pytest.raises(GitHubReadError, match='^gh operation timed out$') as error:
+    from cplane.faults import GitHubWriteError
+    with pytest.raises(GitHubWriteError, match='^gh operation timed out$') as error:
         GitHub().call('example/repo', *args)
     assert run.call_count == 1
     assert 'secret' not in str(error.value) and error.value.__suppress_context__

@@ -5,6 +5,10 @@ Templates retain the sentences shown to people; decisions use kind and data.
 from string import Formatter
 
 KINDS = {
+    'github-wait': ('GitHub wait: {error}', {'error': str}),
+    'github-wait-expired': ('GitHub wait expired: {error}', {'error': str}),
+    'platform-restart': ('platform restart attempt {attempt}: {reason}', {'attempt': int, 'reason': str}),
+    'pr-merged-recorded': ('PR #{pr} merged: {sha}', {'pr': int, 'sha': str}),
     'started': ('started', {}),
     'resumed': ('resumed', {}),
     'finished': ('finished', {}),
