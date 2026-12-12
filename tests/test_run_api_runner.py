@@ -740,7 +740,7 @@ def test_legacy_job_keeps_saved_request_then_restarts_as_attempt_two(setup):
     [
         ("question", None, "question", "question"),
         ("escalated", None, "escalation", "escalation"),
-        ("failed", "push_refused", None, "escalation"),
+        ("failed", "outside_allowed_files", None, "escalation"),
         ("cancelled", "cancelled_by_client", None, "escalation"),
         ("waiting", "client_step", "waiting", "node-step"),
     ],
@@ -1916,3 +1916,92 @@ def test_github_time_out_retries_slice_next_pass_and_others_go_on(
     slices = {s["id"]: s for s in state.load(r.path)["slices"]}
     assert slices["voice/W1"]["pr"] == 12 and slices["voice/W1"]["attention"] is None
     assert opened.count("slice/voice-W1") == 2 and opened.count("slice/voice-W2") == 1
+
+
+def test_platform_fault_restarts_once(setup):
+    r, api, gh = setup
+    gh.branch_contains_base.return_value = True
+    r.run()
+    api.finish(current(r), status='failed', status_reason='sandbox_error')
+    r.run()
+    assert r.jobs['voice/W1']['attempt'] == 2
+    assert any(e['kind'] == 'platform-restart' for e in item(r)['log'])
+    assert not any(n['event'] == 'started' for n in r.notices)
+    api.finish(current(r), status='failed', status_reason='sandbox_error')
+    r.run()
+    assert item(r)['attention']['body'] == 'Platform run failed: sandbox_error'
+
+
+def test_github_write_wait_then_recover(setup):
+    from cplane.faults import GitHubWriteError
+    r, api, gh = setup
+    r.run()
+    api.finish(current(r), body=pr_reply())
+    gh.open.side_effect = [GitHubWriteError('gh operation failed'), 12]
+    r.run()
+    assert item(r)['attention'] is None
+    assert any(e['kind'] == 'github-wait' for e in item(r)['log'])
+    r.run()
+    assert item(r)['pr'] == 12
+    assert 'github_write_failure_since' not in r.jobs['voice/W1']
+
+
+def test_github_write_wait_expires_once(setup):
+    from datetime import timedelta
+    from cplane.faults import GitHubWriteError
+    r, api, gh = setup
+    r.run()
+    api.finish(current(r), body=pr_reply())
+    gh.open.side_effect = GitHubWriteError('gh operation failed')
+    r.run()
+    r.clock = lambda: NOW + timedelta(hours=1, seconds=1)
+    r.run()
+    assert item(r)['attention']['body'] == 'GitHub unavailable for an hour: gh operation failed'
+    r.run()
+    assert sum(e['kind'] == 'github-wait-expired' for e in item(r)['log']) == 1
+    assert sum(e['kind'] == 'attention' for e in item(r)['log']) == 1
+
+
+def test_unexpected_error_escalates(setup):
+    r, api, gh = setup
+    r.run()
+    api.finish(current(r), body=pr_reply())
+    gh.open.side_effect = RuntimeError('unexpected')
+    r.run()
+    assert item(r)['attention']['body'].startswith('collect/deliver failed: RuntimeError: unexpected')
+
+
+@pytest.mark.parametrize('pr_state', ['MERGED', 'CLOSED'])
+def test_stored_pr_no_longer_open(setup, pr_state):
+    r, api, gh = setup
+    r.run()
+    key = current(r)
+    api.finish(key, body=pr_reply(node_steps='Install'))
+    r.run()
+    review = r.jobs['voice/W1']['requests']['review-1']['run_id']
+    api.finish(review, body=block({'verdict': 'pass', 'title': 'Reviewed', 'body': 'Passed'}))
+    gh.checks.return_value = ('red', 'test')
+    r.run()
+    edit(r, lambda s: s['attention'].update(answer='Continue'))
+    r.run()
+    gh.merge_info.return_value = {'state': pr_state, 'headRefOid': TIP, 'mergeCommit': {'oid': 'c' * 40}}
+    api.finish(key, body='Handover')
+    r.run()
+    if pr_state == 'MERGED':
+        assert r.jobs['voice/W1']['sha'] == 'c' * 40
+        assert item(r)['attention']['kind'] == 'node-step'
+        assert any(e['kind'] == 'pr-merged-recorded' and e['data'] == {'pr': 12, 'sha': 'c' * 40} for e in item(r)['log'])
+    else:
+        assert item(r)['attention']['body'] == 'PR #12 was closed without a merge'
+
+
+def test_github_app_transient_before_first_job_waits_and_recovers(setup):
+    from cplane.github_app import GitHubAppTransientError
+    r, api, gh = setup
+    gh.default_tip.side_effect = [GitHubAppTransientError('GitHub App login failed'), BASE]
+    r.run()
+    assert item(r)['attention'] is None
+    assert any(e['kind'] == 'github-wait' for e in item(r)['log'])
+    r.run()
+    assert item(r)['state'] == 'issued'
+    assert 'github_write_failure_since' not in r.jobs['voice/W1']

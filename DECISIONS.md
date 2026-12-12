@@ -505,3 +505,12 @@ rendering exactly the old bounded sentence; templates without a final string
 field assert on overflow. Migration 037 restores cut attention events using the
 stored prefix, preserving timestamps, actors, sentences and order. The digest's
 unreachable `merged as ` branch and Home's bare `issued` branch are removed.
+
+## 2026-12-12 — Sort runner faults by response
+
+GitHub write failures and transient App errors wait for recovery, escalating after
+an hour; the wait clock is durable in the job. A failed platform run caused by
+sandbox error, refused push or interruption gets one fresh slice attempt. A
+stored PR found merged is recorded through the usual merge path. A closed,
+unmerged PR and other decisions still escalate. Typed events record automatic
+responses without notices; existing escalation notices remain.

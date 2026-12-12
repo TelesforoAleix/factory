@@ -145,21 +145,29 @@ Their private adapter stops at the PR boundary, runs sealed grading and deletes
 the attempt branch; it never opens a PR or changes scheduler slices. Chats retain
 the sessions service and launcher. The deny-list mount still protects PR metadata.
 
+## Faults
+
+`cplane/faults.py` classifies faults. A GitHub write failure, timeout or transient
+App error waits with `GitHub unavailable`; the job records the first failure and
+success clears it. After one hour of continued failure the runner escalates once.
+Reads retain their existing wait. A platform run failed with `sandbox_error`,
+`push_refused` or `interrupted` gets one fresh attempt from current main; a second
+fault escalates. A handover with a stored PR already merged records the merge on
+the normal path; a PR closed without merging escalates. Other failures remain
+decisions for a person, including failing checks and an App not installed on the
+repository. Automatic responses write typed events without phone notices;
+escalations retain their notices.
+
 ## GitHub calls and Git time limits
 
 A pass holds the one lock for all records while it calls git and `gh`, so every
 such call has a time limit and a hung call cannot stop Factory, the commands or
 Workshop's writes.
 
-- **`gh` calls:** each attempt has 60 seconds. A read that runs out of time is a
-  failed attempt: it waits 5 seconds and tries again, three attempts in all. When
-  the last read attempt runs out of time, and at once for a write, the call raises
-  `gh operation timed out` as a GitHub read failure. A write is never sent twice
-  in one call. The slice is tried again in the next pass; the other slices of the
-  pass go on, and after 25 minutes of failures the runner raises attention. This is
-  safe for writes because opening a PR first looks for an open PR of the branch and
-  a merge first reads the PR's state. A timed-out PR edit is not turned into
-  `PR edit failed`.
+- **`gh` calls:** each attempt has 60 seconds. Reads retry three times with a
+  5-second pause, then wait as GitHub read failures. Writes are sent once per
+  call; failed or timed-out writes follow the fault handling below. Opening a PR
+  first looks for an open PR of the branch, and merging first reads its state.
 - **Briefs pull:** 60 seconds, then `briefs pull timed out`, which fails the pass
   ([operations](operations.md#runner-loop-and-exports)).
 - **Fenced Git** (clean clones): a command without a caller's limit has 300 seconds
@@ -262,7 +270,7 @@ with commits raises a question; a handover without commits finishes normally.
 
 Polling maps done to handover/PR processing; question and escalated to attention
 with the final body; client-step waiting to PR or node-step handling; failed and
-cancelled to escalation with the status reason. Usage-limit waiting logs and shows
+cancelled to the fault handling below. Usage-limit waiting logs and shows
 `resume_at` without attention. The platform resumes usage waits automatically.
 
 Pause sends no new request or message and cancels nothing. Factory keeps polling
