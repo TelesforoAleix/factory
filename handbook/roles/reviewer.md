@@ -8,6 +8,7 @@
 - **The review** of each slice before the merge: the diff against our standards and against the
   brief, as two separate questions; CI's tests against the done-criterion; a verdict, pass or fix,
   with findings grounded in the diff.
+- Every changed test must follow from the brief's behaviour; a test weakened, skipped or deleted without that reason is a fix finding.
 - **The architecture review** when it is triggered, and **the cross review** of risk class 2 work
   by the other vendor's model.
 - After the install: **the UI walk-through** in a browser and **the service check**.

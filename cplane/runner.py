@@ -93,6 +93,8 @@ def brief_allowed_files(brief):
         path = entry.strip(" \t`").removesuffix(".").strip(" \t`")
         if not path:
             continue
+        if any(char.isspace() for char in path):
+            raise state.StateError("allowed changes must be one comma-separated line of exact paths: " + path)
         if any(char in path for char in "*?["):
             raise state.StateError("allowed changes must be exact paths: " + path)
         paths.append(path)
@@ -1528,9 +1530,11 @@ class Runner:
 
     @staticmethod
     def slice_allowed_files(item, prompt):
-        if item.get("allowed_files") is not None:
-            return platform_paths(item["allowed_files"])
-        return brief_allowed_files(prompt)
+        paths = (platform_paths(item["allowed_files"]) if item.get("allowed_files") is not None
+                 else brief_allowed_files(prompt))
+        if paths is None:
+            return None
+        return list(dict.fromkeys([*paths, "tests", "docs/claims.json", "DECISIONS.md"]))
 
     def __init__(
         self,
@@ -1915,7 +1919,12 @@ class Runner:
     def work_goal(job, role):
         from .handbook import pack
         text, _ = pack("project-orchestrator" if role == "cut" else "executor")
-        goal = job["brief"] + Runner.assignment(job, write=True)
+        goal = job["brief"]
+        if role == "slice":
+            goal += ("\n\nAlso allowed in every slice: any file under tests/, docs/claims.json and DECISIONS.md. "
+                     "Change a test only where this slice's behaviour requires it, and list each changed test file "
+                     "with the reason in your handover.")
+        goal += Runner.assignment(job, write=True)
         if role == "cut":
             goal = (
                 "You cut this slice into tickets. Before anything else, open the `cut` skill and follow it. The brief below is what the tickets must build; do not build it yourself.\n"

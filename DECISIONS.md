@@ -531,3 +531,11 @@ The install check records each covered merge SHA once as installed when it sees 
 healthy running revision, including when no browser check is needed. Closing or
 replacing slice attention records its bounded body, answer, approval and reason
 before clearing it; existing records are left unchanged.
+
+
+## 2026-12-12 — Allow tests and required records in every slice
+
+Slice scopes include tests, the claims index and decisions so executors can keep
+behavioural tests and required records current without a scope escalation. Tests
+must follow the brief, and reviewers flag unjustified weakening, skipping or deletion.
+Malformed brief entries containing whitespace escalate before a run starts.

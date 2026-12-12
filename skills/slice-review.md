@@ -24,6 +24,7 @@ Keep the two questions apart, so one cannot hide the other:
   they fail if the change were wrong? Are the documents the change affects still true: the
   document map in `AGENTS.md`, `docs/contracts.md`, `docs/claims.json`, and any document the
   change makes false?
+- Every changed test must follow from the brief's behaviour; a test weakened, skipped or deleted without that reason is a fix finding.
 
 ## 3. Keep findings inside the slice, and grounded
 

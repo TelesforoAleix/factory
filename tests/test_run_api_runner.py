@@ -318,7 +318,7 @@ def test_slice_request_uses_brief_allowed_files(setup, monkeypatch, stored):
         )
     r.run()
     assert api.requests[current(r)]["work"]["allowed_files"] == [
-        "cplane/runner.py", "tests/test_runner.py",
+        "cplane/runner.py", "tests/test_runner.py", "tests", "docs/claims.json", "DECISIONS.md",
     ]
 
 
@@ -328,7 +328,7 @@ def test_explicit_allowed_files_override_brief(setup):
     assert main(["--state", str(r.path), "--actor", "planner", "edit", "voice/W1",
                  "--allowed-files", "explicit.py", "--no-feature", "Synthetic test"]) == 0
     r.run()
-    assert api.requests[current(r)]["work"]["allowed_files"] == ["explicit.py"]
+    assert api.requests[current(r)]["work"]["allowed_files"] == ["explicit.py", "tests", "docs/claims.json", "DECISIONS.md"]
 
 
 @pytest.mark.parametrize("path", ["src/*", "src/**", "src/?", "src/[ab]"])
@@ -340,6 +340,22 @@ def test_brief_glob_escalates_without_start(setup, path):
     gh.default_tip.assert_not_called()
     assert item(r)["attention"]["kind"] == "escalation"
     assert item(r)["attention"]["body"] == "allowed changes must be exact paths: " + path
+
+
+def test_brief_space_escalates_without_start(setup):
+    r, api, gh = setup
+    (r.path.parent / "briefs/W1.md").write_text("## Allowed changes\n\nsrc/one.py\nsrc/two.py.\n")
+    r.run()
+    assert not api.calls
+    gh.default_tip.assert_not_called()
+    assert item(r)["attention"]["body"] == "allowed changes must be one comma-separated line of exact paths: src/one.py src/two.py"
+
+
+def test_slice_scope_deduplicates_always_allowed(setup):
+    r, api, _ = setup
+    (r.path.parent / "briefs/W1.md").write_text("## Allowed changes\n\ntests, docs/claims.json, tests, src.\n")
+    r.run()
+    assert api.requests[current(r)]["work"]["allowed_files"] == ["tests", "docs/claims.json", "src", "DECISIONS.md"]
 
 
 def test_failed_start_escalates(setup):
@@ -392,7 +408,7 @@ def test_answer_restarts_only_when_allowed_files_change(setup, monkeypatch, kind
                kind=kind, body="May I edit tests?")
     r.run()
     if changed:
-        brief = brief.replace("src.", "src, tests.")
+        brief = brief.replace("src.", "src, other.py.")
         brief_path.write_text(brief)
     edit(r, lambda s: s["attention"].update(answer="Edit tests too."))
     r.run()
@@ -401,7 +417,7 @@ def test_answer_restarts_only_when_allowed_files_change(setup, monkeypatch, kind
         assert len(api.requests) == 2 and not api.messages
         assert api.cancels == [original]
         request = api.requests[current(r)]
-        assert request["work"]["allowed_files"] == ["src", "tests"]
+        assert request["work"]["allowed_files"] == ["src", "other.py", "tests", "docs/claims.json", "DECISIONS.md"]
         assert request["work"]["goal"].endswith("## Answer to your question\n\nEdit tests too.")
         assert r.jobs["voice/W1"]["attempt"] == 2
         assert r.jobs["voice/W1"]["branch"] == "slice/voice-W1"
@@ -450,7 +466,7 @@ def test_changed_allowed_files_wait_for_cancellation_and_retry_saved_post(setup)
     assert current(r) == replacement
     assert len(api.requests) == 2 and not api.messages
     assert api.calls[-1] == api.calls[-2]
-    assert api.requests[replacement]["work"]["allowed_files"] == ["src", "tests"]
+    assert api.requests[replacement]["work"]["allowed_files"] == ["src", "tests", "docs/claims.json", "DECISIONS.md"]
     assert sum(e["event"] == "restart: allowed files changed" for e in item(r)["log"]) == 1
 
 
@@ -1002,7 +1018,7 @@ def test_slice_level_and_work_policy_are_forwarded(setup, level):
     r.run()
     request = api.requests[current(r)]
     assert request["level"] == level
-    assert request["work"]["allowed_files"] == ["cplane"]
+    assert request["work"]["allowed_files"] == ["cplane", "tests", "docs/claims.json", "DECISIONS.md"]
 
 
 def test_lost_message_response_retries_saved_message_id(setup, monkeypatch):

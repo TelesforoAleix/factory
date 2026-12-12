@@ -42,8 +42,10 @@ handover protocol, without local fence, bundle or implementation-push instructio
 The slice's explicit `--allowed-files` takes precedence; otherwise, the runner sends
 the first non-empty paragraph under the brief's `## Allowed changes` as
 `work.allowed_files`: comma-separated exact paths, with backticks and the final
-period removed. A missing section leaves the scope null. A brief entry containing `*`,
-`?` or `[` escalates before starting; the platform checks the list at delivery.
+period removed. Every non-null slice scope also includes `tests`, `docs/claims.json`
+and `DECISIONS.md` without duplicates. A missing section leaves the scope null. A brief
+entry containing whitespace, `*`, `?` or `[` escalates before starting; the platform
+checks the list at delivery. Cut, ticket and review scopes are unchanged.
 Pre-merge PR results use a handover containing the PR JSON so the platform can
 release dependent review work. A legacy waiting result receives an idempotent
 acknowledgment message on the same run asking it to finish done before successors.
