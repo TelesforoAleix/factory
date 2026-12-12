@@ -12,6 +12,7 @@ from contextvars import ContextVar
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
+from . import events
 from . import fence, run_records, state
 from . import review as reviewer
 from .runner import Runner
@@ -533,10 +534,10 @@ class Context(Runner):
             (job['eval_attempt'], position, entry['request']['role'], purpose, identity))
         return identity
 
-    def log(self, item, event, notice=False, *, actor='runner'):
-        item['log'].append(dict(event=event, actor=actor, at=self.at))
+    def log(self, item, kind, notice=False, *, actor='runner', **data):
+        events.record(item, kind, actor, self.at, **data)
 
-    def defer(self, item, reason):
+    def defer(self, item, kind, **data):
         pass  # Usage waits are owned and resumed by the platform.
 
     def session(self, item, job):

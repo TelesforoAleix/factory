@@ -9,6 +9,7 @@ import threading
 from uuid import uuid4
 
 from factory_ui.documents import DocumentNotFound
+from . import events
 from .decisions import close_record, get_decision
 from .features import bounded
 from .planner import set_state
@@ -257,7 +258,7 @@ class Workshop:
                     else:
                         set_state(item, 'accepted')
                         item['attention'] = None
-                item['log'].append(dict(at=at, actor=actor, event=name))
+                events.record(item, 'command', actor, at, command=name)
                 self.store.save(data)
                 result = select(item, SLICE_FIELDS)
             elif name in ('raise_decision', 'answer_decision'):

@@ -2,6 +2,7 @@
 import re
 from datetime import datetime
 
+from . import events
 from .state import StateError
 from .times import LOCAL, now
 from .eligibility import eligibility
@@ -127,7 +128,8 @@ class FeatureStore:
                 self.connection.execute('INSERT INTO cplane_slice_order VALUES (%s, %s, %s)',
                                         (feature['feature'], entry['id'], position))
             event = f'place {identifier} ' + (f'before {before}' if before is not None else f'after {after}')
-            item['log'].append(dict(at=now().isoformat(), actor=actor, event=event))
+            events.record(item, 'place-before' if before is not None else 'place-after', actor,
+                          now().isoformat(), slice_id=identifier, anchor=before if before is not None else after)
             self.save(data)
             self._feature_event(feature['feature'], event, actor)
             return [s['id'] for s in proposed]
@@ -409,21 +411,21 @@ class FeatureStore:
                     if (slice_item['id'] in linked_ids and not slice_item['paused']
                             and slice_item['state'] in ('issued', 'awaiting handover')):
                         slice_item['paused'] = True
-                        self._pipeline_log(item, slice_item, 'pipeline pause')
+                        self._pipeline_log(item, slice_item, 'pipeline-pause')
                     if slice_item['id'] in linked_ids and slice_item['state'] == 'ready':
                         start = next((e for e in reversed(slice_item['log'])
                                       if e['event'] in ('start', 'slot', 'unslot')
                                       or e['event'].startswith('start:')), None)
                         if start and start['actor'] == 'runner' and start['event'].startswith('start:'):
                             slice_item['slot'] = None
-                            self._pipeline_log(item, slice_item, 'pipeline unslot')
+                            self._pipeline_log(item, slice_item, 'pipeline-unslot')
                 self.save(data)
             if kind == 'runner':
                 data = self.load()
                 linked_ids = {s['id'] for s in linked}
                 for slice_item in data['slices']:
                     if slice_item['id'] in linked_ids:
-                        self._pipeline_log(item, slice_item, f'stage {source} to {stage}')
+                        self._pipeline_log(item, slice_item, 'pipeline-stage', source=source, target=stage)
                 self.save(data)
             self.connection.execute(
                 'UPDATE cplane_features SET stage = %s, position = %s, parked_from = %s WHERE feature = %s',
@@ -440,9 +442,9 @@ class FeatureStore:
             self._feature_event(item['feature'], f'stage {source} to {stage}', actor)
             return self.feature_show(identifier)
 
-    def _pipeline_log(self, feature, item, event, at=None):
-        event = f'{event}: {feature["id"]}'
-        item['log'].append(dict(at=at or now().isoformat(), actor='runner', event=event))
+    def _pipeline_log(self, feature, item, kind, at=None, **data):
+        event = events.record(item, kind, 'runner', at or now().isoformat(),
+                              feature=feature['id'], **data)['event']
         self._feature_event(feature['feature'], f'{event} slice {item["id"]}', 'runner')
 
     def pipeline_step(self, at):
@@ -495,12 +497,12 @@ class FeatureStore:
                     if (item['paused'] and pause and pause['actor'] == 'runner'
                             and pause['event'].startswith('pipeline pause:')):
                         item['paused'] = False
-                        self._pipeline_log(internal, item, 'pipeline resume', at)
+                        self._pipeline_log(internal, item, 'pipeline-resume', at)
                     if (item['state'] == 'ready' and not item['paused']
                             and eligibility(item, data)['status'] == 'ready'
                             and (item['slot'] is None or datetime.fromisoformat(item['slot']) > datetime.fromisoformat(at))):
                         item['slot'] = at
-                        self._pipeline_log(internal, item, 'start', at)
+                        self._pipeline_log(internal, item, 'pipeline-start', at)
                         self.append_notices([dict(at=at, id=item['id'], event='start',
                                                   text=f"Started {item['id']} at {at}")])
             self.save(data)
@@ -762,7 +764,7 @@ class FeatureStore:
                         depends_on=list(depends_on), stop_before_merge=stop_before_merge)
             if allowed_files is not None:
                 item['allowed_files'] = list(allowed_files)
-            item['log'].append(dict(at=at, actor=actor, event='add_slice'))
+            events.record(item, 'command', actor, at, command='add_slice')
             self.connection.execute(
                 'INSERT INTO cplane_slice_briefs (slice_id, feature, text, actor) VALUES (%s, %s, %s, %s)',
                 (slice_id, feature['feature'], brief, actor))
