@@ -2,7 +2,6 @@
 
 CPLANE_TEST_DATABASE_URL must point to disposable Postgres 17. No private inputs.
 """
-from cplane.events import entry as event_entry
 import argparse
 import json
 import os
@@ -24,6 +23,7 @@ def main():
     import psycopg
     from psycopg import sql
     from psycopg.conninfo import make_conninfo
+    from cplane.events import entry as event_entry
     from cplane.stores import PostgresStore
     from factory_ui import create_app
 
