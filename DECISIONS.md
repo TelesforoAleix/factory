@@ -514,3 +514,12 @@ sandbox error, refused push or interruption gets one fresh slice attempt. A
 stored PR found merged is recorded through the usual merge path. A closed,
 unmerged PR and other decisions still escalate. Typed events record automatic
 responses without notices; existing escalation notices remain.
+
+
+## 2026-12-12 — Rerun and repair failing checks once
+
+A red PR check first reruns failed workflow jobs once per tip to clear transient
+failures. If it stays red, one message asks the slice run to reproduce and repair
+it, with bounded job logs when available. Further red checks or a run that cannot
+resume escalate to a person. Approval checks use the same path; job records keep
+the rerun tips and repair count across restarts.

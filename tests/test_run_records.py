@@ -266,7 +266,8 @@ def test_ci_red_then_green_keeps_both_in_read_order(pg_store, setup, monkeypatch
     github.call = Mock(side_effect=[
         json.dumps({'headRefOid': tip}),
         json.dumps({'workflow_runs': [{'id': 1, 'status': 'completed'}]}),
-        json.dumps({'jobs': [{'name': 'test', 'status': 'completed', 'conclusion': 'failure'}]}),
+        json.dumps({'jobs': [{'id': 11, 'name': 'test', 'status': 'completed', 'conclusion': 'failure'}]}),
+        '',
         json.dumps({'headRefOid': tip}),
         json.dumps({'workflow_runs': [{'id': 2, 'status': 'completed'}]}),
         json.dumps({'jobs': [{'name': 'test', 'status': 'completed', 'conclusion': 'success'}]}),
@@ -277,10 +278,11 @@ def test_ci_red_then_green_keeps_both_in_read_order(pg_store, setup, monkeypatch
     job.update(phase='pr', tip=tip, review_verdict='pass')
     item.update(pr=12, attention=None, stop_before_merge=True)
     runner.pr_checks(item, job)
-    assert item['attention']['kind'] == 'escalation'
-    item['attention'] = None
+    assert item['attention'] is None
+    assert not api.messages
     runner.pr_checks(item, job)
     assert item['attention']['kind'] == 'merge'
+    assert not api.messages
     assert main(['runs', 'show', item['id']]) == 0
     row, = json.loads(capsys.readouterr().out)
     assert row['ci_result'] == [{'sha': tip, 'status': 'red', 'failing_job': 'test'},

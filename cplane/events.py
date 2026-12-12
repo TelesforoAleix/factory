@@ -12,6 +12,8 @@ KINDS = {
     'started': ('started', {}),
     'resumed': ('resumed', {}),
     'finished': ('finished', {}),
+    'checks-rerun': ('checks rerun: {tip}', {'tip': str}),
+    'check-repair': ('check repair {repair}: {failing}', {'repair': int, 'failing': str}),
     'checks': ('checks: {status}', {'status': str}),
     'approval-checks': ('approval checks: {status}', {'status': str}),
     'merged': ('merged: {sha}', {'sha': str}),
