@@ -318,3 +318,24 @@ def test_result_replay_deduplicates_kind_and_data(active):
     install_check._record_result(runner, dict(slices=[item['id']]), 'b' * 40, 'fail', 'Report')
     assert len(item['log']) == 2
     install_check.state.save.assert_called_once_with(runner.path, data, [])
+
+@pytest.mark.parametrize('filename', ['cplane/runner.py', 'docs/runner.md'])
+def test_covered_install_is_recorded_once_and_unblocks_dependency(active, filename, monkeypatch):
+    from cplane.eligibility import eligibility, satisfied
+    runner, _, data = active
+    item = data['slices'][0]
+    item['state'] = 'in review'
+    monkeypatch.setenv('CPLANE_INSTALL_REPOS', item['repo'])
+    assert not satisfied(item)
+    comparison = json.loads(runner.github.call.return_value)
+    comparison['files'] = [{'filename': filename}]
+    runner.github.call.return_value = json.dumps(comparison)
+    install_check.run(runner)
+    records = [e for e in item['log'] if e['kind'] == 'installed-sha']
+    assert len(records) == 1 and records[0]['data']['sha'] == 'c' * 40
+    assert satisfied(item)
+    dependent = planner.new_slice('factory/dependent')
+    dependent.update(repo='other/repo', state='ready', depends_on=[item['id']])
+    assert eligibility(dependent, {'slices': [item, dependent]})['status'] == 'ready'
+    install_check.run(runner)
+    assert len([e for e in item['log'] if e['kind'] == 'installed-sha']) == 1

@@ -229,7 +229,12 @@ def test_clear_answered_node_step_and_other_attention_still_works(make_state, ki
     data['slices'][0]['attention'] = current
     path.write_text(json.dumps(data, indent=2) + '\n')
     assert invoke(path, 'attention', 'voice/W1', '--clear') == 0
-    assert load(path)['slices'][0]['attention'] is None
+    saved = load(path)['slices'][0]
+    assert saved['attention'] is None
+    closed = next(e for e in saved['log'] if e['kind'] == 'attention-closed')
+    assert closed['data']['reason'] == 'cleared'
+    assert closed['data']['body'] == current['body']
+    assert closed['data']['answer'] == answer
 
 
 @pytest.mark.parametrize('options', [[], ['--kind', 'question'], ['--body', 'text'],

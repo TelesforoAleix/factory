@@ -95,3 +95,25 @@ def test_node_step_home_and_why_follow_orchestrator(monkeypatch, make_state, sli
     assert [a['kind'] for a in result['attention']] == (['install'] if override else [])
     assert main(['--state', str(path), 'why', item['id']]) == 0
     assert (override or 'planner') in capsys.readouterr().out
+
+
+def test_close_preserves_answer_and_bounds_body():
+    from cplane import attention
+    from cplane.text_bounds import ATTENTION_LIMIT
+    item = {'attention': None, 'log': []}
+    attention.open(item, 'runner', 'now', 'question', 'x' * (ATTENTION_LIMIT + 100))
+    item['attention']['answer'] = 'yes'
+    attention.close(item, 'runner', 'later', 'answered')
+    data = item['log'][-1]['data']
+    assert data['answer'] == 'yes' and data['reason'] == 'answered'
+    assert len(data['body']) <= ATTENTION_LIMIT
+    assert item['attention'] is None
+
+
+def test_open_records_replaced_attention():
+    from cplane import attention
+    item = {'attention': None, 'log': []}
+    attention.open(item, 'runner', 'now', 'question', 'full\nbody')
+    attention.open(item, 'runner', 'later', 'escalation', 'new')
+    assert item['log'][-1]['data']['reason'] == 'replaced'
+    assert item['log'][-1]['data']['body'] == 'full\nbody'

@@ -22,6 +22,8 @@ SAMPLES = [
     ('opened-pr', {'pr': 12}, 'opened PR: 12'),
     ('review', {'verdict': 'pass'}, 'review: pass'),
     ('attention', {'attention_kind': 'question', 'first_line': 'What next?'}, 'question: What next?'),
+    ('attention-closed', {'attention_kind': 'question', 'body': 'full', 'answer': None, 'approved': False, 'reason': 'cleared'}, 'attention closed: cleared'),
+    ('installed-sha', {'sha': 'abc'}, 'Installed abc'),
     ('deferred', {'reason': 'session unavailable'}, 'deferred: session unavailable'),
     ('waiting', {'reason': 'usage_limit', 'until': None}, 'waiting: usage_limit until None'),
     ('collected-turn', {'active': 'slice', 'turn': 2}, 'collected turn: slice:2'),
@@ -150,8 +152,11 @@ def test_every_legacy_kind_has_a_sample():
 @pytest.mark.parametrize('kind,data,sentence', LEGACY_SAMPLES)
 def test_old_forms_are_read_only_and_round_trip(kind, data, sentence):
     assert events.LEGACY_KINDS[kind][0].format(**data) == sentence
-    with pytest.raises(ValueError, match='legacy event kind'):
-        events.entry(kind, 'runner', AT, **data)
+    if kind == 'installed-sha':
+        assert events.entry(kind, 'runner', AT, **data)['event'] == sentence
+    else:
+        with pytest.raises(ValueError, match='legacy event kind'):
+            events.entry(kind, 'runner', AT, **data)
 
 
 def test_bare_command_catalogue_covers_every_writer():
@@ -295,7 +300,6 @@ def test_migration_restores_cut_attention_events(pg_store, slice_data):
     ('installed-by-hand-note', {'note': 'Checked'}), ('installed-sha', {}),
 ])
 def test_install_evidence_readers_keep_each_stored_form(slice_data, monkeypatch, kind, fields):
-    from conftest import legacy_entry
     from cplane.eligibility import satisfied
     from cplane.installation import review_status
     monkeypatch.setenv('CPLANE_INSTALL_REPOS', slice_data['repo'])
@@ -304,8 +308,7 @@ def test_install_evidence_readers_keep_each_stored_form(slice_data, monkeypatch,
                                       attention_kind='node-step', first_line='Install')]
     assert satisfied(slice_data) is False
     assert review_status(slice_data)['status'] == 'unconfirmed'
-    builder = legacy_entry if kind == 'installed-sha' else events.entry
-    slice_data['log'].append(builder(kind, 'runner', AT, sha='abc', **fields))
+    slice_data['log'].append(events.entry(kind, 'runner', AT, sha='abc', **fields))
     assert satisfied(slice_data) is True
     assert review_status(slice_data)['status'] == 'finished'
     for event in slice_data['log']:

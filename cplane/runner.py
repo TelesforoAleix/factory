@@ -16,6 +16,7 @@ from contextlib import redirect_stderr, redirect_stdout
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
+from . import attention as attention_ops
 from . import events, faults
 from . import cut as cutter
 from . import deny, fence, github_app, run_platform, run_records, state
@@ -1026,13 +1027,7 @@ class Runner:
     def attention(self, item, kind, body):
         run_records.owner_wait(self, item, close=True)
         body = cut(body, ATTENTION_LIMIT)
-        item["attention"] = {
-            "kind": kind,
-            "body": body,
-            "since": self.at,
-            "answer": None,
-            "approved": False,
-        }
+        attention_ops.open(item, "runner", self.at, kind, body)
         if kind == "escalation":
             set_state(item, "escalated")
         run_records.owner_wait(self, item)
@@ -1179,7 +1174,7 @@ class Runner:
         job["phase"], job["sha"], job["pr"] = "merged", sha, item["pr"]
         self.save_job(job)
         self.log(item, "merged", True, sha=sha)
-        item["attention"] = None
+        attention_ops.close(item, "runner", self.at, "resolved")
         self.after_merge(item, job)
         if item.get("flow", "cli") == "tickets":
             self.tickets_handover(item, job)
@@ -1263,7 +1258,7 @@ class Runner:
             if item["attention"]["answer"] is None:
                 return
             set_state(item, "issued" if job else "ready")
-            item["attention"] = None
+            attention_ops.close(item, "runner", self.at, "answered")
             if not job:
                 self.start(item)
             return
@@ -1277,7 +1272,8 @@ class Runner:
         attention = item["attention"]
         if job and job["phase"] == "review-ready":
             if attention and attention["answer"] is not None:
-                item["attention"] = attention = None
+                attention_ops.close(item, "runner", self.at, "answered")
+                attention = None
             if not attention and not item["paused"]:
                 self.launch(item, job["brief"], review=True)
             return
@@ -1362,7 +1358,7 @@ class Runner:
             self.save_job(job)
             run_records.owner_wait(self, item, close=True)
             set_state(item, "issued")
-            item["attention"] = None
+            attention_ops.close(item, "runner", self.at, "resolved")
             self.log(item, "review-pass-recorded", reviewer=attention["review"]["actor"])
             return
         if attention and attention["kind"] == "merge":
@@ -1906,7 +1902,7 @@ class Runner:
         if job.get("platform_restart_reason"):
             self.log(item, "platform-restart", reason=job["platform_restart_reason"], attempt=job["attempt"])
         set_state(item, "issued")
-        item["attention"] = None
+        attention_ops.close(item, "runner", self.at, "resolved")
         item["pr"] = None
         item.pop("final", None)
         self.session(item, job)
@@ -1992,7 +1988,7 @@ class Runner:
         if entry.get("last_message_id") == message_id:
             set_state(item, "issued")
             if (item["attention"] or {}).get("kind") not in POST_MERGE:
-                item["attention"] = None
+                attention_ops.close(item, "runner", self.at, "resolved")
             return
         if not (entry.get("record") or {}).get("resumable") and not entry.get(
             "message"
@@ -2032,7 +2028,7 @@ class Runner:
             set_state(item, "issued")
             if (item["attention"] or {}).get("kind") not in POST_MERGE:  # a post-merge notice stays for the planner
                 run_records.owner_wait(self, item, close=True)
-                item["attention"] = None
+                attention_ops.close(item, "runner", self.at, "answered")
             job.pop("attention_run", None)
             self.save_job(job)
             self.log(item, "resumed", True)
@@ -2069,7 +2065,7 @@ class Runner:
         if item["state"] == "ready" and self.restartable(job, item):
             if not item["paused"]:
                 self.abandon(job)
-                item["attention"] = None
+                attention_ops.close(item, "runner", self.at, "resolved")
                 job["phase"] = "restart-ready"
                 self.save_job(job)
             return
@@ -2384,7 +2380,7 @@ class Runner:
         item["pr"] = job.get("pr", item["pr"])
         if not any(e['kind'] == 'merged' and e['data'] == dict(sha=job['sha']) for e in item["log"]):
             self.log(item, "merged", True, sha=job["sha"])
-            item["attention"] = None
+            attention_ops.close(item, "runner", self.at, "resolved")
             self.after_merge(item, job)
             if job["request"]["node_steps"] is not None:
                 self.attention(item, "node-step", job["request"]["node_steps"])
@@ -2397,7 +2393,8 @@ class Runner:
     def finished(self, item, body):
         kept = item["attention"] if (item["attention"] or {}).get("kind") in POST_MERGE else None
         set_state(item, "in review")
-        item["attention"] = kept
+        if not kept:
+            attention_ops.close(item, "runner", self.at, "resolved")
         self.log(item, "finished", True)
         self.release_pending(item, self.jobs.get(item["id"]))
 
@@ -2474,7 +2471,7 @@ class Runner:
     def clear_review_attention(self, item, job):
         if job.get("attention_run") == job.get("pr_review") and "attention_run" in job:
             run_records.owner_wait(self, item, close=True)
-            item["attention"] = None
+            attention_ops.close(item, "runner", self.at, "resolved")
             if item["state"] == "escalated":
                 set_state(item, "issued")
             job.pop("attention_run", None)
@@ -2867,7 +2864,7 @@ class Runner:
                     except state.StateError:
                         self.slice_failure(item, "collect/deliver")
                         continue
-                    item["attention"] = None
+                    attention_ops.close(item, "runner", self.at, "answered")
                 if item["state"] in ("accepted", "dropped"):
                     try:
                         self.abandon(job)

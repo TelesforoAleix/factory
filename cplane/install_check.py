@@ -138,6 +138,11 @@ def _run(runner):
             saved.pop('waiting', None)
             atomic_json(path, saved)
             return
+        for item, sha in covered:
+            if not any(row['kind'] in ('installed', 'installed-sha', 'installed-by-hand', 'installed-by-hand-note')
+                       and row['data']['sha'] == sha for row in item['log']):
+                events.record(item, 'installed-sha', 'runner', runner.at, sha=sha)
+        state.save(runner.path, data)
         names = list(dict.fromkeys(name for entry in files for name in (entry['filename'], entry.get('previous_filename')) if name))
         def running(name):
             return (name in ('Dockerfile', 'compose.yaml') or name.startswith(('cplane/', 'factory_ui/', 'ui/'))) and not name.startswith('ui/evidence/') and not re.search(r'(^|/)(tests?/|__tests__/|test_[^/]*|[^/]*_test\.py$|[^/]*\.(test|spec)\.)', name)

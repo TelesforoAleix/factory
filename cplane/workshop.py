@@ -9,6 +9,7 @@ import threading
 from uuid import uuid4
 
 from factory_ui.documents import DocumentNotFound
+from . import attention as attention_ops
 from . import events
 from .decisions import close_record, get_decision
 from .features import bounded
@@ -253,11 +254,11 @@ class Workshop:
                     if name == 'return_slice':
                         bounded(args['note'], 'Review note', 8000)
                         set_state(item, 'issued')
-                        item['attention'] = dict(kind='question', body='Review changes requested', since=at,
-                                                 answer=args['note'], approved=False)
+                        attention_ops.open(item, actor, at, 'question', 'Review changes requested')
+                        item['attention']['answer'] = args['note']
                     else:
                         set_state(item, 'accepted')
-                        item['attention'] = None
+                        attention_ops.close(item, actor, at, 'accepted')
                 events.record(item, 'command', actor, at, command=name)
                 self.store.save(data)
                 result = select(item, SLICE_FIELDS)
