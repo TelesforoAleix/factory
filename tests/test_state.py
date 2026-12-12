@@ -17,6 +17,25 @@ def test_schema_is_valid():
     Draft202012Validator.check_schema(state.SCHEMA)
 
 
+def test_log_event_accepts_kind_and_data(make_state, slice_data):
+    event = {'at': '2026-12-12T00:00:00Z', 'actor': 'runner', 'event': 'merged'}
+    typed = dict(event, kind='merged', data={'sha': 'abc', 'count': 1, 'ok': True, 'value': None})
+    slice_data['log'] = [event, typed]
+    assert state.load(make_state())['slices'][0]['log'] == [event, typed]
+
+
+@pytest.mark.parametrize('field,value', [
+    ('kind', 'Merged'), ('kind', ''), ('kind', 'a' * 41),
+    ('data', []), ('data', {'nested': {}}), ('data', {'float': 1.5}),
+    ('extra', True),
+])
+def test_log_event_kind_and_data_are_checked(make_state, slice_data, field, value):
+    slice_data['log'] = [{'at': '2026-12-12T00:00:00Z', 'actor': 'runner',
+                          'event': 'merged', field: value}]
+    with pytest.raises(state.StateError, match='invalid state'):
+        state.load(make_state())
+
+
 @pytest.mark.parametrize("field,value", [
     ("state", "unknown"), ("paused", 1), ("slot", "2026-10-15T12:00:00"),
     ("slot", "bad"), ("id", "bad"), ("executor", {"tool": "other", "model": "x"}),
