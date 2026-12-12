@@ -392,3 +392,37 @@ def test_runner_uses_stored_brief_and_same_run_on_answer(pg_store, tmp_path):
     assert len(api.requests) == 1 and len(api.messages) == 1
     assert next(iter(api.messages.values()))['text'] == 'Use the agreed value'
     assert store.stored_brief(created['brief_id']) == brief
+
+
+def test_page_reads_do_not_wait_for_a_pass_and_see_no_half_write(backend, slice_data):
+    import threading
+    import time
+    from cplane.stores import PostgresStore
+    path, store = backend
+    writer = PostgresStore(store._url)
+    inside, release = threading.Event(), threading.Event()
+
+    def pass_in_progress():
+        with writer.mutation():
+            writer.connection.execute('DELETE FROM cplane_slices')
+            inside.set()
+            release.wait(10)
+
+    thread = threading.Thread(target=pass_in_progress)
+    thread.start()
+    try:
+        assert inside.wait(10)
+        started = time.monotonic()
+        assert store.page_state()['slices'] == [slice_data]
+        assert time.monotonic() - started < 2
+    finally:
+        release.set()
+        thread.join()
+    assert store.page_state()['slices'] == []
+
+
+def test_reading_is_read_only(pg_store):
+    from cplane.state import StateError
+    with pytest.raises(StateError):
+        with pg_store.reading():
+            pg_store.connection.execute('DELETE FROM cplane_slices')

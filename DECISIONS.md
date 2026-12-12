@@ -445,3 +445,13 @@ refused transition in the runner fails that slice only. On 2026-12-10 `cplane an
 replaced an earlier answer without a word and the run received only the second text, so
 a second answer to a question, escalation or node step is now refused and the first
 stays; a new attention comes first. No record was migrated.
+
+## 2026-12-12 — Pages read a snapshot without the pass lock
+
+Every Workshop page read took the global advisory lock, which a runner pass holds for
+its whole length. Measured on the node between 01:41 and 01:47 UTC, reading `page_state`
+every 2 seconds: median 0.21 s, but every 76 seconds one read waited 11.8 to 12.9 s.
+`save` replaces every slice row in one transaction, so a repeatable-read snapshot sees
+all of a pass's writes or none. Page projections now use `reading()`, a read-only
+snapshot without the lock; writers and the runner keep `locked()` and `mutation()`, and
+inside either, `reading()` uses that connection.

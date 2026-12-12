@@ -19,6 +19,7 @@ from .library import LibraryStore
 
 class Store(Protocol):
     def locked(self) -> ContextManager: ...
+    def reading(self) -> ContextManager: ...
     def mutation(self) -> ContextManager: ...
     def load(self) -> dict: ...
     def save(self, data, notices=()) -> None: ...
@@ -97,6 +98,31 @@ class PostgresStore(ModelStore, RoleStore, InboxStore, FeatureStore, RunRecordSt
             self.connection = None
 
     @contextmanager
+    def reading(self):
+        """A read-only snapshot without the global lock, for pages and other projections.
+
+        A writer replaces rows inside one transaction, so a repeatable-read snapshot sees either
+        all of a pass's writes or none. Inside locked() or mutation() it uses that connection.
+        """
+        if self.connection is not None:
+            with self.locked():
+                yield self
+            return
+        try:
+            connection = psycopg.connect(self._url)
+        except (psycopg.Error, ValueError):
+            raise state.StateError('Postgres connection failed') from None
+        try:
+            with connection:
+                self.connection = connection
+                connection.execute('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY')
+                yield self
+        except psycopg.Error:
+            raise state.StateError('Postgres operation failed') from None
+        finally:
+            self.connection = None
+
+    @contextmanager
     def mutation(self):
         with self.locked():
             try:
@@ -119,7 +145,7 @@ class PostgresStore(ModelStore, RoleStore, InboxStore, FeatureStore, RunRecordSt
         save/import validate before persistence. Scheduler and mutation loads still
         validate via load(); read-only pages do not repeat full schema traversal.
         """
-        with self.locked():
+        with self.reading():
             return {'version': 1, 'slices': [row[0] for row in self.connection.execute(
                 'SELECT document FROM cplane_slices ORDER BY position')]}
 
@@ -165,7 +191,7 @@ class PostgresStore(ModelStore, RoleStore, InboxStore, FeatureStore, RunRecordSt
         """Read only notices that can affect the current Home projection."""
         stalled = [s['id'] for s in slices if s['state'] == 'issued']
         chat_ids = [str(c['id']) for c in chats]
-        with self.locked():
+        with self.reading():
             return list(self.connection.execute(
                 "SELECT id, document FROM cplane_notices WHERE "
                 "(document->>'event' = 'stuck' AND document->>'id' = ANY(%s)) OR "
@@ -174,7 +200,7 @@ class PostgresStore(ModelStore, RoleStore, InboxStore, FeatureStore, RunRecordSt
                 "ORDER BY id", (stalled, chat_ids)))
 
     def chat_last_successes(self):
-        with self.locked():
+        with self.reading():
             return {chat: at.isoformat() for chat, at in self.connection.execute(
                 "SELECT session, max(time) FROM cplane_session_messages "
                 "WHERE role = 'assistant' AND status = 'done' AND NOT automatic GROUP BY session")}
@@ -212,7 +238,7 @@ class PostgresStore(ModelStore, RoleStore, InboxStore, FeatureStore, RunRecordSt
             self.save(data, [notice for _, notice in notices])
 
     def sessions(self, area=None, session_id=None, *, include_closed=True):
-        with self.locked():
+        with self.reading():
             rows = self.connection.execute(
                 'SELECT id, area, title, tool, model, state, cli_session_id, repositories, '
                 'skill_names, skill_version, kind, project, (SELECT f.id FROM cplane_features f WHERE f.feature = s.feature) AS feature, archived, last_read_at, workspace_ready, auto_turns, auto_paused, '
