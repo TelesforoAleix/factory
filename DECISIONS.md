@@ -455,3 +455,8 @@ every 2 seconds: median 0.21 s, but every 76 seconds one read waited 11.8 to 12.
 all of a pass's writes or none. Page projections now use `reading()`, a read-only
 snapshot without the lock; writers and the runner keep `locked()` and `mutation()`, and
 inside either, `reading()` uses that connection.
+
+## 2026-12-12 — Accept typed event fields before writing them
+
+Slice log items accept optional `kind` and `data` ahead of typed events, so a
+rollback from the writer still reads its records.
