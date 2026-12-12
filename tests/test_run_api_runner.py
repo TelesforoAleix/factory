@@ -786,10 +786,13 @@ def test_answer_and_merge_notice_are_messages_to_original_run(setup):
     r, api, gh = setup
     r.run()
     original = current(r)
-    api.finish(original, "question", "question", "Which option?")
+    api.finish(original, "question", "question", "Which option?\nFull context")
     r.run()
     edit(r, lambda s: s["attention"].update(answer="Use the first option."))
     r.run()
+    closed = [e for e in item(r)["log"] if e["kind"] == "attention-closed"][-1]
+    assert closed["data"] == dict(attention_kind="question", body="Which option?\nFull context",
+                                  answer="Use the first option.", approved=False, reason="answered")
     assert next(iter(api.messages.values()))["text"] == "Use the first option."
     assert next(iter(api.messages))[0] == original
     api.finish(original, "done", "handover", pr_reply())

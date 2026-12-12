@@ -1,4 +1,5 @@
 """Planner mutations; all persistence belongs to state.update."""
+from . import attention as attention_ops
 from . import events
 from . import state
 from .state import StateError
@@ -134,12 +135,11 @@ def change_for(args):
                 attention = item["attention"]
                 if attention and attention["kind"] == "node-step" and attention["answer"] is None:
                     raise StateError(f"{item['id']} has an open node step; answer it with what was done (cplane answer)")
-                item["attention"] = None
+                attention_ops.close(item, getattr(args, "actor", "owner"), at, "cleared")
             else:
                 if args.kind is None or args.body is None:
                     raise StateError("attention requires --kind and --body, or --clear")
-                item["attention"] = {"kind": args.kind, "body": args.body, "since": at,
-                                         "answer": None, "approved": False}
+                attention_ops.open(item, getattr(args, "actor", "owner"), at, args.kind, args.body)
                 return f"Needs attention: {item['id']} ({args.kind}): {args.body}", None
         return None, None
     return change

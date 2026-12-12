@@ -21,6 +21,8 @@ KINDS = {
     'opened-pr': ('opened PR: {pr}', {'pr': int}),
     'review': ('review: {verdict}', {'verdict': str}),
     'attention': ('{attention_kind}: {first_line}', {'attention_kind': str, 'first_line': str}),
+    'attention-closed': ('attention closed: {reason}', {'attention_kind': str, 'body': str, 'answer': (str, type(None)), 'approved': bool, 'reason': str}),
+    'installed-sha': ('Installed {sha}', {'sha': str}),
     'deferred': ('deferred: {reason}', {'reason': str}),
     'waiting': ('waiting: {reason} until {until}', {'reason': str, 'until': (str, type(None))}),
     'collected-turn': ('collected turn: {active}:{turn}', {'active': str, 'turn': int}),
@@ -68,7 +70,7 @@ KINDS = {
 }
 
 
-# Retired writers emitted these kinds. Stored records remain readable.
+# Stored legacy kinds remain readable; installed-sha is also an active writer.
 LEGACY_KINDS = {
     'truncated': ('{prefix} … [{omitted} characters omitted]', {'prefix': str, 'omitted': int}),
     'collect-running': ('collect: still running', {}),
@@ -88,7 +90,7 @@ _CATALOGUE = KINDS | LEGACY_KINDS
 
 def entry(kind, actor, at, **data) -> dict:
     """Validate fields and render one event without changing its sentence."""
-    if kind in LEGACY_KINDS:
+    if kind in LEGACY_KINDS and kind not in KINDS:
         raise ValueError(f'legacy event kind: {kind}')
     if kind not in KINDS:
         raise ValueError(f'unknown event kind: {kind}')

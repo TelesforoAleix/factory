@@ -15,6 +15,7 @@ import sys
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
+from . import attention as attention_ops
 from . import planner, state
 from .executors import atomic_json
 from .text_bounds import ATTENTION_LIMIT, cut
@@ -221,8 +222,7 @@ def record_finding(path, contract, provider, application, operation, field):
                 item.update(repo=provider, feature='Contracts',
                             title=f'Review an unknown {contract} field',
                             no_feature='Contract usage finding needs planner review')
-            item['attention'] = dict(kind='contract-change', body=body, since=at, answer=None,
-                                     approved=False, **{'for': 'planner'})
+            attention_ops.open(item, 'runner', at, 'contract-change', body, **{'for': 'planner'})
             return f'Needs planner attention: {body}', None
 
         state.update_locked(path, identifier, 'contract-change', 'runner', change,

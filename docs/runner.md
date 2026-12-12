@@ -23,12 +23,12 @@ refused before appending. The source checks in `tests/test_event_reads.py` and
 
 Runner lines longer than 500 characters keep their kind: the template's final
 string field holds the cut text, rendering exactly the existing bounded sentence.
-For attention events, `first_line` holds the cut text after `<attention_kind>: `.
+For attention events, `first_line` holds the cut text after `<attention_kind>: `. Closing or replacing attention records its bounded body, answer, approval and reason in an `attention-closed` event.
 A template without a final string field must fit the limit; overflow asserts
 before appending. Notices retain their existing event and text.
 
 Retired writers' `collect-running`, `collected-turn-run`, `usage-cut`,
-`installed-sha`, `tickets-submitted-list` and `truncated` kinds remain in the
+`tickets-submitted-list` and `truncated` kinds remain in the
 catalogue for stored records; new entries refuse them. The sentence parser and
 conversion command are retired after the existing history's conversion. Migration
 037 restores cut attention events' kind and data without changing their sentences;
@@ -338,7 +338,7 @@ The verdict is pass when everything visible is right, fail when a page shows som
 
 After a pass, the runner best-effort checks the installed Factory commit with a
 read-only `inspect` run. It records the first observed commit without a run, then
-compares later commits and groups the covered merged slices into one check. A
+compares later commits and groups the covered merged slices into one check. For each covered merge SHA it records an `installed-sha` event once, including when no browser check is needed. A
 rollback, no covered slices, or a change without running code needs no run. A
 newer install cancels an outstanding check and compares again from the last
 checked commit. A superseded request without a run ID is looked up, not resubmitted;

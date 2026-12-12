@@ -523,3 +523,11 @@ failures. If it stays red, one message asks the slice run to reproduce and repai
 it, with bounded job logs when available. Further red checks or a run that cannot
 resume escalate to a person. Approval checks use the same path; job records keep
 the rerun tips and repair count across restarts.
+
+
+## 2026-12-12 — Keep install and closed attention evidence
+
+The install check records each covered merge SHA once as installed when it sees a
+healthy running revision, including when no browser check is needed. Closing or
+replacing slice attention records its bounded body, answer, approval and reason
+before clearing it; existing records are left unchanged.

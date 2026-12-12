@@ -10,9 +10,9 @@ from urllib.parse import quote
 
 from contracts import canonical, pins
 
+from . import attention as attention_ops
 from . import github_app, planner, state, times
 from .executors import atomic_json
-from .text_bounds import ATTENTION_LIMIT, cut
 
 CONTRACT = re.compile(pins.PATTERNS['contract'])
 SCHEMA_PATH = re.compile(r'contracts/[a-z0-9]+(?:-[a-z0-9]+)*/openapi\.json')
@@ -178,8 +178,7 @@ def record_attention(path, repo, contract, number, head, body, pin=None):
                          if pin else f'Review the {contract} update PR #{number}')
                 item.update(repo=repo, feature='Contracts', title=title, pr=number,
                             no_feature='Contract pin update needs planner adaptation')
-            item['attention'] = dict(kind='contract-change', body=cut(body, ATTENTION_LIMIT),
-                                     since=at, answer=None, approved=False, **{'for': 'planner'})
+            attention_ops.open(item, 'runner', at, 'contract-change', body, **{'for': 'planner'})
             return f'Needs planner attention: {body}', None
 
         state.update_locked(path, identifier, 'contract-change', 'runner', change,

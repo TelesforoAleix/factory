@@ -1,6 +1,5 @@
 """Synthetic Postgres and Unix socket tests for the fenced chat boundary."""
 from cplane.events import entry as event_entry
-from conftest import legacy_entry
 import json
 import os
 from pathlib import Path
@@ -773,7 +772,7 @@ def test_review_read_has_install_evidence_and_handovers(context, slice_data, mon
     monkeypatch.setenv('CPLANE_INSTALL_REPOS', 'example/repo')
     slice_data.update(feature_id=own, state='in review', log=[
         event_entry('install-requested', 'chat:1', '2026-11-08T00:00:00Z', request='a' * 32),
-        legacy_entry('installed-sha', 'runner', '2026-11-08T00:01:00Z', sha='b' * 40),
+        event_entry('installed-sha', 'runner', '2026-11-08T00:01:00Z', sha='b' * 40),
         event_entry('install-finished', 'runner', '2026-11-08T00:01:00Z', request='a' * 32)])
     with store.mutation():
         store.chat_handover(slice_data, 'Synthetic handover with checks and results')
