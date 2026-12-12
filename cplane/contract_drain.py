@@ -86,8 +86,8 @@ def usage(context):
 
 def _merged_at(item):
     times = [entry['at'] for entry in item['log']
-             if entry['event'].startswith('merged: ')
-             and entry['event'].removeprefix('merged: ').strip()]
+             if entry['kind'] == 'merged'
+             and entry['data']['sha'].strip()]
     return max((_instant(at) for at in times), default=None)
 
 
@@ -209,12 +209,11 @@ def _provider(context, contract):
 def record_finding(path, contract, provider, application, operation, field):
     """One planner notice for a new unknown field, on the validated update path."""
     identifier = _finding_id(contract, provider, application, operation, field)
-    event = 'unknown field reported'
     body = cut(f'Planner: the {contract} provider reports unknown field {field!r} in '
                f'{operation} from application {application!r}', ATTENTION_LIMIT)
     with state.locked(path):
         existing = next((s for s in state.load(path)['slices'] if s['id'] == identifier), None)
-        if existing and any(log['event'] == event for log in existing['log']):
+        if existing and any(log['kind'] == 'unknown-field-reported' and log['data'] == {} for log in existing['log']):
             return
 
         def change(item, data, at):

@@ -1,3 +1,4 @@
+from cplane.events import entry as event_entry
 from datetime import datetime, timezone
 
 import pytest
@@ -12,14 +13,14 @@ def test_home_now_projection():
     def item(identifier, state, feature=None, reason=None):
         s = new_slice(identifier)
         s.update(title=identifier, state=state, feature_id=feature)
-        s['log'] = [dict(at=at, actor='runner', event='started')]
+        s['log'] = [event_entry('started', 'runner', at)]
         if reason:
             s['no_feature'] = reason
         return s
     slices = [item('run', 'issued', 'old'), item('drop', 'dropped', 'F1'),
               item('done', 'accepted', 'F1'), item('free', 'ready', reason='Maintenance'),
               item('free2', 'planned'), item('closed', 'dropped')]
-    slices[0]['log'].append(dict(at=at, actor='owner', event='install requested: abc'))
+    slices[0]['log'].append(event_entry('install-requested', 'owner', at, request='abc'))
     features = [dict(id='F2', title='Second', stage='building', project='P'),
                 dict(id='F1', title='First', stage='building', project='P'),
                 dict(id='N', title='Next', stage='next', project='P')]
@@ -188,3 +189,23 @@ def test_silent_notice_counts_owner_messages_only(pg_store, role, automatic, sta
                 "INSERT INTO cplane_session_messages (session, role, text, status, automatic, time) "
                 "VALUES (%s, %s, 'Hello', %s, %s, %s)", (chat, role, status, automatic, now - timedelta(minutes=46)))
     assert [n['chat'] for n in pg_store.silent_chat_notices(now.isoformat())] == [project] * count
+
+
+@pytest.mark.parametrize('kind,fields,expected', [
+    ('started', {}, '2026-01-01T01:00:00+00:00'),
+    ('resumed', {}, '2026-01-01T01:00:00+00:00'),
+    ('state', {'target': 'issued'}, '2026-01-01T01:00:00+00:00'),
+    ('state-forced', {'target': 'issued', 'reason': 'Recovery'}, '2026-01-01T00:00:00+00:00'),
+    ('command', {'command': 'edit'}, '2026-01-01T00:00:00+00:00'),
+])
+def test_home_running_since_keeps_issuance_forms(slice_data, kind, fields, expected):
+    slice_data.update(state='issued', log=[
+        event_entry('started', 'runner', '2026-01-01T00:00:00+00:00'),
+        event_entry(kind, 'planner', '2026-01-01T01:00:00+00:00', **fields)])
+    class Store:
+        def load(self): return dict(slices=[slice_data])
+        def chats(self, **kwargs): return []
+        def notices(self): return []
+        def limit_show(self): return dict(waiting_limit=3)
+    result = home_data(Store(), dict(features=[], projects=[]), lambda x: x, None)
+    assert result['running'][0]['since'] == expected

@@ -18,14 +18,15 @@ def satisfied(item):
         return False
     if item['state'] == 'accepted':
         return True
-    events = [entry['event'] for entry in item['log']]
+    events = item['log']
     merged = next((i for i in reversed(range(len(events)))
-                   if events[i].startswith('merged: ')), None)
+                   if events[i]['kind'] == 'merged'), None)
     if merged is None:
         return False
-    sha = events[merged].removeprefix('merged: ')
+    sha = events[merged]['data']['sha']
     return bool(sha) and (not installable(item) or any(
-        event == 'Installed ' + sha or event.startswith('Installed ' + sha + '. ')
+        event['kind'] in ('installed', 'installed-sha', 'installed-by-hand', 'installed-by-hand-note')
+        and event['data']['sha'] == sha
         for event in events[merged + 1:]))
 
 
@@ -88,10 +89,9 @@ def overlaps(left, right):
 
 def merged_since_start(item):
     for entry in reversed(item['log']):
-        event = entry['event']
-        if event.startswith('merged: ') and event.removeprefix('merged: ').strip():
+        if entry['kind'] == 'merged' and entry['data']['sha'].strip():
             return True
-        if event == 'started':
+        if entry['kind'] == 'started':
             return False
     return False
 

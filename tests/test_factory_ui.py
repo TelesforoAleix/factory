@@ -1,3 +1,4 @@
+from cplane.events import entry as event_entry
 import pytest
 from factory_ui import create_app
 
@@ -14,7 +15,7 @@ class Store:
             'brief': '/private/brief', 'session': {'folder': '/private/session'},
             'attention': {'kind': 'question', 'body': '<script>alert(1)</script> /private/file',
                           'since': '2026-01-01T00:00:00Z', 'answer': None, 'approved': False},
-            'log': [{'at': '2026-01-01T00:00:00Z', 'actor': 'planner', 'event': 'read /private/log'}],
+            'log': [event_entry('command', 'planner', '2026-01-01T00:00:00Z', command='read /private/log')],
         }]}
 
 
@@ -211,8 +212,8 @@ def test_home_hides_pending_checks_during_usage_wait():
     item = planner.new_slice('demo/one')
     item.update(title='One', repo='owner/repo', state='issued')
     item['log'] = [
-        {'at': pending, 'actor': 'runner', 'event': 'checks: pending'},
-        {'at': now.isoformat(), 'actor': 'runner', 'event': 'waiting: usage_limit until ' + resume},
+        event_entry('checks', 'runner', pending, status='pending'),
+        event_entry('waiting', 'runner', now.isoformat(), reason='usage_limit', until=resume),
     ]
     notice = {'event': 'stuck', 'id': item['id'], 'since': pending,
               'reason': 'checks pending', 'at': pending}
@@ -242,7 +243,7 @@ def test_home_projection_orders_attention_and_discards_stale_stuck(monkeypatch):
     old = (now - timedelta(hours=3)).isoformat()
     item = planner.new_slice('demo/one')
     item.update(title='One', repo='owner/repo', feature='Feature', feature_id='FAC-F1', state='issued', pr=7)
-    item['log'] = [dict(at=old, actor='runner', event='issued')]
+    item['log'] = [event_entry('state', 'runner', old, target='issued')]
     item['attention'] = dict(kind='merge', body='Approve', since=old, answer=None, approved=False,
                              review=dict(verdict='Looks good', actor='planner', at=old))
     feature = dict(id='FAC-F1', aliases=[], title='Feature', project='FAC', stage='building',
@@ -261,7 +262,7 @@ def test_home_projection_orders_attention_and_discards_stale_stuck(monkeypatch):
     assert [a['kind'] for a in result['attention']] == ['approval', 'limit']
     assert result['attention'][0]['verdict'] == 'Looks good'
     assert result['running'][0]['feature'] == 'FAC-F1'
-    item['log'].append(dict(at=now.isoformat(), actor='runner', event='progress'))
+    item['log'].append(event_entry('command', 'runner', now.isoformat(), command='progress'))
     assert [a['kind'] for a in client.get('/api/home').get_json()['attention']] == ['approval', 'limit']
     item['attention'] = dict(kind='node-step', body='Install', since=old, answer=None, approved=False)
     monkeypatch.setenv('CPLANE_INSTALL_REPOS', 'owner/repo')

@@ -5,7 +5,7 @@ from datetime import datetime, timedelta, timezone
 
 from cplane.runner import stuck_since
 from cplane.attention import recipient
-from cplane.installation import pending, install_failure, chat_requested, REQUEST
+from cplane.installation import pending, install_failure, chat_requested
 from cplane.chats import public_chat_result
 
 
@@ -136,12 +136,12 @@ def home_data(store, board, clean, view):
     for s in slices:
         if s['state'] == 'issued':
             f = linked.get(s['id'])
-            issued = next((e['at'] for e in reversed(s['log']) if e['event'] in ('started', 'resumed', 'issued', 'state: issued')), s['log'][0]['at'] if s['log'] else None)
+            issued = next((e['at'] for e in reversed(s['log']) if e['kind'] in ('started', 'resumed') or (e['kind'] == 'state' and e['data']['target'] == 'issued')), s['log'][0]['at'] if s['log'] else None)
             running.append(dict(id=s['id'], title=clean(s['title']), feature=f['id'] if f else clean(s['feature']), project=f['project'] if f else None, since=issued))
     running_now = [dict(item, kind='slice') for item in running]
     for s, request in pending(data):
         f = linked.get(s['id'])
-        since = next(e['at'] for e in s['log'] if e['actor'] == 'owner' and e['event'] == REQUEST + request)
+        since = next(e['at'] for e in s['log'] if e['actor'] == 'owner' and e['kind'] == 'install-requested' and e['data']['request'] == request)
         running_now.append(dict(kind='install', id=s['id'], title=clean(s['title']), project=f['project'] if f else None, since=since))
     if hasattr(store, 'connection'):
         # Message time is the persisted enqueue time; run records can supply a later start.

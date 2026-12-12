@@ -1,4 +1,5 @@
 """The merge gate on contracts/<name>/breaks.json, with a fake GitHub and usage endpoint."""
+from cplane.events import entry as event_entry
 
 import json
 
@@ -186,8 +187,8 @@ def contract_step(setup, monkeypatch, slice_data):
     data = state.load(r.path)
     data['slices'][0]['contract_step'] = dict(STEP)
     data['slices'].append(dict(slice_data, id='voice/expand', state='accepted', log=[
-        dict(at='2026-10-01T00:00:00+00:00', actor='planner', event='add'),
-        dict(at='2026-11-01T10:00:00+00:00', actor='runner', event='merged: ' + 'f' * 40)]))
+        event_entry('command', 'planner', '2026-10-01T00:00:00+00:00', command='add'),
+        event_entry('merged', 'runner', '2026-11-01T10:00:00+00:00', sha='f' * 40)]))
     state.save(r.path, data)
     return Usage(monkeypatch)
 

@@ -1,3 +1,4 @@
+from cplane.events import entry as event_entry
 import copy
 import json
 from datetime import datetime
@@ -19,7 +20,7 @@ from conftest import attention
 def test_simple_commands(make_state, slice_data, command, value, field, expected):
     slice_data["slot"] = "2026-10-16T06:00:00+02:00"
     slice_data["paused"] = command == "resume"
-    slice_data["log"] = [{"at": "2026-10-15T00:00:00+02:00", "actor": "old", "event": "created"}]
+    slice_data["log"] = [event_entry('command', 'old', '2026-10-15T00:00:00+02:00', command='created')]
     path = make_state([slice_data])
     args = [command, "voice/W1"] + ([value] if value else [])
     assert main(["--state", str(path), "--actor", "tester", *args]) == 0
@@ -209,7 +210,7 @@ def test_parser_errors_one_line(capsys):
 
 
 def test_compact_bounds_oversized_text_and_is_idempotent(make_state, slice_data, capsys):
-    slice_data['log'] = [{"at": "2026-10-15T00:00:00+02:00", "actor": "runner", "event": "x" * 800_000}]
+    slice_data['log'] = [event_entry('command', 'runner', '2026-10-15T00:00:00+02:00', command='x' * 800_000)]
     slice_data['attention'] = attention('question')
     slice_data['attention']['body'] = 'body ' * 3_000
     slice_data['attention']['answer'] = 'owner answer ' * 100

@@ -1,3 +1,4 @@
+from cplane.events import entry as event_entry
 import json
 from datetime import UTC, datetime
 from types import SimpleNamespace
@@ -55,7 +56,7 @@ def active(setup, monkeypatch):
     from contextlib import nullcontext
     runner, store, item = setup
     data = {'version': 1, 'slices': [item]}
-    item['log'].append({'at': runner.at, 'actor': 'runner', 'event': 'merged: ' + 'c' * 40})
+    item['log'].append(event_entry('merged', 'runner', runner.at, sha='c' * 40))
     monkeypatch.setattr(install_check.state, 'locked', lambda path: nullcontext())
     monkeypatch.setattr(install_check.state, 'load', lambda path: data)
     monkeypatch.setattr(install_check.state, 'save', Mock())
@@ -106,7 +107,7 @@ def test_two_slices_share_run(active):
     runner, _, data = active
     other = planner.new_slice('factory/two')
     other.update(repo='TelesforoAleix/factory', title='Other')
-    other['log'].append({'at': runner.at, 'actor': 'runner', 'event': 'merged: ' + 'c' * 40})
+    other['log'].append(event_entry('merged', 'runner', runner.at, sha='c' * 40))
     data['slices'].append(other)
     install_check.run(runner)
     assert runner.client.submit.call_count == 1
@@ -307,3 +308,13 @@ def test_superseded_lost_response_cancels_found_run(active, monkeypatch):
     install_check.run(runner)
     runner.client.cancel.assert_called_once_with('old-run')
     assert runner.client.submit.call_args.args[0]['base_commit'] == 'd' * 40
+
+
+def test_result_replay_deduplicates_kind_and_data(active):
+    runner, _, data = active
+    item = data['slices'][0]
+    item['log'].append(event_entry('install-check', 'runner', runner.at, verdict='fail', revision='bbbbbbb'))
+    item['log'][-1]['event'] = 'Display wording can differ'
+    install_check._record_result(runner, dict(slices=[item['id']]), 'b' * 40, 'fail', 'Report')
+    assert len(item['log']) == 2
+    install_check.state.save.assert_called_once_with(runner.path, data, [])

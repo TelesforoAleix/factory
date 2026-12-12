@@ -15,7 +15,7 @@ def public_chat_result(value):
 
 def chat_added(item):
     """Creation provenance survives resets, feature aliases and later planner edits."""
-    return any(e['event'] == 'add_slice' and e['actor'].startswith('chat:') for e in item['log'])
+    return any(e['kind'] == 'command' and e['data'] == {'command': 'add_slice'} and e['actor'].startswith('chat:') for e in item['log'])
 
 
 class ChatStore:

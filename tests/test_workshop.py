@@ -1,4 +1,6 @@
 """Synthetic Postgres and Unix socket tests for the fenced chat boundary."""
+from cplane.events import entry as event_entry
+from conftest import legacy_entry
 import json
 import os
 from pathlib import Path
@@ -266,7 +268,7 @@ def test_all_reads_exclude_private_metadata(context, slice_data):
     slice_data.update(feature_id=own, executor=dict(tool='codex', model=secret),
                       session=dict(tool='codex', id=secret, folder='/tmp/synthetic'),
                       attention=dict(kind='question', body=secret, since='2026-10-15T12:00:00Z', answer=None, approved=False),
-                      log=[dict(at='2026-10-15T12:00:00Z', actor='owner', event=secret)])
+                      log=[event_entry('command', 'owner', '2026-10-15T12:00:00Z', command=secret)])
     store.save(dict(version=1, slices=[slice_data]))
     sid = store.create_session('factory', 'Other chat', 'codex', 'synthetic', [])
     store.session_messages('factory', sid, secret)
@@ -767,13 +769,12 @@ def test_install_refuses_when_another_request_is_pending(context, slice_data, mo
 
 
 def test_review_read_has_install_evidence_and_handovers(context, slice_data, monkeypatch):
-    from cplane.installation import REQUEST, FINISHED
     store, workshops, _, own, _, _, _ = context
     monkeypatch.setenv('CPLANE_INSTALL_REPOS', 'example/repo')
     slice_data.update(feature_id=own, state='in review', log=[
-        dict(at='2026-11-08T00:00:00Z', actor='chat:1', event=REQUEST + 'a'*32),
-        dict(at='2026-11-08T00:01:00Z', actor='runner', event='Installed ' + 'b'*40),
-        dict(at='2026-11-08T00:01:00Z', actor='runner', event=FINISHED + 'a'*32)])
+        event_entry('install-requested', 'chat:1', '2026-11-08T00:00:00Z', request='a' * 32),
+        legacy_entry('installed-sha', 'runner', '2026-11-08T00:01:00Z', sha='b' * 40),
+        event_entry('install-finished', 'runner', '2026-11-08T00:01:00Z', request='a' * 32)])
     with store.mutation():
         store.chat_handover(slice_data, 'Synthetic handover with checks and results')
         store.save(dict(version=1, slices=[slice_data]))

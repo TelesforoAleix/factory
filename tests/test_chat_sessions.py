@@ -1,4 +1,5 @@
 """Working memories close without losing the chat or queued work."""
+from cplane.events import entry as event_entry
 from datetime import datetime, timezone
 
 import pytest
@@ -122,7 +123,7 @@ def test_close_records_only_this_chat_and_period(pg_store, slice_data):
     turn = pg_store.claim_session_turn()
     feature = pg_store.feature_add('NEW', 'Current', actor=actor)
     pg_store.feature_add('NEW', 'Other chat', actor='chat:999')
-    slice_data['log'] = [dict(at=datetime.now(timezone.utc).isoformat(), actor=actor, event='add_slice')]
+    slice_data['log'] = [event_entry('command', actor, datetime.now(timezone.utc).isoformat(), command='add_slice')]
     pg_store.save(dict(version=1, slices=[slice_data]))
     pg_store.finish_session_turn(turn, 'Done')
     with pg_store.mutation():

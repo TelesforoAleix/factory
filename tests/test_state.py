@@ -17,11 +17,15 @@ def test_schema_is_valid():
     Draft202012Validator.check_schema(state.SCHEMA)
 
 
-def test_log_event_accepts_kind_and_data(make_state, slice_data):
-    event = {'at': '2026-12-12T00:00:00Z', 'actor': 'runner', 'event': 'merged'}
-    typed = dict(event, kind='merged', data={'sha': 'abc', 'count': 1, 'ok': True, 'value': None})
-    slice_data['log'] = [event, typed]
-    assert state.load(make_state())['slices'][0]['log'] == [event, typed]
+def test_log_event_requires_kind_and_data(make_state, slice_data):
+    from cplane.events import entry
+    event = entry('merged', 'runner', '2026-12-12T00:00:00Z', sha='abc')
+    slice_data['log'] = [event]
+    assert state.load(make_state())['slices'][0]['log'] == [event]
+    for field in ('kind', 'data'):
+        slice_data['log'] = [{k: v for k, v in event.items() if k != field}]
+        with pytest.raises(state.StateError, match='invalid state'):
+            state.load(make_state())
 
 
 @pytest.mark.parametrize('field,value', [
@@ -31,7 +35,7 @@ def test_log_event_accepts_kind_and_data(make_state, slice_data):
 ])
 def test_log_event_kind_and_data_are_checked(make_state, slice_data, field, value):
     slice_data['log'] = [{'at': '2026-12-12T00:00:00Z', 'actor': 'runner',
-                          'event': 'merged', field: value}]
+                          'event': 'merged: abc', 'kind': 'merged', 'data': {'sha': 'abc'}, field: value}]
     with pytest.raises(state.StateError, match='invalid state'):
         state.load(make_state())
 

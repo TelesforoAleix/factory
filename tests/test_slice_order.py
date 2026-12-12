@@ -1,3 +1,5 @@
+from cplane.events import entry as event_entry
+from conftest import legacy_entry
 from test_stores import pg_store  # noqa: F401 - shared pytest fixture
 from test_runner import setup as runner_setup  # noqa: F401 - shared pytest fixture
 """Slice placement uses synthetic state and isolated Postgres schemas."""
@@ -66,7 +68,7 @@ def test_dependencies_feature_boundary_and_reset(pg_store, slice_data):
     assert pg_store.snapshot() == before
     other = pg_store.feature_add('LAB', 'Other')['id']
     items[1]['feature_id'] = other
-    items[0]['log'] = [dict(at='2026-10-16T10:00:00+00:00', actor='tester', event='state: issued')]
+    items[0]['log'] = [event_entry('state', 'tester', '2026-10-16T10:00:00+00:00', target='issued')]
     pg_store.save(dict(version=1, slices=items))
     with pytest.raises(StateError, match='another feature'):
         pg_store.slice_place('test/2', before='test/1')
@@ -111,8 +113,8 @@ def test_place_after_fixed_and_atomic_failure(pg_store, slice_data, monkeypatch)
 @pytest.mark.parametrize('fields,expected', [
     ({'paused':True}, True),
     ({'session':{'tool':'codex','id':'synthetic','folder':'/tmp/synthetic'}}, False),
-    ({'log':[dict(at='2026-10-16T10:00:00+00:00', actor='tester', event='started')]}, False),
-    ({'log':[dict(at='2026-10-16T10:00:00+00:00', actor='tester', event='place test/issued before test/0')]}, True),
+    ({'log':[event_entry('started', 'tester', '2026-10-16T10:00:00+00:00')]}, False),
+    ({'log':[event_entry('place-before', 'tester', '2026-10-16T10:00:00+00:00', slice_id='test/issued', anchor='test/0')]}, True),
 ])
 def test_movable_uses_issuance_evidence(slice_data, fields, expected):
     from cplane.features import slice_movable
@@ -145,13 +147,13 @@ def test_allowed_files_database_projection_and_board_eligibility(pg_store, slice
 def test_pipeline_uses_merged_installed_dependencies(pg_store, slice_data, monkeypatch):
     feature, items = group(pg_store, slice_data, ('in review', 'ready'))
     monkeypatch.setenv('CPLANE_INSTALL_REPOS', slice_data['repo'])
-    items[0]['log'] = [dict(at='2026-11-01T00:00:00Z', actor='runner', event='merged: abc')]
+    items[0]['log'] = [event_entry('merged', 'runner', '2026-11-01T00:00:00Z', sha='abc')]
     items[1].update(depends_on=[items[0]['id']], slot=None)
     pg_store.save(dict(version=1, slices=items))
     pg_store.pipeline_step('2026-11-01T00:00:01Z')
     assert pg_store.load()['slices'][1]['slot'] is None
     items = pg_store.load()['slices']
-    items[0]['log'].append(dict(at='2026-11-01T00:00:02Z', actor='runner', event='Installed abc'))
+    items[0]['log'].append(legacy_entry('installed-sha', 'runner', '2026-11-01T00:00:02Z', sha='abc'))
     pg_store.save(dict(version=1, slices=items))
     pg_store.pipeline_step('2026-11-01T00:00:03Z')
     assert pg_store.load()['slices'][1]['slot'] == '2026-11-01T00:00:03Z'

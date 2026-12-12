@@ -1,4 +1,6 @@
 """Eligibility uses synthetic slices and disposable run metadata only."""
+from conftest import legacy_entry
+from cplane.events import entry as event_entry
 import copy
 import json
 
@@ -13,8 +15,9 @@ def data(*items, **context):
     return dict(version=1, slices=list(items), _eligibility=context)
 
 
-def event(text):
-    return dict(at='2026-11-01T00:00:00Z', actor='test', event=text)
+def event(kind, **data):
+    return (legacy_entry if kind in ('installed-sha',) else event_entry)(
+        kind, 'test', '2026-11-01T00:00:00Z', **data)
 
 
 def test_dependency_requires_latest_merge_then_matching_later_install(slice_data, monkeypatch):
@@ -22,12 +25,12 @@ def test_dependency_requires_latest_merge_then_matching_later_install(slice_data
     dependency = dict(copy.deepcopy(slice_data), id='test/dependency', state='awaiting handover')
     item = dict(slice_data, depends_on=[dependency['id']])
     snapshot = data(item, dependency, jobs={dependency['id']: dict(phase='ended')})
-    for entries in ([], ['Installed abc', 'merged: abc'], ['merged: abc'],
-                    ['merged: abc', 'Installed xyz'],
-                    ['merged: abc', 'Installed abc', 'merged: def']):
-        dependency['log'] = [event(e) for e in entries]
+    for entries in ([], [('installed-sha', 'abc'), ('merged', 'abc')], [('merged', 'abc')],
+                    [('merged', 'abc'), ('installed-sha', 'xyz')],
+                    [('merged', 'abc'), ('installed-sha', 'abc'), ('merged', 'def')]):
+        dependency['log'] = [event(kind, sha=sha) for kind, sha in entries]
         assert eligibility(item, snapshot) == dict(status='blocked', ids=[dependency['id']])
-    dependency['log'] = [event('merged: def'), event('Installed def. Node steps are done. End with kind handover.')]
+    dependency['log'] = [event('merged', sha='def'), event('installed', sha='def')]
     assert satisfied(dependency)
     # The completed dependency can still own overlapping files pending review.
     dependency['allowed_files'] = ['other/**']
@@ -40,8 +43,8 @@ def test_dependency_requires_latest_merge_then_matching_later_install(slice_data
 
 def test_non_installable_merge_satisfies_dependency(slice_data, monkeypatch):
     monkeypatch.delenv('CPLANE_INSTALL_REPOS', raising=False)
-    assert satisfied(dict(slice_data, log=[event('merged: abc')]))
-    assert not satisfied(dict(slice_data, log=[event('merged: ')]))
+    assert satisfied(dict(slice_data, log=[event('merged', sha='abc')]))
+    assert not satisfied(dict(slice_data, log=[event('merged', sha='')]))
     item = dict(slice_data, depends_on=['test/missing'])
     assert eligibility(item, data(item)) == dict(status='blocked', ids=['test/missing'])
 
@@ -177,7 +180,7 @@ def test_live_and_answered_sessions_explain_current_run(slice_data):
 def test_dropped_is_terminal_and_never_satisfies_dependency(slice_data, monkeypatch):
     monkeypatch.delenv('CPLANE_INSTALL_REPOS', raising=False)
     dropped = dict(slice_data, id='test/dropped', state='dropped', paused=True,
-                   log=[event('merged: abc')], attention=dict(kind='question', body='?',
+                   log=[event('merged', sha='abc')], attention=dict(kind='question', body='?',
                    since='2026-11-01T00:00:00Z', answer=None, approved=False))
     dependent = dict(slice_data, depends_on=[dropped['id']])
     assert eligibility(dropped, data(dropped)) == {'status': 'dropped'}
@@ -185,12 +188,13 @@ def test_dropped_is_terminal_and_never_satisfies_dependency(slice_data, monkeypa
     assert eligibility(dependent, data(dependent, dropped)) == {'status': 'blocked', 'ids': [dropped['id']]}
 
 
-@pytest.mark.parametrize('events,free', [([], False), (['started'], False),
-    (['started', 'merged: abc'], True), (['merged: abc', 'started'], False),
-    (['merged: '], False)])
+@pytest.mark.parametrize('events,free', [([], False), ([('started', {})], False),
+    ([('started', {}), ('merged', {'sha': 'abc'})], True),
+    ([('merged', {'sha': 'abc'}), ('started', {})], False),
+    ([('merged', {'sha': ''})], False)])
 def test_merge_after_last_start_frees_files(slice_data, events, free):
     other = dict(slice_data, id='test/other', state='awaiting handover',
-                 log=[event(e) for e in events])
+                 log=[event(kind, **fields) for kind, fields in events])
     result = eligibility(slice_data, data(slice_data, other, jobs={other['id']: dict(phase='ended')}))
     assert result['status'] == ('ready' if free else 'resource busy')
 

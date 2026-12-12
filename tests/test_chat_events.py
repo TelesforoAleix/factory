@@ -1,4 +1,5 @@
 """Event delivery, ownership, turn limits and scoped slice tools on synthetic PG17."""
+from cplane.events import entry as event_entry
 from concurrent.futures import ThreadPoolExecutor
 import copy
 
@@ -19,7 +20,7 @@ AT = '2026-11-07T12:00:00+00:00'
 def linked(store, feature, slice_data, **fields):
     item = copy.deepcopy(slice_data)
     item.update(feature_id=feature, **fields)
-    item['log'].insert(0, dict(at=AT, actor='chat:1', event='add_slice'))
+    item['log'].insert(0, event_entry('command', 'chat:1', AT, command='add_slice'))
     store.save(dict(version=1, slices=[item]))
     return item
 
@@ -67,7 +68,7 @@ def test_reviews_distinct_transitions_and_testing(context, slice_data):
     store, _, chats, own, *_ = context
     item = linked(store, own, slice_data, state='issued')
     item['state'] = 'in review'
-    item['log'].append(dict(at=AT, actor='runner', event='finished'))
+    item['log'].append(event_entry('finished', 'runner', AT))
     with store.mutation():
         store.chat_handover(item, 'Synthetic handover: tests passed')
         store.save(dict(version=1, slices=[item]))
@@ -78,7 +79,7 @@ def test_reviews_distinct_transitions_and_testing(context, slice_data):
     item['state'] = 'issued'
     store.save(dict(version=1, slices=[item]))
     item['state'] = 'in review'
-    item['log'].append(dict(at=AT, actor='runner', event='finished'))
+    item['log'].append(event_entry('finished', 'runner', AT))
     store.save(dict(version=1, slices=[item]))
     store.route_chat_events()
     events = [m for m in store.session_messages('factory', chats['feature']['id']) if 'Event: in review' in m['text']]
@@ -208,7 +209,7 @@ def test_runner_handover_wakes_once_and_return_resumes(pg_store, runner_setup, s
     runner_board(pg_store, runner, slice_data, [('building', {})])
     data = pg_store.load()
     for s in data['slices']:
-        s['log'].insert(0, dict(at=AT, actor='chat:1', event='add_slice'))
+        s['log'].insert(0, event_entry('command', 'chat:1', AT, command='add_slice'))
     pg_store.save(data)
     runner.run()
     processes.finish(kind='handover', body='Full synthetic handover with validation')
@@ -231,7 +232,7 @@ def test_runner_question_is_taken_before_phone_notice(pg_store, runner_setup, sl
     runner_board(pg_store, runner, slice_data, [('building', {})])
     data = pg_store.load()
     for s in data['slices']:
-        s['log'].insert(0, dict(at=AT, actor='chat:1', event='add_slice'))
+        s['log'].insert(0, event_entry('command', 'chat:1', AT, command='add_slice'))
     pg_store.save(data)
     runner.run()
     processes.finish(kind='question', body='Synthetic question for chat')
@@ -283,7 +284,7 @@ def test_non_chat_slices_never_wake_chats(context, slice_data, actor, event, kin
     store, _, chats, own, *_ = context
     item = copy.deepcopy(slice_data)
     item.update(feature_id=own, state='ready')
-    item['log'] = [dict(at=AT, actor=actor, event=event)]
+    item['log'] = [event_entry('command', actor, AT, command=event)]
     store.save(dict(version=1, slices=[item]))
     if kind == 'in review':
         item['state'] = 'in review'
@@ -311,7 +312,7 @@ def test_event_summary_names_each_slice(context, slice_data):
     store, _, chats, own, *_ = context
     first = copy.deepcopy(slice_data)
     first.update(id='factory/SD1', feature_id=own, state='issued')
-    first['log'] = [dict(at=AT, actor='chat:1', event='add_slice')]
+    first['log'] = [event_entry('command', 'chat:1', AT, command='add_slice')]
     second = copy.deepcopy(first)
     second['id'] = 'factory/SD2'
     store.save(dict(version=1, slices=[first, second]))

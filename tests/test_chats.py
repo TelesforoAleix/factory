@@ -1,4 +1,5 @@
 """Chat records and atomic lifecycle, with synthetic Postgres 17 data only."""
+from cplane.events import entry as event_entry
 from concurrent.futures import ThreadPoolExecutor
 import json
 from unittest.mock import Mock
@@ -368,7 +369,7 @@ def test_chat_from_before_the_skill_record_gets_one_with_its_fresh_session(pg_st
 def test_node_step_wakes_only_installable_and_belongs_to_orchestrator(pg_store, slice_data, monkeypatch, installable):
     identifier, chat = feature_chat(pg_store)
     monkeypatch.setenv('CPLANE_INSTALL_REPOS', 'example/repo' if installable else 'other/repo')
-    slice_data['log'].append(dict(at='2026-01-01T00:00:00Z', actor='chat:1', event='add_slice'))
+    slice_data['log'].append(event_entry('command', 'chat:1', '2026-01-01T00:00:00Z', command='add_slice'))
     slice_data.update(feature_id=identifier, state='awaiting handover', attention=dict(kind='node-step',
         body='Install the change', since='2026-01-01T00:00:00Z', answer=None, approved=False))
     pg_store.save(dict(version=1, slices=[slice_data]))

@@ -167,10 +167,9 @@ def record_attention(path, repo, contract, number, head, body, pin=None):
     """One durable notice per head, using the store's validated mutation path."""
     short = pin['commit'][:7] if pin else f'pr-{number}'
     identifier = f"{repo.split('/')[-1]}/pin-{contract}-{short}"
-    event = f'contract PR #{number} head {head}'
     with state.locked(path):
         existing = next((s for s in state.load(path)['slices'] if s['id'] == identifier), None)
-        if existing and any(log['event'] == event for log in existing['log']):
+        if existing and any(log['kind'] == 'contract-pr' and log['data'] == dict(pr=number, head=head) for log in existing['log']):
             return
 
         def change(item, data, at):

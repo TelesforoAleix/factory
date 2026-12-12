@@ -136,3 +136,10 @@ def seed_model_choices(store):
                 store.connection.execute(
                     'INSERT INTO cplane_models (tool, model, label, efforts) VALUES (%s,%s,%s,%s) ON CONFLICT DO NOTHING',
                     (tool, model, model, Jsonb(list(EFFORTS if tool == 'codex' else EFFORTS[:-1]))))
+
+
+def legacy_entry(kind, actor, at, **data):
+    """Build stored fixtures for retired kinds that new writers must refuse."""
+    from cplane.events import LEGACY_KINDS, _render
+    assert kind in LEGACY_KINDS
+    return dict(at=at, actor=actor, event=_render(kind, data), kind=kind, data=data)

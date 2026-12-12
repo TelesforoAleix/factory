@@ -14,15 +14,25 @@ and name the target repositories; no credential is included in a request body or
 log. Eval attempts use the same run API; see [evals](evals.md) for marked execution
 and sealed grading.
 
-Every newly appended slice log entry carries `kind` and typed `data` alongside
-`at`, `actor` and the existing `event` sentence. `cplane/events.py` owns the kinds,
+Every slice log entry requires `kind` and typed `data` alongside `at`, `actor`
+and the existing `event` sentence. Decisions and de-duplication read the typed
+fields; the sentence is for display. `cplane/events.py` owns the catalogue,
 field types, sentence templates and sole append function; invalid fields are
-refused before appending. Specific sentence forms parse before broad forms, with
-placeholder-only forms last. Runner lines that exceed the existing 500-character
-bound use the `truncated` form, retaining the prefix and omission count needed to
-rebuild the same bounded sentence. Notices retain their existing event and text.
-Readers still use sentences. Convert existing stored entries with the explicit
-[conversion command](commands.md#store-commands); runner passes do not convert them.
+refused before appending. The source checks in `tests/test_event_reads.py` and
+`tests/test_event_writes.py` guard those boundaries.
+
+Runner lines longer than 500 characters keep their kind: the template's final
+string field holds the cut text, rendering exactly the existing bounded sentence.
+For attention events, `first_line` holds the cut text after `<attention_kind>: `.
+A template without a final string field must fit the limit; overflow asserts
+before appending. Notices retain their existing event and text.
+
+Retired writers' `collect-running`, `collected-turn-run`, `usage-cut`,
+`installed-sha`, `tickets-submitted-list` and `truncated` kinds remain in the
+catalogue for stored records; new entries refuse them. The sentence parser and
+conversion command are retired after the existing history's conversion. Migration
+037 restores cut attention events' kind and data without changing their sentences;
+see [data repairs](migrations.md#data-repairs).
 
 A whole-slice request uses `role: slice`, `mode: write`, and the slice's level.
 Factory reads the repository's default branch tip with its own App at the start,

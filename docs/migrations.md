@@ -1,7 +1,7 @@
 # Adding a database migration
 
 This document covers how to add a Postgres migration. Read it when a change needs
-a new table, column, constraint or index.
+a new table, column, constraint, index or repair to stored data.
 
 1. Add `cplane/migrations/NNN_name.sql` with the next unused number. Files run in
    name order, and each name is recorded once in `cplane_migrations`; never edit or
@@ -16,3 +16,10 @@ a new table, column, constraint or index.
    by themselves where that command exists); CI's `test` job does the same.
 5. On install, the deployer dumps the database and then runs `cplane migrate` in a
    new `ui` container ([operations.md](operations.md#install-after-a-merge)).
+
+## Data repairs
+
+Migration `037_truncated_attention_events.sql` restores `attention` kind and data
+for stored `truncated` events whose sentences start with a planner attention kind
+and `: `. It preserves each event's timestamp, actor and sentence, and log order.
+Other events are unchanged, so the previous image can still read the same sentences.

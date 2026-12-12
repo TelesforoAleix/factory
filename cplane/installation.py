@@ -14,8 +14,6 @@ from . import events
 from . import state
 from .executors import atomic_json
 
-REQUEST = "install requested: "
-FINISHED = "install finished: "
 OUTPUT_LIMIT = 8192
 NODE_STEPS = "\n\nNode steps:\n"
 
@@ -49,18 +47,17 @@ def failed(runner, item, text):
 def pending(data):
     for item in data["slices"]:
         done = {
-            e["event"][len(FINISHED) :]
+            e['data']['request']
             for e in item["log"]
-            if e["event"].startswith(FINISHED)
+            if e['kind'] == 'install-finished'
         }
         for entry in item["log"]:
-            event = entry["event"]
             if (
                 entry["actor"] == "owner"
-                and event.startswith(REQUEST)
-                and event[len(REQUEST) :] not in done
+                and entry['kind'] == 'install-requested'
+                and entry['data']['request'] not in done
             ):
-                yield item, event[len(REQUEST) :]
+                yield item, entry['data']['request']
 
 
 def installable(item):
@@ -86,7 +83,7 @@ def chat_requested(item):
     from datetime import datetime
 
     return any(
-        e["event"].startswith((REQUEST, "install proposed: "))
+        e['kind'] in ('install-requested', 'install-proposed')
         and e["actor"].startswith("chat:")
         and datetime.fromisoformat(e["at"])
         >= datetime.fromisoformat(attention["since"])
@@ -95,13 +92,14 @@ def chat_requested(item):
 
 
 def review_status(item):
-    events = [e["event"] for e in item["log"]]
+    events = item['log']
     required = max(
-        (i for i, e in enumerate(events) if e.startswith((REQUEST, "node-step:"))),
+        (i for i, e in enumerate(events) if e['kind'] == 'install-requested'
+         or (e['kind'] == 'attention' and e['data']['attention_kind'] == 'node-step')),
         default=-1,
     )
     installed = max(
-        (i for i, e in enumerate(events) if e.startswith("Installed ")), default=-1
+        (i for i, e in enumerate(events) if e['kind'] in ('installed', 'installed-sha', 'installed-by-hand', 'installed-by-hand-note')), default=-1
     )
     if install_failure(item["attention"]):
         status = "failed"

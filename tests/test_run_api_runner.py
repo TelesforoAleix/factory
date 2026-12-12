@@ -1,4 +1,5 @@
 """Run API orchestration with synthetic state and an idempotent fake platform."""
+from cplane.events import entry as event_entry
 
 import copy
 import json
@@ -989,7 +990,7 @@ def test_slice_level_and_work_policy_are_forwarded(setup, level):
         r,
         lambda s: (
             s["log"].append(
-                {"at": NOW.isoformat(), "actor": "planner", "event": "level: " + level}
+                event_entry('level', 'planner', NOW.isoformat(), level=level)
             ),
             s.update(allowed_files=["cplane/**"]),
         ),
