@@ -1713,6 +1713,7 @@ class Runner:
         pinned_paths=(),
         check_command=None,
         persist=True,
+        harness=None,
     ):
         if purpose not in job["requests"]:
             assets, pack_record = [], None
@@ -1744,6 +1745,8 @@ class Runner:
                 body["work"]["history"] = "full"
             if role == "slice" and job.get("vendor"):
                 body["harness"] = job["vendor"]
+            elif role == "review" and harness:
+                body["harness"] = harness
             job["requests"][purpose] = {
                 "request": body,
                 "run_id": None,
@@ -2427,8 +2430,11 @@ class Runner:
         previous = job["requests"][job["active"]]["request"]["request_id"]
         after = [job["ticket_purposes"][-1]] if job.get("ticket_purposes") else [previous]
         draft = {**job, "requests": dict(job["requests"])}
+        slice_record = (job["requests"].get("slice") or {}).get("record") or {}
+        builder = (slice_record.get("executor") or {}).get("harness")
+        harness = {"codex": "claude", "claude": "codex"}.get(builder)
         entry = self.new_request(item, draft, purpose, "review", goal,
-                                 base=job["tip"], after=after, persist=False)
+                                 base=job["tip"], after=after, persist=False, harness=harness)
         job.update(draft)
         job["review_number"] = number
         job["review_tip"] = job["tip"]

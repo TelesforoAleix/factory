@@ -576,3 +576,11 @@ Today's cases are counted per rule, file and enclosing function in
 and also when it falls, so a fix is recorded and cannot grow back. No inline
 marker exempts a case: a deliberate new one goes into the baseline in the same PR,
 where the review sees it.
+
+
+## 2026-12-13 — Review slices with the other vendor
+
+Pin each PR review to the vendor opposite the builder recorded on the slice run.
+If the builder is unknown, leave selection to the platform. Repairs on the same
+run keep this rule. The review run record retains the actual reviewer harness,
+so cross-vendor reviews can be counted.

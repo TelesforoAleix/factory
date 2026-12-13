@@ -5,6 +5,7 @@ from datetime import timedelta
 from pathlib import Path
 
 import pytest
+from test_stores import pg_store  # noqa: F401 - shared pytest fixture
 from test_run_api_runner import NOW, PLAN, block, current, edit, item, pr_reply, setup  # noqa: F401
 
 from cplane.cli import main
@@ -320,3 +321,69 @@ def test_running_review_deadline_cancels_and_retries(setup, monkeypatch, overrid
     assert 'review: missing, retried' in events(r)
     assert item(r)['attention'] is None
     gh.merge.assert_not_called()
+
+@pytest.mark.parametrize(('executor', 'expected'), [
+    ({'harness': 'codex'}, 'claude'),
+    ({'harness': 'claude'}, 'codex'),
+    (None, None),
+    ({}, None),
+])
+def test_review_uses_other_builder_vendor_and_validates_request(setup, executor, expected):
+    import jsonschema
+
+    r, api, _ = setup
+    r.run()
+    run = current(r)
+    api.finish(run, body=pr_reply(), executor=executor)
+    r.run()
+    request = r.jobs['voice/W1']['requests']['review-1']['request']
+    assert request.get('harness') == expected
+    if expected is None:
+        assert 'harness' not in request
+    schema = json.loads(Path('pins/run-api/schema.json').read_text())
+    request_schema = schema['paths']['/v1/runs']['post']['requestBody']['content']['application/json']['schema']
+    jsonschema.validate(request, {**schema, **request_schema})
+
+
+def test_repair_review_uses_original_builder_vendor(setup):
+    r, api, gh = setup
+    r.run()
+    run = current(r)
+    api.finish(run, body=pr_reply(), executor={'harness': 'claude'})
+    r.run()
+    job = r.jobs['voice/W1']
+    assert job['requests']['review-1']['request']['harness'] == 'codex'
+    api.finish(job['requests']['review-1']['run_id'], body=block(dict(verdict='fix', **PLAN)))
+    r.run()
+    deliver_tip(r, api, gh, run, NEW_TIP)
+    assert r.jobs['voice/W1']['requests']['review-2']['request']['harness'] == 'codex'
+
+
+def test_review_without_slice_record_leaves_harness_unspecified(setup):
+    r, api, _ = setup
+    r.run()
+    run = current(r)
+    api.finish(run, body=pr_reply())
+    r.run()
+    job = r.jobs['voice/W1']
+    job['requests']['slice']['record'] = None
+    r.launch_review(item(r), job, record_only=True)
+    assert 'harness' not in job['requests']['review-2']['request']
+
+
+def test_reviewer_harness_is_recorded_with_review_outcome(setup, pg_store):
+    r, api, _ = setup
+    pg_store.import_file(r.path)
+    r.run()
+    slice_run = current(r)
+    api.finish(slice_run, body=pr_reply(), executor={'harness': 'codex'})
+    r.run()
+    review = r.jobs['voice/W1']['requests']['review-1']
+    assert review['request']['harness'] == 'claude'
+    api.finish(review['run_id'], body=block(PASS), executor={'harness': 'claude'})
+    r.run()
+
+    records = pg_store.run_record_list(slice_id='voice/W1')
+    review_record, = [record for record in records if record['role'] == 'review']
+    assert review_record['tool'] == 'claude'
+    assert review_record['verdict'] == 'pass'

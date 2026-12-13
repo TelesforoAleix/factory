@@ -75,7 +75,10 @@ slice review or repair tickets. Saved jobs already in `review-ready` or a repair
 round can finish through their existing path.
 
 Both flows receive the same PR review beside CI, in a separate read run with full
-history. Review goals request a handover carrying verdict JSON; the parser also
+history. When the slice run record names its builder harness, Factory requests the
+other vendor for the PR review; an unknown builder leaves the harness unspecified.
+Repairs on that run use the same rule for each new review. Review goals request a
+handover carrying verdict JSON; the parser also
 accepts a waiting final and prose after its leading JSON block. The review records
 pass, fix or missing. Factory waits for its end
 or time limit (`CPLANE_REVIEW_TIMEOUT_SECONDS`, default 1800). A finished verdict
@@ -318,7 +321,8 @@ Explicit per-run limits are omitted: the live API rejects a supplied `limits` fi
 `cplane show <id> --json` includes full findings. These are separate from the
 planner's accepted/corrected verdict: `cplane_slice_outcomes.review_verdict` holds
 `pass`, `fix` or `missing`, and `review_findings` holds the pass title/body or fix
-tickets. A started review also has its own run record and skill context. Review
+tickets. A started review also has its own run record and skill context; the run
+record’s `tool` names the reviewer harness reported by the platform. Review
 job files have `record_only: true`; the executor job keeps the review
 request/end times (`review_requested_at`/`review_ended_at`), verdict and findings,
 and links its review through `pr_review`. A deadline without a finished verdict is recorded as `missing`.
