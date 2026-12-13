@@ -48,3 +48,7 @@ links and anchors in the documents resolve, and that every path cited in
 `docs/claims.json` exists. `--graph-only` checks the schema, citation ranges and
 part graph without calling the decisions API. After each merge the runner runs
 the same graph check and raises `docs-graph` attention when it fails.
+
+Another check in the suite, `tests/test_code_rules.py`, refuses new catch-all
+exception handlers and calls without a `timeout`; its baseline,
+`tests/code_rules_baseline.json`, may only shrink.

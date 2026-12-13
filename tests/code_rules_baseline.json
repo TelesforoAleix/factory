@@ -1,0 +1,144 @@
+{
+  "catch-all": {
+    "cplane/chat_workspace.py": {
+      "refresh": 1,
+      "refresh_instructions": 1,
+      "refresh_planning": 1
+    },
+    "cplane/contract_drain.py": {
+      "_findings": 1,
+      "findings": 1
+    },
+    "cplane/contract_updates.py": {
+      "Catalog.build": 2,
+      "_run_locked": 2,
+      "run": 1
+    },
+    "cplane/cut.py": {
+      "status": 1
+    },
+    "cplane/executors.py": {
+      "supervise": 1
+    },
+    "cplane/fence.py": {
+      "Fence.is_public": 1
+    },
+    "cplane/github_app.py": {
+      "app_slug": 1,
+      "installation_token": 1,
+      "mint": 1,
+      "read_repository": 1
+    },
+    "cplane/health.py": {
+      "healthy": 1
+    },
+    "cplane/install_check.py": {
+      "_supersede": 1,
+      "run": 2
+    },
+    "cplane/intake.py": {
+      "IntakeServer.__init__.Handler.handle": 1
+    },
+    "cplane/models.py": {
+      "ModelStore.models_update": 1
+    },
+    "cplane/orders.py": {
+      "Collector.collect": 1
+    },
+    "cplane/run_records.py": {
+      "chat_context": 1,
+      "chat_record": 1,
+      "ci_record": 1,
+      "class_record": 1,
+      "context": 2,
+      "end_time": 1,
+      "outcome": 1,
+      "owner_wait": 1,
+      "platform_record": 1,
+      "record": 2,
+      "review_outcome": 1,
+      "review_record": 1,
+      "save_context": 1,
+      "saved_context": 1,
+      "starting_commit": 1
+    },
+    "cplane/runner.py": {
+      "Runner._run_pass": 4,
+      "Runner.breaks_refusal": 1,
+      "Runner.graph_check": 1,
+      "Runner.run": 1,
+      "Runner.start": 1,
+      "Runner.tests_only_move": 1,
+      "export_bot": 1,
+      "run_loop": 5
+    },
+    "cplane/sessions.py": {
+      "_execute_turn": 1,
+      "main": 3,
+      "reap_turns": 2
+    },
+    "cplane/workshop.py": {
+      "Workshop.request": 1
+    },
+    "cplane/workshop_mcp.py": {
+      "main": 1
+    },
+    "factory_ui/__init__.py": {
+      "create_app.action": 1,
+      "create_app.chat_response": 1,
+      "create_app.home": 1,
+      "create_app.install_slice": 1,
+      "create_app.list_skills": 1,
+      "create_app.list_slices": 1,
+      "create_app.messages": 1,
+      "create_app.pending": 1,
+      "create_app.pipeline_board": 1,
+      "create_app.pipeline_change": 1,
+      "create_app.pipeline_feature": 1,
+      "create_app.project_page": 1,
+      "create_app.sessions": 1,
+      "create_app.set_slice_level": 1,
+      "create_app.settings_home_lab": 1,
+      "create_app.slice_detail": 1,
+      "create_app.slice_place": 1
+    },
+    "factory_ui/evals.py": {
+      "register_evals.respond": 1
+    },
+    "factory_ui/inbox.py": {
+      "register_inbox.response": 1
+    },
+    "factory_ui/library.py": {
+      "register_library.respond": 1
+    }
+  },
+  "no-time-limit": {
+    "cplane/cut.py": {
+      "skills_version": 2,
+      "status": 1,
+      "submit": 1
+    },
+    "cplane/docs_verify.py": {
+      "Revision.__init__": 1,
+      "Revision.read": 1
+    },
+    "cplane/eval_execution.py": {
+      "probe_claude_usage": 1,
+      "probe_codex_usage": 1
+    },
+    "cplane/evals.py": {
+      "_brief.git": 1
+    },
+    "cplane/executors.py": {
+      "Processes.stop": 1,
+      "supervise": 2
+    },
+    "cplane/handbook.py": {
+      "pack": 1
+    },
+    "cplane/primer.py": {
+      "launchctl": 1,
+      "prime": 1
+    }
+  }
+}
