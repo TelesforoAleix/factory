@@ -31,15 +31,17 @@ cplane pending
 cplane why example/W2
 ```
 
-`add` and `edit` accept `--level light|standard|strong`, `--flow cli|tickets`,
+`add` and `edit` accept `--level light|standard|strong`, `--vendor codex|claude`, `--flow cli|tickets`,
 `--allowed-files GLOB …`, `--stop-before-merge` (or `--no-stop-before-merge`) and
 `--depends-on ID …`. Dependencies replace the list; `--depends-on` with no IDs
 clears it, and repeated occurrences extend the replacement list. Dependency IDs may
 refer to absent slices; those count as unmet. `edit` also accepts `--id` to change
 the ID; references in other slices are left as recorded. IDs remain unique. While
 issued or awaiting handover, only the title and dependencies can be edited.
+`--vendor` pins the vendor for whole-slice execution; `edit --vendor any` clears
+it. Level changes and renaming preserve the vendor. `show` prints it when set.
 
-New slices default to level `standard`, no brief or dependencies,
+New slices default to level `standard`, no vendor, brief or dependencies,
 `stop_before_merge` and `paused` false, and null slot, session, PR and attention.
 The platform chooses the tool, model and effort by role and level; legacy executor
 fields in version 1 documents are retained as metadata only. Brief paths are stored
@@ -231,7 +233,7 @@ cplane start SLICE --actor planner
 On the next start, Factory cancels the previous attempt's runs (retrying running
 turns until cancellation is accepted), clears attention and raises the existing
 attempt number. Request ids change and the base is the default branch's current
-tip. The slice keeps its id, brief, level and flow; a branch behind the new base is replaced and its open PR closed, as described in [restarts and answers](runner.md#restarts-and-answers). Paused slices do
+tip. The slice keeps its id, brief, level, vendor and flow; a branch behind the new base is replaced and its open PR closed, as described in [restarts and answers](runner.md#restarts-and-answers). Paused slices do
 not start until resumed. The state command itself starts no executor.
 
 `show` and `show --json` display `runs` from the slice's run records, newest

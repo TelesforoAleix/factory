@@ -37,10 +37,9 @@ class RoleStore:
     def slice_policy(self, identifier):
         with self.locked():
             row = self.connection.execute(
-                'SELECT level FROM cplane_slice_levels WHERE slice_id = %s', (identifier,)).fetchone()
-            # Retain the public projection shape for existing UI callers. Legacy
-            # overrides remain in storage but are never read or applied.
-            return {'level': row[0], 'overrides': {}} if row else None
+                'SELECT level, vendor FROM cplane_slice_levels WHERE slice_id = %s', (identifier,)).fetchone()
+            # Legacy overrides remain in storage but are never read or applied.
+            return {'level': row[0], 'vendor': row[1], 'overrides': {}} if row else None
 
     def slice_level(self, identifier, level, overrides=None):
         if level not in LEVELS:
@@ -49,6 +48,13 @@ class RoleStore:
             self.connection.execute(
                 "INSERT INTO cplane_slice_levels (slice_id, level, overrides) VALUES (%s, %s, '{}'::jsonb) "
                 'ON CONFLICT (slice_id) DO UPDATE SET level = EXCLUDED.level', (identifier, level))
+
+    def slice_vendor(self, identifier, vendor):
+        if vendor is not None and vendor not in TOOLS:
+            raise StateError('Unknown slice vendor')
+        with self.mutation():
+            self.connection.execute(
+                'UPDATE cplane_slice_levels SET vendor = %s WHERE slice_id = %s', (vendor, identifier))
 
     def slice_executor(self, item):
         return slice_runs(item, self)

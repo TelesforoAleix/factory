@@ -35,6 +35,12 @@ conversion command are retired after the existing history's conversion. Migratio
 see [data repairs](migrations.md#data-repairs).
 
 A whole-slice request uses `role: slice`, `mode: write`, and the slice's level.
+At launch the job snapshots the slice's level and optional vendor. A slice request
+with a vendor sends it as `harness: codex|claude`; without a vendor it omits
+`harness`. The platform restricts a pinned run to that vendor with no fallback,
+waiting at its usage limit. Unpinned runs try Codex first and use Claude only at
+a Codex usage limit. Review, cut, ticket, install-check and other requests omit
+`harness`; eval marks cannot be combined with it. Saved requests remain unchanged.
 Factory reads the repository's default branch tip with its own App at the start,
 pins that commit, and assigns `slice/<slice id with slashes replaced by hyphens>`.
 The goal contains the brief and assignment. It includes the PR request format and
@@ -243,7 +249,7 @@ Moving an escalated slice to ready and starting it creates the next attempt,
 even when its old run is resumable. The mutation log records the restart request
 against the old run. Starting clears its attention, cancels the old attempt's
 runs, and uses a new job folder, new request ids and the default branch's current
-tip. The slice keeps its id, brief, level and flow. If its branch exists but does not contain the new base, Factory closes any open PR with a supersession comment and uses `slice/<id>-attempt-<number>`; otherwise it keeps the branch name. A failed close defers the restart. Branches are never deleted. Resetting other
+tip. The slice keeps its id, brief, level, vendor and flow. If its branch exists but does not contain the new base, Factory closes any open PR with a supersession comment and uses `slice/<id>-attempt-<number>`; otherwise it keeps the branch name. A failed close defers the restart. Branches are never deleted. Resetting other
 terminal, non-resumable runs to ready also uses this existing attempt mechanism.
 Old attempt records remain available. Before retrying a failed ticket chain,
 Factory cancels its old queued successors and resumable predecessors, waiting for any running turn's
@@ -286,8 +292,8 @@ or accepted/closed state) cancels queued and resumable runs immediately. Cancell
 of running runs retries each pass after `409 not_resumable`, until the turn ends.
 Unpause therefore never needs a cancelled run.
 
-Slice levels remain in the existing Postgres table; overrides and old role rows
-are no longer read for execution. Columns and tables remain untouched. Version 1
+Slice levels and nullable vendors live in `cplane_slice_levels`; overrides and old
+role rows are no longer read for execution. Version 1
 state retains its legacy executor/session fields for compatibility. `show`, the
 slice detail API and Workshop display the slice's run records newest first, with
 role, tool, model, effort and start time. Records created before roles were stored

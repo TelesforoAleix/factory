@@ -539,3 +539,17 @@ Slice scopes include tests, the claims index and decisions so executors can keep
 behavioural tests and required records current without a scope escalation. Tests
 must follow the brief, and reviewers flag unjustified weakening, skipping or deletion.
 Malformed brief entries containing whitespace escalate before a run starts.
+
+## 2026-12-13 — Pin a slice to one vendor
+
+Planners can select `--vendor codex|claude` on add or edit and clear it with
+`edit --vendor any`. Issued and awaiting-handover slices refuse vendor edits.
+Store the nullable vendor beside the level in `cplane_slice_levels`, preserving
+version 1 documents and leaving existing rows unpinned. Level edits and renaming
+preserve the vendor; `show` includes it when set.
+
+Snapshot the vendor in the job at launch and send `harness` only for slice-role
+requests with a vendor. Other roles and unpinned slices keep their existing
+request bodies. The platform owns selection and usage waits; a pinned vendor has
+no fallback. This allows real slice passes to be counted per vendor without
+changing review selection or eval configuration.

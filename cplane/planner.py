@@ -44,10 +44,11 @@ def change_for(args):
         if args.command in ("add", "edit"):
             values = {key: getattr(args, key) for key in FIELDS if hasattr(args, key)}
             level = getattr(args, 'level', None)
+            vendor = getattr(args, 'vendor', None)
             if hasattr(args, "new_id"):
                 values["id"] = args.new_id
             if (args.command == "edit" and item["state"] in ("issued", "awaiting handover")
-                    and (set(values) - {"title", "depends_on"} or level is not None)):
+                    and (set(values) - {"title", "depends_on"} or level is not None or vendor is not None)):
                 raise StateError(f"{item['id']} is {item['state']}; only --title and --depends-on may be edited")
             if 'no_feature' in values:
                 from .features import bounded
@@ -68,11 +69,17 @@ def change_for(args):
                 raise StateError('A slice requires --feature-id or --no-feature REASON')
             if item.get('brief_id') and set(values) & {'brief', 'id', 'repo', 'feature_id', 'no_feature'}:
                 raise StateError('Stored brief identity and repository are immutable; create a new slice')
-            if state.postgres() and (args.command == 'add' or level is not None or 'id' in values):
+            if vendor is not None and not state.postgres():
+                raise StateError('Selecting a vendor requires Postgres (CPLANE_DATABASE_URL)')
+            if state.postgres() and (args.command == 'add' or level is not None or vendor is not None or 'id' in values):
                 backend = state.store(None)
                 policy = backend.slice_policy(item['id'])
                 selected_level = level or (policy['level'] if policy else 'standard')
+                selected_vendor = policy.get('vendor') if policy else None
+                if vendor is not None:
+                    selected_vendor = None if vendor == 'any' else vendor
                 backend.slice_level(values.get('id', item['id']), selected_level)
+                backend.slice_vendor(values.get('id', item['id']), selected_vendor)
                 if values.get('id') and values['id'] != item['id']:
                     backend.connection.execute('DELETE FROM cplane_slice_levels WHERE slice_id = %s', (item['id'],))
             elif level is not None:

@@ -23,3 +23,9 @@ Migration `037_truncated_attention_events.sql` restores `attention` kind and dat
 for stored `truncated` events whose sentences start with a planner attention kind
 and `: `. It preserves each event's timestamp, actor and sentence, and log order.
 Other events are unchanged, so the previous image can still read the same sentences.
+
+## Slice vendor
+
+Migration `038_slice_vendor.sql` adds a nullable vendor to `cplane_slice_levels`,
+restricted to `codex` or `claude`. Existing rows stay null, and previous level
+writers can still omit the column. The version 1 slice document is unchanged.
