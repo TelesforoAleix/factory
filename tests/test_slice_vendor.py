@@ -82,7 +82,7 @@ def test_synthetic_store_refuses_vendor_without_writes(make_state):
 
 
 @pytest.mark.parametrize('vendor', ['claude', 'codex', None])
-def test_launch_snapshots_vendor_and_only_slice_sends_harness(setup, pg_store, vendor):  # noqa: F811
+def test_launch_snapshots_vendor_and_review_uses_recorded_builder(setup, pg_store, vendor):  # noqa: F811
     r, api, _ = setup
     pg_store.import_file(r.path)
     args = ['edit', 'voice/W1', '--level', 'strong', '--no-feature', 'One-off']
@@ -102,7 +102,7 @@ def test_launch_snapshots_vendor_and_only_slice_sends_harness(setup, pg_store, v
     api.finish(current(r), body=pr_reply())
     r.run()
     review = next(body for body in api.calls if body['role'] == 'review')
-    assert 'harness' not in review
+    assert review['harness'] == 'claude'  # Fake platform reports a Codex builder.
     assert sender.check(PIN, 'POST', '/v1/runs', review) == []
 
 

@@ -320,3 +320,51 @@ def test_running_review_deadline_cancels_and_retries(setup, monkeypatch, overrid
     assert 'review: missing, retried' in events(r)
     assert item(r)['attention'] is None
     gh.merge.assert_not_called()
+
+@pytest.mark.parametrize(('executor', 'expected'), [
+    ({'harness': 'codex'}, 'claude'),
+    ({'harness': 'claude'}, 'codex'),
+    (None, None),
+    ({}, None),
+])
+def test_review_uses_other_builder_vendor_and_validates_request(setup, executor, expected):
+    import jsonschema
+
+    r, api, _ = setup
+    r.run()
+    run = current(r)
+    api.finish(run, body=pr_reply(), executor=executor)
+    r.run()
+    request = r.jobs['voice/W1']['requests']['review-1']['request']
+    assert request.get('harness') == expected
+    if expected is None:
+        assert 'harness' not in request
+    schema = json.loads(Path('pins/run-api/schema.json').read_text())
+    request_schema = schema['paths']['/v1/runs']['post']['requestBody']['content']['application/json']['schema']
+    jsonschema.validate(request, {**schema, **request_schema})
+
+
+def test_repair_review_uses_original_builder_vendor(setup):
+    r, api, gh = setup
+    r.run()
+    run = current(r)
+    api.finish(run, body=pr_reply(), executor={'harness': 'claude'})
+    r.run()
+    job = r.jobs['voice/W1']
+    assert job['requests']['review-1']['request']['harness'] == 'codex'
+    api.finish(job['requests']['review-1']['run_id'], body=block(dict(verdict='fix', **PLAN)))
+    r.run()
+    deliver_tip(r, api, gh, run, NEW_TIP)
+    assert r.jobs['voice/W1']['requests']['review-2']['request']['harness'] == 'codex'
+
+
+def test_review_without_slice_record_leaves_harness_unspecified(setup):
+    r, api, _ = setup
+    r.run()
+    run = current(r)
+    api.finish(run, body=pr_reply())
+    r.run()
+    job = r.jobs['voice/W1']
+    job['requests']['slice']['record'] = None
+    r.launch_review(item(r), job, record_only=True)
+    assert 'harness' not in job['requests']['review-2']['request']
