@@ -29,6 +29,7 @@ from .planning import ssh_command
 from .text_bounds import ATTENTION_LIMIT, LOG_LIMIT, cut
 from .times import now
 
+REVIEW_TIMEOUT_SECONDS = 1800
 POST_MERGE = ("contract-change", "docs-graph")
 # Whole-slice review escalations; `cplane review <id> pass` overrides each of them.
 REVIEW_FIX_AGAIN = "Review still asks for fixes after one repair"
@@ -2506,7 +2507,7 @@ class Runner:
         if job.get("review_verdict"):
             return True
         requested = job.setdefault("review_requested_at", self.instant.timestamp())
-        timeout = max(1, int(os.environ.get("CPLANE_REVIEW_TIMEOUT_SECONDS", "1200")))
+        timeout = max(1, int(os.environ.get("CPLANE_REVIEW_TIMEOUT_SECONDS", REVIEW_TIMEOUT_SECONDS)))
         if "pr_review" not in job:
             self.launch_review(item, job, record_only=True)
             return False
@@ -2542,16 +2543,15 @@ class Runner:
         if record.get("status") in ("queued", "running") or not record:
             if not expired:
                 return False
-        if not expired:
-            try:
-                final = run_records.run_final(record) or {}
-                if record.get("status") in ("done", "waiting") and final.get(
-                    "kind"
-                ) in ("handover", "waiting"):
-                    answer = reviewer.verdict(final["body"])
-            except (ValueError, KeyError, state.StateError):
-                answer = None
-        if expired:
+        try:
+            final = run_records.run_final(record) or {}
+            if record.get("status") in ("done", "waiting") and final.get(
+                "kind"
+            ) in ("handover", "waiting"):
+                answer = reviewer.verdict(final["body"])
+        except (ValueError, KeyError, state.StateError):
+            answer = None
+        if expired and not answer:
             entry["cancel_pending"] = True
             self.cancel_entry(job, entry)
         if (
@@ -2603,7 +2603,7 @@ class Runner:
             count = retries.get("count", 0) if retries.get("tip") == job["tip"] else 0
             if count:
                 seconds = self.review_seconds(job)
-                timeout = max(1, int(os.environ.get("CPLANE_REVIEW_TIMEOUT_SECONDS", "1200")))
+                timeout = max(1, int(os.environ.get("CPLANE_REVIEW_TIMEOUT_SECONDS", REVIEW_TIMEOUT_SECONDS)))
                 ended = (
                     f"it ran out of time after {seconds // 60} minutes"
                     if seconds >= timeout

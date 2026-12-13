@@ -78,7 +78,9 @@ Both flows receive the same PR review beside CI, in a separate read run with ful
 history. Review goals request a handover carrying verdict JSON; the parser also
 accepts a waiting final and prose after its leading JSON block. The review records
 pass, fix or missing. Factory waits for its end
-or time limit (`CPLANE_REVIEW_TIMEOUT_SECONDS`, default 1200); failures and timeouts record missing.
+or time limit (`CPLANE_REVIEW_TIMEOUT_SECONDS`, default 1800). A finished verdict
+counts even when read after the deadline; a run still in progress at the deadline
+or one that ends without a verdict records missing.
 A usage-limit wait resets the review clock on each pass. A wait first observed after
 the deadline is kept only if the run was updated within the time limit. Once the
 wait ends, the review has the full time limit; other waits do not reset it.
@@ -319,8 +321,7 @@ planner's accepted/corrected verdict: `cplane_slice_outcomes.review_verdict` hol
 tickets. A started review also has its own run record and skill context. Review
 job files have `record_only: true`; the executor job keeps the review
 request/end times (`review_requested_at`/`review_ended_at`), verdict and findings,
-and links its review through `pr_review`. A timeout is recorded as `missing`,
-never as a passing review.
+and links its review through `pr_review`. A deadline without a finished verdict is recorded as `missing`.
 
 ## PR request and post-merge checks
 

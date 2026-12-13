@@ -553,3 +553,10 @@ requests with a vendor. Other roles and unpinned slices keep their existing
 request bodies. The platform owns selection and usage waits; a pinned vendor has
 no fallback. This allows real slice passes to be counted per vendor without
 changing review selection or eval configuration.
+
+## 2026-12-13 — Keep finished reviews after the deadline
+
+Read a finished review verdict even when the next runner pass falls after the
+deadline. The deadline remains a limit on unfinished reviews and reviews without
+a verdict; its default is 30 minutes. Missing reviews retain the existing retry
+and escalation rules.
