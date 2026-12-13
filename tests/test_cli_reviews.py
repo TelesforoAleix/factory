@@ -5,6 +5,7 @@ from datetime import timedelta
 from pathlib import Path
 
 import pytest
+from test_stores import pg_store  # noqa: F401 - shared pytest fixture
 from test_run_api_runner import NOW, PLAN, block, current, edit, item, pr_reply, setup  # noqa: F401
 
 from cplane.cli import main
@@ -368,3 +369,21 @@ def test_review_without_slice_record_leaves_harness_unspecified(setup):
     job['requests']['slice']['record'] = None
     r.launch_review(item(r), job, record_only=True)
     assert 'harness' not in job['requests']['review-2']['request']
+
+
+def test_reviewer_harness_is_recorded_with_review_outcome(setup, pg_store):
+    r, api, _ = setup
+    pg_store.import_file(r.path)
+    r.run()
+    slice_run = current(r)
+    api.finish(slice_run, body=pr_reply(), executor={'harness': 'codex'})
+    r.run()
+    review = r.jobs['voice/W1']['requests']['review-1']
+    assert review['request']['harness'] == 'claude'
+    api.finish(review['run_id'], body=block(PASS), executor={'harness': 'claude'})
+    r.run()
+
+    records = pg_store.run_record_list(slice_id='voice/W1')
+    review_record, = [record for record in records if record['role'] == 'review']
+    assert review_record['tool'] == 'claude'
+    assert review_record['verdict'] == 'pass'
