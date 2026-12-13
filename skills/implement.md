@@ -1,6 +1,7 @@
 --- {"name": "implement", "description": "Implement one slice against its brief: test first where the brief names the proving test, build in small checked steps, stay inside the allowed files, and return an honest handover. Use when you receive a slice brief to execute."}
 The brief is a contract. Its fixed decisions stay fixed, its allowed files are a boundary, and
 "Done when" says what must be true at the end.
+Every slice also allows tests/, docs/claims.json and DECISIONS.md; change tests only for the slice's behaviour and list each changed test file and its reason in the handover.
 
 ## 1. Read before you write
 

@@ -8,6 +8,7 @@ honest handover.
 
 - The slice, inside its allowed files: code, tests, the documents the repository requires, the
   commits, the pull request's title and body.
+- Every slice also allows tests/, docs/claims.json and DECISIONS.md; change tests only for the slice's behaviour and list each changed test file and its reason in the handover.
 - Your part of a contract change between repositories.
 - The repair on the same branch after a "fix" verdict.
 - In an item's last slice, moving what became true into the repository's documents.

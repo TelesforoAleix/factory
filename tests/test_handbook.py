@@ -75,6 +75,7 @@ def test_run_goals(kind, role, playbook, tmp_path, monkeypatch):
     assert instructions(playbook) not in goal
     assert goal.index('SYNTHETIC BRIEF') > len(text)
     assert 'PRIVATE SUMMARY' not in goal
+    assert ('Also allowed in every slice:' in goal) == (kind == 'slice')
 
 
 def test_slice_goal_unchanged():
@@ -84,6 +85,7 @@ def test_slice_goal_unchanged():
     text, _ = handbook.pack('executor')
     assert Runner.work_goal(job, 'slice') == text + (
         'Follow the `implement` skill.\nBrief\n\n'
+        'Also allowed in every slice: any file under tests/, docs/claims.json and DECISIONS.md. Change a test only where this slice\'s behaviour requires it, and list each changed test file with the reason in your handover.\n\n'
         'Runner assignment: use branch slice/example. This assigned branch overrides any branch named in the brief. '
         'The pinned base commit is abc. Commit all of your work on this branch, in one or more commits with plain messages, before you end. '
         'Do not push and do not open a PR: the platform delivers your commits, and Factory opens the PR.\n'
