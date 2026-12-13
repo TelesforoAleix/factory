@@ -1,10 +1,11 @@
 # ruff: noqa: F811 - shared pytest fixtures
 """PR reviews use read runs; in the whole-slice flow only a pass on the current tip merges."""
 import json
+from datetime import timedelta
 from pathlib import Path
 
 import pytest
-from test_run_api_runner import PLAN, block, current, edit, item, pr_reply, setup  # noqa: F401
+from test_run_api_runner import NOW, PLAN, block, current, edit, item, pr_reply, setup  # noqa: F401
 
 from cplane.cli import main
 
@@ -267,3 +268,55 @@ def test_job_without_counters_counts_as_zero(setup, verdict):
     else:
         assert r.jobs['voice/W1']['review_retries']['count'] == 1
         assert 'review-2' in r.jobs['voice/W1']['requests']
+
+
+def late_review(setup, body=None, status='done'):
+    r, api, gh = setup
+    r.run()
+    slice_run = current(r)
+    api.finish(slice_run, 'done', 'handover', pr_reply())
+    r.run()
+    review = r.jobs['voice/W1']['requests']['review-1']['run_id']
+    if body is not None:
+        api.finish(review, status, 'handover', body)
+    gh.checks.return_value = ('green', '')
+    return r, api, gh, slice_run, review
+
+
+@pytest.mark.parametrize('status', ['done', 'waiting'])
+@pytest.mark.parametrize('verdict', ['pass', 'fix'])
+def test_finished_review_after_deadline_counts(setup, status, verdict):
+    body = block(PASS if verdict == 'pass' else dict(verdict='fix', **PLAN))
+    r, api, gh, slice_run, review = late_review(setup, body, status)
+    if status == 'waiting':
+        api.records[review]['status_reason'] = 'client_step'
+    r.clock = lambda: NOW + timedelta(minutes=31)
+    r.run()
+    job = r.jobs['voice/W1']
+    assert job['review_verdict'] == verdict
+    assert 'review-2' not in job['requests']
+    assert item(r)['attention'] is None
+    if verdict == 'pass':
+        gh.merge.assert_called_once()
+        assert messages(api, slice_run)[0].startswith('merged as ')
+    else:
+        gh.merge.assert_not_called()
+        assert 'Ticket 1: Change 1' in messages(api, slice_run)[0]
+
+
+@pytest.mark.parametrize('override,seconds', [(None, 1800), ('60', 60)])
+def test_running_review_deadline_cancels_and_retries(setup, monkeypatch, override, seconds):
+    monkeypatch.delenv('CPLANE_REVIEW_TIMEOUT_SECONDS', raising=False)
+    if override is not None:
+        monkeypatch.setenv('CPLANE_REVIEW_TIMEOUT_SECONDS', override)
+    r, api, gh, _, review = late_review(setup)
+    r.clock = lambda: NOW + timedelta(seconds=seconds - 1)
+    r.run()
+    assert review not in api.cancels
+    r.clock = lambda: NOW + timedelta(seconds=seconds)
+    r.run()
+    assert review in api.cancels
+    assert 'review-2' in r.jobs['voice/W1']['requests']
+    assert 'review: missing, retried' in events(r)
+    assert item(r)['attention'] is None
+    gh.merge.assert_not_called()

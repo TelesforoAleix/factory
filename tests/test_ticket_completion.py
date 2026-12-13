@@ -182,7 +182,7 @@ def test_failed_or_expired_review_does_not_hold_merge(setup, flow, review_status
     review = job['requests'][job['pr_review']]['run_id']
     api.finish(review, status=review_status, kind='question' if review_status == 'question' else 'handover')
     r.run()
-    r.clock = lambda: NOW + timedelta(minutes=21)
+    r.clock = lambda: NOW + timedelta(minutes=31)
     gh.checks.return_value = ('green', '')
     r.run()
     assert r.jobs['voice/W1']['review_verdict'] == 'missing'
@@ -345,7 +345,8 @@ def test_usage_wait_preserves_review_until_pass(setup, second, minutes):
 
 
 @pytest.mark.parametrize('updated_minutes', [1, 19])
-def test_usage_wait_first_seen_late_and_then_hangs(setup, updated_minutes):
+def test_usage_wait_first_seen_late_and_then_hangs(setup, updated_minutes, monkeypatch):
+    monkeypatch.setenv("CPLANE_REVIEW_TIMEOUT_SECONDS", "1200")
     r, api, _, review = start_pr_review(setup)
     record = api.records[review]
     record.update(status='waiting', status_reason='usage_limit', updated_at=(NOW + timedelta(minutes=updated_minutes)).isoformat())
@@ -360,7 +361,8 @@ def test_usage_wait_first_seen_late_and_then_hangs(setup, updated_minutes):
 
 
 @pytest.mark.parametrize('reason,updated', [('usage_limit', NOW), ('other', NOW + timedelta(minutes=21))])
-def test_stale_usage_wait_and_other_wait_timeout(setup, reason, updated):
+def test_stale_usage_wait_and_other_wait_timeout(setup, reason, updated, monkeypatch):
+    monkeypatch.setenv("CPLANE_REVIEW_TIMEOUT_SECONDS", "1200")
     r, api, _, review = start_pr_review(setup)
     api.records[review].update(status='waiting', status_reason=reason, updated_at=updated.isoformat())
     r.clock = lambda: NOW + timedelta(minutes=21)
