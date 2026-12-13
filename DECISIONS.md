@@ -584,3 +584,9 @@ Pin each PR review to the vendor opposite the builder recorded on the slice run.
 If the builder is unknown, leave selection to the platform. Repairs on the same
 run keep this rule. The review run record retains the actual reviewer harness,
 so cross-vendor reviews can be counted.
+
+## 2026-12-14 — Keep only passing reviews on tests-only moves
+
+A tests-only tip move retains a PR review only after a `pass`. A `fix`,
+`missing`, or unfinished review is superseded so a tests-only repair receives
+a new review on its new tip. The review gate otherwise stays unchanged.

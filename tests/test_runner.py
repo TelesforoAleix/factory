@@ -660,7 +660,7 @@ def assert_prompt(job, text):
     assert goal.startswith(text)
 
 
-# --- review kept when a repair changes only tests ---
+# --- passing review kept when a move changes only tests ---
 
 OLD, NEW = 'a' * 40, 'b' * 40
 
@@ -679,7 +679,7 @@ def review_fixture(files):
     item = {'repo': 'example/repo', 'log': []}
     entry = {'request': {'base_commit': OLD}}
     job = {'tip': OLD, 'review_tip': OLD, 'pr_review': 'review-1', 'requests': {'review-1': entry},
-           'review_verdict': 'fix', 'review_findings': ['x'], 'review_requested_at': 1}
+           'review_verdict': 'pass', 'review_findings': ['x'], 'review_requested_at': 1}
     return runner, item, job, entry
 
 
@@ -691,17 +691,31 @@ def f(name, **extra):
     ['tests/test_a.py', 'tests/data/x.json'], ['pkg/test_a.py'], ['pkg/a_test.py'],
     ['web/a.test.js'], ['web/a.test.jsx'], ['web/a.test.ts'], ['web/a.test.tsx'],
 ])
-def test_tests_only_repair_keeps_review(names):
+def test_tests_only_move_keeps_passing_review(names):
     runner, item, job, entry = review_fixture([f(n) for n in names] + [{'filename': 'tests/gone.py', 'status': 'removed'}])
     runner.review_head(item, job, NEW)
     runner.github.compare_files.assert_called_once_with('example/repo', OLD, NEW)
     assert job['tip'] == job['review_tip'] == NEW
     assert job['pr_review'] == 'review-1'
-    assert job['review_verdict'] == 'fix' and job['review_findings'] == ['x']
+    assert job['review_verdict'] == 'pass' and job['review_findings'] == ['x']
     runner.cancel_entry.assert_not_called()
     assert [log['event'] for log in item['log']] == [f'review: kept review-1 on {NEW} (tests only)']
     runner.review_head(item, job, NEW)
     assert len(item['log']) == 1
+
+
+@pytest.mark.parametrize('verdict', ['fix', 'missing', None])
+def test_tests_only_move_retires_nonpassing_review(verdict):
+    runner, item, job, entry = review_fixture([f('tests/test_a.py')])
+    if verdict is None:
+        job.pop('review_verdict')
+    else:
+        job['review_verdict'] = verdict
+    runner.review_head(item, job, NEW)
+    assert job['tip'] == NEW and 'pr_review' not in job
+    assert 'review_verdict' not in job
+    runner.cancel_entry.assert_called_once_with(job, entry)
+    assert item['log'][0]['kind'] == 'review-superseded'
 
 
 @pytest.mark.parametrize('result', [

@@ -2473,7 +2473,7 @@ class Runner:
             # Use the existing log and request ledger for supersession history;
             # the review's request base remains the commit it actually reviewed.
             reviewed = job.get("review_tip", entry["request"]["base_commit"])
-            if self.tests_only_move(item, reviewed, tip):
+            if job.get("review_verdict") == "pass" and self.tests_only_move(item, reviewed, tip):
                 if not any(log['kind'] == 'review-kept' and log['data'] == dict(purpose=purpose, tip=tip) for log in item["log"]):
                     self.log(item, "review-kept", purpose=purpose, tip=tip)
                 job["review_tip"] = tip
