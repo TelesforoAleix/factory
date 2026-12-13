@@ -42,7 +42,7 @@ def test_migration_carries_sessions_and_bootstraps_empty_database(pg_store):
                                  'DROP COLUMN feature, DROP COLUMN archived, DROP COLUMN last_read_at, '
                                  'DROP COLUMN tool_sessions, DROP COLUMN workspace_ready')
         store.connection.execute('ALTER TABLE cplane_session_messages DROP COLUMN automatic')
-        store.connection.execute("DELETE FROM cplane_migrations WHERE name IN ('009_chats.sql', '010_chat_tool_sessions.sql', '021_model_settings.sql')")
+        store.connection.execute("DELETE FROM cplane_migrations WHERE name IN ('009_chats.sql', '010_chat_tool_sessions.sql', '021_model_settings.sql', '038_slice_vendor.sql')")
         factory = store.connection.execute(
             "INSERT INTO cplane_sessions (area,title,tool,model,cli_session_id,repositories) "
             "VALUES ('factory','Old code','claude','synthetic','saved','[\"owner/repo\"]') RETURNING id").fetchone()[0]

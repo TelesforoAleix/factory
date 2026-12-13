@@ -240,12 +240,12 @@ def test_slice_level_is_platform_policy_and_overrides_are_unread(pg_store, tmp_p
     assert main(add) == 0
     item = pg_store.load()['slices'][0]
     assert 'level' not in item
-    assert pg_store.slice_policy(item['id']) == dict(level='light', overrides={})
+    assert pg_store.slice_policy(item['id']) == dict(level='light', vendor=None, overrides={})
     with pg_store.mutation():
         pg_store.connection.execute("UPDATE cplane_slice_levels SET overrides = '{\"model\":\"ignored\"}'::jsonb WHERE slice_id = %s", (item['id'],))
     runner = Runner(tmp_path / 'state')
     assert runner.execution(item) == 'light'
-    assert pg_store.slice_policy(item['id']) == dict(level='light', overrides={})
+    assert pg_store.slice_policy(item['id']) == dict(level='light', vendor=None, overrides={})
     assert main(['edit', item['id'], '--level', 'strong']) == 0
     assert runner.execution(item) == 'strong'
     assert main(['state', item['id'], 'ready']) == 1
@@ -327,7 +327,7 @@ def test_issued_title_edit_does_not_change_executor_or_level(pg_store, slice_dat
     assert main(['edit', item['id'], '--title', 'New title']) == 0
     updated = pg_store.load()['slices'][0]
     assert updated['executor'] == item['executor']
-    assert pg_store.slice_policy(item['id']) == dict(level='light', overrides={})
+    assert pg_store.slice_policy(item['id']) == dict(level='light', vendor=None, overrides={})
     assert main(['edit', item['id'], '--level', 'strong']) == 1
     assert updated['executor'] == item['executor']
 
@@ -391,7 +391,7 @@ def test_021_upgrade_preserves_installed_defaults_overrides_and_sessions(pg_stor
         pg_store.connection.execute('DROP TABLE cplane_models, cplane_roles, cplane_slice_levels, cplane_model_updates')
         pg_store.connection.execute('ALTER TABLE cplane_sessions DROP COLUMN effort, DROP COLUMN role_overrides')
         pg_store.connection.execute("DELETE FROM cplane_settings WHERE name IN ('executors','repository_runs')")
-        pg_store.connection.execute("DELETE FROM cplane_migrations WHERE name = '021_model_settings.sql'")
+        pg_store.connection.execute("DELETE FROM cplane_migrations WHERE name IN ('021_model_settings.sql', '038_slice_vendor.sql')")
     pg_store.migrate()
     pg_store.migrate()
     assert pg_store.model_list() == []

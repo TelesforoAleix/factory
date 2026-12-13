@@ -350,6 +350,7 @@ def parser():
         association.add_argument('--no-feature', default=argparse.SUPPRESS, metavar='REASON')
         sub.add_argument("--flow", choices=("cli", "tickets"), default=argparse.SUPPRESS)
         sub.add_argument("--level", choices=("light", "standard", "strong"), default="standard" if command == "add" else argparse.SUPPRESS)
+        sub.add_argument("--vendor", choices=("codex", "claude", "any") if command == "edit" else ("codex", "claude"), default=argparse.SUPPRESS)
         sub.add_argument("--stop-before-merge", action=argparse.BooleanOptionalAction, default=argparse.SUPPRESS)
         sub.add_argument("--allowed-files", nargs="*", default=argparse.SUPPRESS, metavar="GLOB")
         sub.add_argument("--depends-on", nargs="*", action="extend", default=argparse.SUPPRESS, metavar="ID")
@@ -1000,6 +1001,8 @@ def main(argv=None):
                 policy = backend.slice_policy(item['id'])
                 item = dict(item, level=policy['level'] if policy else 'standard',
                             **backend.slice_review(item['id']))
+                if policy and policy.get('vendor'):
+                    item['vendor'] = policy['vendor']
             default_runs = '/srv/factory/runs'
             base = Path(os.environ.get('CPLANE_RUNS', default_runs)).expanduser().resolve()
             runs = base / hashlib.sha256(str(path.resolve()).encode()).hexdigest()[:20]

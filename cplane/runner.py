@@ -1577,15 +1577,17 @@ class Runner:
         return self.github.open(repo, request)
 
     def execution(self, item):
+        return self.execution_policy(item)['level']
+
+    def execution_policy(self, item):
         policy = (
             state.store(self.path).slice_policy(item["id"])
             if state.postgres()
             else None
         )
-        return (
-            policy["level"]
-            if policy
-            else next(
+        return policy or dict(
+            vendor=None,
+            level=next(
                 (
                     entry['data']['level']
                     for entry in reversed(item["log"])
@@ -1739,6 +1741,8 @@ class Runner:
                 job["pack"] = pack_record
             if role == "review":
                 body["work"]["history"] = "full"
+            if role == "slice" and job.get("vendor"):
+                body["harness"] = job["vendor"]
             job["requests"][purpose] = {
                 "request": body,
                 "run_id": None,
@@ -1850,6 +1854,7 @@ class Runner:
             + str(attempt)
         )
         folder.mkdir(mode=0o700, parents=True, exist_ok=True)
+        policy = self.execution_policy(item)
         job = {
             "id": item["id"],
             "attempt": attempt,
@@ -1858,7 +1863,8 @@ class Runner:
             "branch": branch,
             "base": base,
             "brief": prompt,
-            "level": self.execution(item),
+            "level": policy['level'],
+            "vendor": policy.get('vendor'),
             "started_ns": max(
                 time.time_ns(), previous["started_ns"] + 1 if previous else 0
             ),
