@@ -42,6 +42,8 @@ Run `uv run pytest` before submitting. Work through a PR with a green `test` che
   a session, and a forced reset to planned requires a logged reason. Issued and
   awaiting-handover slices may only have their titles and dependencies edited.
 - Class 4 guard paths in `.github/change-classes` need the owner's GitHub approval.
+- New catch-alls and calls without a time limit are refused by `tests/test_code_rules.py`;
+  its baseline, `tests/code_rules_baseline.json`, may only shrink.
 
 ## Document map
 

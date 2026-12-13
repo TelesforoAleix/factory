@@ -560,3 +560,19 @@ Read a finished review verdict even when the next runner pass falls after the
 deadline. The deadline remains a limit on unfinished reviews and reviews without
 a verdict; its default is 30 minutes. Missing reviews retain the existing retry
 and escalation rules.
+
+## 2026-12-13 — Refuse new catch-alls and calls without a time limit
+
+Factory has no linter, so `tests/test_code_rules.py` walks `cplane/` and
+`factory_ui/` with `ast` and fails on two cases: an `except` handler that catches
+everything (no type, `Exception` or `BaseException`, alone or in a tuple) and does
+not re-raise; and a `subprocess.run`, `check_output`, `check_call`, `call`,
+`urlopen`, or `communicate`/`wait` on a `Popen` without `timeout=`. A catch-all
+hides faults on one quiet path and a call without a time limit can hold the
+runner's lock forever; both caused outages.
+
+Today's cases are counted per rule, file and enclosing function in
+`tests/code_rules_baseline.json`, never by line. The test fails when a count grows
+and also when it falls, so a fix is recorded and cannot grow back. No inline
+marker exempts a case: a deliberate new one goes into the baseline in the same PR,
+where the review sees it.
