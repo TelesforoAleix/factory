@@ -1030,6 +1030,21 @@
                       }
                     ]
                   },
+                  "harness": {
+                    "anyOf": [
+                      {
+                        "enum": [
+                          "codex",
+                          "claude"
+                        ],
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "title": "Harness"
+                  },
                   "level": {
                     "enum": [
                       "light",
