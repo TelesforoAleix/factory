@@ -210,8 +210,11 @@ environment.
 
 ## Failing passes and the heartbeat
 
-`run_loop` prints `cplane: run failed: <ExceptionClass>` for a failed pass, never the
-message or a traceback, because a message can carry private data. It counts
+`run_loop` prints `cplane: run failed: <ExceptionClass>` for a failed pass, never a
+traceback, and no message, because a message can carry private data. The one exception is
+`StateError`, whose messages are Factory's own: the line is `cplane: run failed: StateError: <first line, at most 200 characters>`,
+and the notice's `Error:` carries the same text. A failed briefs pull says `briefs fast-forward pull failed (exit <code>): <first stderr line>`,
+cut to 200 characters, with `scheme://user:secret@` masked as `scheme://***@`. It counts
 consecutive failures. On the 5th it appends one `runner-failing` notice (id
 `runner`, the first failure's time and the last error class in its text) and calls
 `export_bot` itself, because a failed pass never reaches its own export. No more

@@ -606,3 +606,11 @@ each report (at most 10, 500 characters each) as an inbox item with the new sour
 `review` (migration 039). A review is filed once, and a failure to file is logged
 and never blocks the gate. The event is logged as `review reports: <error class>`
 under the existing `command` kind, since the event catalogue is outside this slice.
+
+## 2026-12-14 — A failed runner pass says why
+
+Three passes failed with only `cplane: run failed: StateError` in the log, and the cause
+of the briefs pull failure could not be proven. The loop now logs a `StateError`'s first
+message line (200 characters), and the `runner-failing` notice carries the same text;
+other classes keep logging only their name. A failed briefs pull reports its exit code and
+first stderr line (200 characters, URL credentials masked).

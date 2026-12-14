@@ -360,6 +360,9 @@ def run_loop(
                 pass_once()
             except Exception as error:
                 last_error = type(error).__name__
+                if isinstance(error, state.StateError):
+                    lines = str(error).splitlines()
+                    last_error = f"StateError: {lines[0][:200] if lines else ''}"
                 print(f"cplane: run failed: {last_error}", file=sys.stderr)
                 failures += 1
                 if failures == 1:
@@ -461,7 +464,10 @@ class Git:
             except subprocess.TimeoutExpired:
                 raise state.StateError("briefs pull timed out") from None
             if result.returncode:
-                raise state.StateError("briefs fast-forward pull failed")
+                reason = next((x.strip() for x in result.stderr.splitlines() if x.strip()), "")
+                reason = re.sub(r"([A-Za-z][A-Za-z0-9+.-]*://)[^/\s@]*@", r"\1***@", reason)[:200]
+                message = f"briefs fast-forward pull failed (exit {result.returncode})"
+                raise state.StateError(f"{message}: {reason}" if reason else message)
 
     def commit(self, path):
         state.commit_state(path, Path(str(path) + ".outbox.jsonl"), "run", "pass")
