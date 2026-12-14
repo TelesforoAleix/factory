@@ -66,25 +66,22 @@ def test_run_goals(kind, role, playbook, tmp_path, monkeypatch):
     job = {'brief': 'SYNTHETIC BRIEF', 'branch': 'slice/example', 'base': 'abc'}
     goal = Runner.review_goal(job) if kind == 'review' else Runner.work_goal(job, kind)
     text, _ = handbook.pack(role)
-    openings = {
-        'slice': 'Follow the `implement` skill.\n',
-        'cut': 'You cut this slice into tickets. Before anything else, open the `cut` skill and follow it. The brief below is what the tickets must build; do not build it yourself.\n',
-        'review': 'You are the Reviewer of this slice. Before anything else, open the `slice-review` skill and follow it. Change nothing.\nThe brief and the answers below were written for the executor. Check the work against them; do not carry them out.\n',
-    }
-    assert goal.startswith(text + openings[kind])
-    assert instructions(playbook) not in goal
-    assert goal.index('SYNTHETIC BRIEF') > len(text)
+    skill = instructions(playbook)
+    assert goal.startswith(text + f'# Your skill: {playbook}\n\n' + skill + '\n')
+    assert goal.count(skill) == 1
+    assert goal.index('SYNTHETIC BRIEF') >= len(text) + len(skill)
     assert 'PRIVATE SUMMARY' not in goal
     assert ('Also allowed in every slice:' in goal) == (kind == 'slice')
 
 
 def test_slice_goal_unchanged():
     from cplane.runner import Runner
+    from cplane.skills import instructions
 
     job = {'brief': 'Brief', 'branch': 'slice/example', 'base': 'abc'}
     text, _ = handbook.pack('executor')
-    assert Runner.work_goal(job, 'slice') == text + (
-        'Follow the `implement` skill.\nBrief\n\n'
+    assert Runner.work_goal(job, 'slice') == text + '# Your skill: implement\n\n' + instructions('implement') + (
+        '\nBrief\n\n'
         'Also allowed in every slice: any file under tests/, docs/claims.json and DECISIONS.md. Change a test only where this slice\'s behaviour requires it, and list each changed test file with the reason in your handover.\n\n'
         'Runner assignment: use branch slice/example. This assigned branch overrides any branch named in the brief. '
         'The pinned base commit is abc. Commit all of your work on this branch, in one or more commits with plain messages, before you end. '

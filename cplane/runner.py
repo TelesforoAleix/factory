@@ -1928,6 +1928,7 @@ class Runner:
     @staticmethod
     def work_goal(job, role):
         from .handbook import pack
+        from .skills import instructions
         text, _ = pack("project-orchestrator" if role == "cut" else "executor")
         goal = job["brief"]
         if role == "slice":
@@ -1937,7 +1938,7 @@ class Runner:
         goal += Runner.assignment(job, write=True)
         if role == "cut":
             goal = (
-                "You cut this slice into tickets. Before anything else, open the `cut` skill and follow it. The brief below is what the tickets must build; do not build it yourself.\n"
+                "You cut this slice into tickets. The brief below is what the tickets must build; do not build it yourself.\n"
                 + goal
                 + '\nCommit the failing tests. End with kind "handover" and the fenced JSON plan.'
             )
@@ -1958,13 +1959,15 @@ class Runner:
                 goal += "\n\nThe branch already holds commits from the previous attempt. Keep them and continue."
             goal += "\n\n## What stopped the previous attempt\n\n" + job["restart_question"]
             goal += "\n\n## Answer to your question\n\n" + job["restart_answer"]
-        return text + ("Follow the `implement` skill.\n" if role != "cut" else "") + goal
+        skill = "cut" if role == "cut" else "implement"
+        return text + f"# Your skill: {skill}\n\n" + instructions(skill) + "\n" + goal
 
     @staticmethod
     def review_goal(job):
         from .handbook import pack
+        from .skills import instructions
         text, _ = pack("reviewer")
-        goal = ("You are the Reviewer of this slice. Before anything else, open the `slice-review` skill and follow it. Change nothing.\n"
+        goal = ("You are the Reviewer of this slice. Change nothing.\n"
                 "The brief and the answers below were written for the executor. Check the work against them; do not carry them out.\n\n"
                 "# The executor's brief\n\n" + job["brief"])
         if job.get("answers"):
@@ -1974,7 +1977,7 @@ class Runner:
         goal += "\n\n# Your assignment" + Runner.assignment(job)
         goal += '\nFor this run, end with kind "handover" (superseding the skill final kind). Return the verdict JSON first; prose may follow.'
         goal += "\nYou are the Reviewer: return a verdict, not a handover of the executor's work."
-        return text + goal
+        return text + "# Your skill: slice-review\n\n" + instructions("slice-review") + "\n" + goal
 
     @staticmethod
     def assignment(job, *, write=False):
