@@ -192,8 +192,8 @@ rename the folder back to `planning`.
 ## Runner loop and exports
 
 The `runner` service runs `cplane --actor runner run --every 60`: a pass, then a
-60-second wait, until SIGTERM or SIGINT. A failed pass prints a line with only the exception's class name
-and the loop continues. A briefs pull that takes over 60 seconds fails the pass
+60-second wait, until SIGTERM or SIGINT. A failed pass logs one line and the loop continues; what
+the line says is in [runner](runner.md#failing-passes-and-the-heartbeat). A briefs pull that takes over 60 seconds fails the pass
 like any other failure; the limits of the other git and `gh` calls are in
 [runner](runner.md#github-calls-and-git-time-limits).
 Without `--every`, `run` makes one pass and runs no

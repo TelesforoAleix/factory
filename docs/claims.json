@@ -3779,7 +3779,7 @@
         194,
         196
       ],
-      "text": "The loop runs a pass, prints `cplane: run failed: <ExceptionClass>` on a failure, waits `--every` seconds, and stops on SIGTERM or SIGINT.",
+      "text": "The loop runs a pass, logs one `cplane: run failed` line on a failure (described in docs/runner.md#failing-passes-and-the-heartbeat), waits `--every` seconds, and stops on SIGTERM or SIGINT.",
       "sources": [
         {
           "path": "cplane/runner.py",
