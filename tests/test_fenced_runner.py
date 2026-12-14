@@ -447,7 +447,7 @@ def test_postgres_fenced_pass_pulls_briefs_ff_only(delivery, monkeypatch, code):
     if code:
         with pytest.raises(state.StateError) as error:
             Git().pull(folder / 'slices.json')
-        assert str(error.value) == 'briefs fast-forward pull failed'
+        assert str(error.value) == f'briefs fast-forward pull failed (exit {code}): private diagnostics'
     else:
         Git().pull(folder / 'slices.json')
     trusted.assert_called_once_with(folder)
@@ -765,3 +765,17 @@ def test_briefs_pull_time_out(tmp_path, monkeypatch):
         Git().pull(clone / 'slices.json')
     assert run.call_args.kwargs['timeout'] == 60
     assert error.value.__suppress_context__
+
+
+@pytest.mark.parametrize('stderr, tail', [
+    ('\n  fatal: no route\nmore\n', ': fatal: no route'),
+    ('fatal: https://user:token@host/x failed', ': fatal: https://***@host/x failed'),
+    ('', ''),
+])
+def test_pull_failure_says_why(tmp_path, monkeypatch, stderr, tail):
+    (tmp_path / '.git').mkdir()
+    monkeypatch.setattr(fence, 'trusted_directory', Mock())
+    monkeypatch.setattr(subprocess, 'run', Mock(return_value=subprocess.CompletedProcess([], 128, '', stderr)))
+    with pytest.raises(state.StateError) as error:
+        Git().pull(tmp_path / 'slices.json')
+    assert str(error.value) == 'briefs fast-forward pull failed (exit 128)' + tail

@@ -324,3 +324,37 @@ def test_alert_times_use_local_date(monkeypatch):
         {'at': current[0].isoformat(), 'id': 'runner', 'event': 'runner-recovered',
          'text': "Factory's scheduler works again. It had stopped at 9 December 23:40. Nothing to do."},
     ]
+
+
+def _failing(error, capsys):
+    run = Mock(side_effect=[error, None])
+    def wait(seconds):
+        if run.call_count == 2:
+            stop()
+    runner.run_loop(None, 1, pass_once=run, wait=wait,
+                    clock=lambda: datetime(2026, 11, 12, 2), daily=Mock(), hourly=Mock())
+    return capsys.readouterr().err
+
+
+def test_state_error_logs_its_message(capsys):
+    assert _failing(runner.state.StateError('briefs broke'), capsys) == 'cplane: run failed: StateError: briefs broke\n'
+
+
+def test_state_error_message_is_one_cut_line(capsys):
+    err = _failing(runner.state.StateError('x' * 300 + '\nsecond'), capsys)
+    assert err == 'cplane: run failed: StateError: ' + 'x' * 200 + '\n'
+
+
+def test_other_error_keeps_class_only(capsys):
+    assert _failing(RuntimeError('private'), capsys) == 'cplane: run failed: RuntimeError\n'
+
+
+def test_alert_carries_state_error_text():
+    notices = []
+    run = Mock(side_effect=[runner.state.StateError('why\nmore')] * 5 + [None])
+    def wait(seconds):
+        if run.call_count == 6:
+            stop()
+    runner.run_loop(None, 1, pass_once=run, wait=wait, notify=notices.append, export=Mock(),
+                    clock=lambda: datetime(2026, 11, 12, 2), daily=Mock(), hourly=Mock())
+    assert 'Error: StateError: why.' in notices[0]['text']
