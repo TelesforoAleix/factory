@@ -70,8 +70,9 @@ def verdict(body):
         {'title': 'The review asks for a fix', 'files': ['.'], 'change': body.strip(), 'check': ''}]}
 
 
-REPORTS_HEADING = re.compile(r'\s*(?:#{1,6}\s*)?(?:\*\*|__)?\s*reports\s*:?\s*(?:\*\*|__)?\s*:?\s*#*\s*', re.I)
+REPORTS_HEADING = re.compile(r'\s*(?:#{1,6}\s+reports\s*#*|reports:|\*\*reports:?\*\*:?)\s*', re.I)
 ANY_HEADING = re.compile(r'\s*(?:#{1,6}\s|\*\*[^*]+\*\*:?\s*$)')
+UNDERLINE = re.compile(r'\s*(?:=+|-+)\s*')
 MARKER = re.compile(r'\s*(?:[-*+•]|\d+[.)])\s+')
 REPORT_LIMIT, REPORT_LENGTH = 10, 500
 
@@ -79,13 +80,17 @@ REPORT_LIMIT, REPORT_LENGTH = 10, 500
 def reports(body):
     """Return the lines under a Reports heading that follows the leading JSON."""
     match = re.match(r'\s*```(?:json)?[ \t]*\r?\n.*?\r?\n```', body, re.DOTALL)
+    lines = body[match.end() if match else 0:].splitlines()
     items, inside = [], False
-    for line in body[match.end() if match else 0:].splitlines():
+    for number, line in enumerate(lines):
+        following = lines[number + 1] if number + 1 < len(lines) else ''
+        if inside and (ANY_HEADING.match(line) or REPORTS_HEADING.fullmatch(line)):
+            break
+        if inside and not MARKER.match(line) and UNDERLINE.fullmatch(following) and following.strip():
+            break  # a Setext heading
         if REPORTS_HEADING.fullmatch(line):
             inside = True
-        elif inside and ANY_HEADING.match(line):
-            break
-        elif inside and line.strip():
+        elif inside and line.strip() and not UNDERLINE.fullmatch(line):
             items.append(MARKER.sub('', line, count=1).strip()[:REPORT_LENGTH])
     return [item for item in items if item][:REPORT_LIMIT]
 

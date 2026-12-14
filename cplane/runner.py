@@ -2525,7 +2525,7 @@ class Runner:
         entry = job["requests"][job["pr_review"]]
         record = entry.get("record") or {}
         answer = None
-        body = None
+        answer_body = None
         status = record.get("status")
         expired = self.instant.timestamp() - requested >= timeout
         if status == "waiting" and record.get("status_reason") == "usage_limit":
@@ -2561,7 +2561,7 @@ class Runner:
                 "kind"
             ) in ("handover", "waiting"):
                 answer = reviewer.verdict(final["body"])
-                body = final["body"]
+                answer_body = final["body"]
         except (ValueError, KeyError, state.StateError):
             answer = None
         if expired and not answer:
@@ -2593,8 +2593,8 @@ class Runner:
         self.save_job(job)
         self.log(item, "review", verdict=verdict)
         run_records.review_outcome(self, job, item=item)
-        if body is not None:
-            self.file_review_reports(item, job, body)
+        if answer and answer_body is not None:
+            self.file_review_reports(item, job, answer_body)
         return True
 
     def file_review_reports(self, item, job, body):

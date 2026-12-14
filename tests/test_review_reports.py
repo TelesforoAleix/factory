@@ -23,9 +23,18 @@ def test_headings_in_each_form(heading):
 
 def test_section_stops_at_the_next_heading_and_needs_the_heading():
     assert review.reports(f'{JSON}\n## Reports\n- x\n## Notes\n- y\n') == ['x']
+    assert review.reports(f'{JSON}\nReports\n- x\n') == []
     assert review.reports(f'{JSON}\nReports are fine.\n- x\n') == []
     assert review.reports(JSON) == []
     assert review.reports('no json\n## Reports\n- x\n') == ['x']
+
+
+def test_another_heading_ends_the_section_even_a_second_reports():
+    assert review.reports(f'{JSON}## Reports\n- one\n## Reports\n- two\n') == ['one']
+    assert review.reports(f'{JSON}Reports:\n- one\nReports:\n- two\n') == ['one']
+    assert review.reports(f'{JSON}## Reports\n- one\nNotes\n=====\n- two\n') == ['one']
+    assert review.reports(f'{JSON}## Reports\n- one\nNotes\n-----\n- two\n') == ['one']
+    assert review.reports(f'{JSON}**Reports**\n- one\n**Notes**\n- two\n') == ['one']
 
 
 def test_at_most_ten_items_each_cut_to_500():
@@ -96,3 +105,17 @@ def test_migration_applies_at_038_and_keeps_typed_rows(pg_store):
     connection.execute("INSERT INTO cplane_inbox(source,text,fields) VALUES ('review','x','{}')")
     sources = [r[0] for r in connection.execute('SELECT source FROM cplane_inbox ORDER BY id')]
     assert sources == ['typed', 'review']
+
+
+def test_a_missing_verdict_files_nothing(setup, pg_store):
+    r, api, gh = setup
+    pg_store.import_file(r.path)
+    r.run()
+    api.finish(current(r), body=pr_reply())
+    r.run()
+    api.finish(r.jobs['voice/W1']['requests']['review-1']['run_id'], 'done', 'question',
+               block({'question': 'which?'}, '## Reports\n- a.py: one'))
+    gh.checks.return_value = ('green', '')
+    r.run()
+    assert item(r)['attention']['kind'] == 'question'
+    assert filed(pg_store) == []
