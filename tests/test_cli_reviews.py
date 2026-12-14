@@ -162,6 +162,19 @@ def test_missing_twice_after_a_time_out_names_minutes(setup):
     assert "login" not in body
 
 
+def test_tests_only_repair_after_fix_starts_new_review(setup):
+    r, api, gh, slice_run = opened(setup, block(dict(verdict='fix', **PLAN)))
+    gh.compare_files.return_value = [{'filename': 'tests/test_extra.py', 'status': 'modified'}]
+    deliver_tip(r, api, gh, slice_run, NEW_TIP)
+    job = r.jobs['voice/W1']
+    assert job['requests']['review-2']['request']['base_commit'] == NEW_TIP
+    assert 'review_verdict' not in job
+    assert item(r)['attention'] is None
+    api.finish(job['requests']['review-2']['run_id'], body=block(PASS))
+    r.run()
+    gh.merge.assert_called_once_with('example/repo', 12, expected=NEW_TIP)
+
+
 def test_tests_only_move_after_pass_merges_without_new_review(setup):
     r, _, gh, _ = opened(setup, block(PASS), checks='pending')
     gh.compare_files.return_value = [{'filename': 'tests/test_extra.py', 'status': 'modified'}]
