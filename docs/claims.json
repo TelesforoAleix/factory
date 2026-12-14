@@ -2399,8 +2399,8 @@
         {
           "path": "cplane/review.py",
           "lines": [
-            109,
-            122
+            114,
+            127
           ]
         },
         {
@@ -7159,6 +7159,31 @@
           ]
         }
       ]
+    },
+    {
+      "id": "migration-review-reports",
+      "doc": "docs/migrations.md",
+      "doc_lines": [
+        35,
+        37
+      ],
+      "text": "Migration 039 replaces the inbox source check so it allows review beside phone and typed; existing rows are unchanged and the previous image never writes review.",
+      "sources": [
+        {
+          "path": "cplane/migrations/039_review_reports.sql",
+          "lines": [
+            1,
+            2
+          ]
+        },
+        {
+          "path": "tests/test_review_reports.py",
+          "lines": [
+            96,
+            107
+          ]
+        }
+      ]
     }
   ],
   "relations": [
@@ -7182,8 +7207,8 @@
         {
           "path": "cplane/runner.py",
           "lines": [
-            2850,
-            2853
+            2875,
+            2878
           ]
         },
         {
@@ -7215,8 +7240,8 @@
         {
           "path": "cplane/runner.py",
           "lines": [
-            3159,
-            3166
+            3184,
+            3191
           ]
         }
       ]
@@ -7420,8 +7445,8 @@
         {
           "path": "cplane/runner.py",
           "lines": [
-            1655,
-            1703
+            1657,
+            1705
           ]
         }
       ]
@@ -7507,15 +7532,15 @@
         {
           "path": "cplane/runner.py",
           "lines": [
-            2350,
-            2354
+            2352,
+            2356
           ]
         },
         {
           "path": "cplane/runner.py",
           "lines": [
-            2359,
-            2368
+            2361,
+            2370
           ]
         }
       ]
@@ -7591,29 +7616,29 @@
         {
           "path": "cplane/runner.py",
           "lines": [
-            1761,
-            1766
+            1763,
+            1768
           ]
         },
         {
           "path": "cplane/runner.py",
           "lines": [
-            2037,
-            2041
+            2039,
+            2043
           ]
         },
         {
           "path": "cplane/runner.py",
           "lines": [
-            2060,
-            2066
+            2062,
+            2068
           ]
         },
         {
           "path": "cplane/runner.py",
           "lines": [
-            2794,
-            2804
+            2819,
+            2829
           ]
         }
       ]
@@ -7767,15 +7792,15 @@
         {
           "path": "cplane/runner.py",
           "lines": [
-            188,
-            198
+            190,
+            200
           ]
         },
         {
           "path": "cplane/runner.py",
           "lines": [
-            222,
-            226
+            224,
+            228
           ]
         }
       ],
@@ -7839,15 +7864,15 @@
         {
           "path": "cplane/runner.py",
           "lines": [
-            2255,
-            2255
+            2257,
+            2257
           ]
         },
         {
           "path": "cplane/runner.py",
           "lines": [
-            2294,
-            2312
+            2296,
+            2314
           ]
         }
       ],
@@ -7878,15 +7903,15 @@
         {
           "path": "cplane/runner.py",
           "lines": [
-            1929,
-            1943
+            1931,
+            1945
           ]
         },
         {
           "path": "cplane/runner.py",
           "lines": [
-            1900,
-            1908
+            1902,
+            1910
           ]
         }
       ],
@@ -8010,15 +8035,15 @@
         {
           "path": "cplane/runner.py",
           "lines": [
-            1198,
-            1198
+            1200,
+            1200
           ]
         },
         {
           "path": "cplane/runner.py",
           "lines": [
-            1214,
-            1214
+            1216,
+            1216
           ]
         },
         {
