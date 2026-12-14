@@ -70,6 +70,26 @@ def verdict(body):
         {'title': 'The review asks for a fix', 'files': ['.'], 'change': body.strip(), 'check': ''}]}
 
 
+REPORTS_HEADING = re.compile(r'\s*(?:#{1,6}\s*)?(?:\*\*|__)?\s*reports\s*:?\s*(?:\*\*|__)?\s*:?\s*#*\s*', re.I)
+ANY_HEADING = re.compile(r'\s*(?:#{1,6}\s|\*\*[^*]+\*\*:?\s*$)')
+MARKER = re.compile(r'\s*(?:[-*+•]|\d+[.)])\s+')
+REPORT_LIMIT, REPORT_LENGTH = 10, 500
+
+
+def reports(body):
+    """Return the lines under a Reports heading that follows the leading JSON."""
+    match = re.match(r'\s*```(?:json)?[ \t]*\r?\n.*?\r?\n```', body, re.DOTALL)
+    items, inside = [], False
+    for line in body[match.end() if match else 0:].splitlines():
+        if REPORTS_HEADING.fullmatch(line):
+            inside = True
+        elif inside and ANY_HEADING.match(line):
+            break
+        elif inside and line.strip():
+            items.append(MARKER.sub('', line, count=1).strip()[:REPORT_LENGTH])
+    return [item for item in items if item][:REPORT_LIMIT]
+
+
 def planner_change(args):
     """Keep accounting and the planner review on the same atomic update path."""
     from . import planner, state

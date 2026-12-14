@@ -39,7 +39,7 @@ class InboxStore:
             raise StateError("Encoded arrival text exceeds size limit")
         fields = {} if fields is None else fields
         if (
-            source not in ("phone", "typed")
+            source not in ("phone", "typed", "review")
             or not isinstance(fields, dict)
             or set(fields) - FIELDS
         ):

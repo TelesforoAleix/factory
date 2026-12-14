@@ -30,7 +30,7 @@ Keep the two questions apart, so one cannot hide the other:
 
 - A finding is about **lines this slice changed** or **a requirement of its brief**. A problem
   that was already in the files before the slice, or that lies outside the brief, is never a fix
-  ticket: list it under *Reports* after the JSON, and the Project Orchestrator logs it. When the
+  ticket: list it under *Reports* after the JSON, and Factory files each line in the inbox. When the
   brief says not to reformat existing lines, do not ask for it.
 - Before you keep a finding, check it against the code that reaches the changed lines: the
   callers, the guards, the tests. Drop it if they rule it out. Quote the exact code or test

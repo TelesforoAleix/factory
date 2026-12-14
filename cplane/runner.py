@@ -16,6 +16,8 @@ from contextlib import redirect_stderr, redirect_stdout
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
+import psycopg
+
 from . import attention as attention_ops
 from . import events, faults
 from . import cut as cutter
@@ -2523,6 +2525,7 @@ class Runner:
         entry = job["requests"][job["pr_review"]]
         record = entry.get("record") or {}
         answer = None
+        body = None
         status = record.get("status")
         expired = self.instant.timestamp() - requested >= timeout
         if status == "waiting" and record.get("status_reason") == "usage_limit":
@@ -2558,6 +2561,7 @@ class Runner:
                 "kind"
             ) in ("handover", "waiting"):
                 answer = reviewer.verdict(final["body"])
+                body = final["body"]
         except (ValueError, KeyError, state.StateError):
             answer = None
         if expired and not answer:
@@ -2589,7 +2593,28 @@ class Runner:
         self.save_job(job)
         self.log(item, "review", verdict=verdict)
         run_records.review_outcome(self, job, item=item)
+        if body is not None:
+            self.file_review_reports(item, job, body)
         return True
+
+    def file_review_reports(self, item, job, body):
+        """File a review's Reports in the inbox once per review; never block the gate."""
+        purpose = job["pr_review"]
+        if purpose in job.get("reports_filed", []):
+            return
+        try:
+            store = state.store(self.path)
+            if hasattr(store, "inbox_add"):
+                for report in reviewer.reports(body):
+                    store.inbox_add(
+                        f"Review of {item['id']} at {str(job['tip'])[:7]}: {report}",
+                        source="review",
+                        fields={"kind": "idea", "related": [item["id"]]},
+                    )
+            job.setdefault("reports_filed", []).append(purpose)
+            self.save_job(job)
+        except (state.StateError, psycopg.Error, OSError, ValueError) as error:
+            self.log(item, "command", command=f"review reports: {type(error).__name__}")
 
     @staticmethod
     def review_seconds(job):
