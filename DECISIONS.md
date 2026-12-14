@@ -590,3 +590,10 @@ so cross-vendor reviews can be counted.
 A tests-only tip move retains a PR review only after a `pass`. A `fix`,
 `missing`, or unfinished review is superseded so a tests-only repair receives
 a new review on its new tip. The review gate otherwise stays unchanged.
+
+## 2026-12-14 — Include the main skill in run goals
+
+Put the full repository-owned implement, cut or slice-review instructions immediately
+after the role pack in each corresponding run goal, including eval attempts. The
+existing skill assets remain available for other skills. This makes the main
+instructions visible to every run without relying on the agent to open a file.
