@@ -597,3 +597,12 @@ Put the full repository-owned implement, cut or slice-review instructions immedi
 after the role pack in each corresponding run goal, including eval attempts. The
 existing skill assets remain available for other skills. This makes the main
 instructions visible to every run without relying on the agent to open a file.
+
+## 2026-12-14 — File a reviewer's reports in the inbox
+
+The slice-review skill asks the reviewer to list problems outside the slice under
+*Reports*, but nothing read them. When the runner records a pass or fix, it files
+each report (at most 10, 500 characters each) as an inbox item with the new source
+`review` (migration 039). A review is filed once, and a failure to file is logged
+and never blocks the gate. The event is logged as `review reports: <error class>`
+under the existing `command` kind, since the event catalogue is outside this slice.

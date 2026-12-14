@@ -9,6 +9,8 @@ ideas, feature links, actor history and durable exploration/promotion requests,
 all beside the version 1 slice documents. Entries have no delete operation. Attachments
 are Postgres `bytea` records under the same transaction as the entry and its wake;
 no sender-controlled filesystem paths are used. Include them in database backups.
+Arrivals have source `phone` or `typed`; the runner adds source `review` for a reviewer's
+reports ([runner](runner.md#review-records)).
 
 The Secretary uses Codex `gpt-6-luna` at low effort. Its tool/model can be configured
 through the existing chat configuration/defaults commands. It has a Factory-area

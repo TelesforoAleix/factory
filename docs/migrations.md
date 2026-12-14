@@ -29,3 +29,9 @@ Other events are unchanged, so the previous image can still read the same senten
 Migration `038_slice_vendor.sql` adds a nullable vendor to `cplane_slice_levels`,
 restricted to `codex` or `claude`. Existing rows stay null, and previous level
 writers can still omit the column. The version 1 slice document is unchanged.
+
+## Review reports
+
+Migration `039_review_reports.sql` replaces the `cplane_inbox.source` check so it
+also allows `review`; `phone` and `typed` stay allowed and existing rows are
+unchanged. The previous image never writes `review`, so it can still read the table.

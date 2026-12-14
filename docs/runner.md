@@ -328,6 +328,13 @@ job files have `record_only: true`; the executor job keeps the review
 request/end times (`review_requested_at`/`review_ended_at`), verdict and findings,
 and links its review through `pr_review`. A deadline without a finished verdict is recorded as `missing`.
 
+When a pass or fix is recorded, the runner files the lines under the answer's `Reports` heading
+(after the JSON; at most 10, each cut to 500 characters) in the inbox with source `review`,
+fields `{"kind": "idea", "related": [slice id]}` and the text `Review of <slice id> at <tip, 7
+characters>: <report>`. The job's `reports_filed` lists the review purposes already filed, so a
+restart files nothing twice. A store without an inbox files nothing. A failure to file is logged
+as a `review reports: <error class>` event and never changes the verdict, the merge or the slice.
+
 ## PR request and post-merge checks
 
 The executor's PR request is `{branch, title, body, node_steps, contract_changes}`.
